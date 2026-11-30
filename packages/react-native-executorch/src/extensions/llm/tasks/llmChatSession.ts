@@ -72,8 +72,8 @@ export type LLMChatSessionOptions = {
   /** Tool calling configuration options. */
   readonly toolOpts?: LLMToolOpts;
   /**
-   * When true, disables append-only KV cache diffing and resets/prefills the
-   * runner on every turn. Defaults to `false`.
+   * When true, keeps the full history and re-prefills it on every turn.
+   * Defaults to `false`.
    */
   readonly resetOnTurn?: boolean;
 };
@@ -105,6 +105,13 @@ export type LLMChatSession = {
    * Stops active generation and discards the current turn after its tool calls finish.
    */
   stop(): void;
+
+  /**
+   * Restores the initial messages and rewinds the KV cache position to zero.
+   * The next turn re-prefills those messages using the loaded model.
+   * @throws {RnExecuTorchError} With code `RESOURCE_BUSY` if a turn is in progress.
+   */
+  reset(): void;
 
   /**
    * Disposes native model weights, KV cache, and tokenizer runtime resources.
@@ -239,6 +246,16 @@ export async function createLLMChatSession(
       chatPreprocessor.clear();
       committed = history.length;
     }
+
+    const initialMessageCount = history.length;
+    const reset = () => {
+      if (isGenerating) {
+        throw RnExecuTorchError('RESOURCE_BUSY', 'reset: A turn is already in progress.');
+      }
+      runner.reset();
+      history.length = initialMessageCount;
+      committed = 0;
+    };
 
     const stop = () => {
       if (!isGenerating) return;
@@ -392,6 +409,7 @@ export async function createLLMChatSession(
 
     return {
       stop,
+      reset,
       dispose,
       sendMessage,
       getHistory: () => [...history],

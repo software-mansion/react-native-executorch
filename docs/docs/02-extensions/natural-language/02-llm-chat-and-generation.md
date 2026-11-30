@@ -140,8 +140,10 @@ To keep multi-turn chat responsive without re-encoding past history on every mes
 3. The existing Key-Value (KV) cache in native memory is preserved, so generation starts immediately without recalculating prior turns.
 
 :::note Custom Model Compatibility
-If you use a custom model whose Jinja template dynamically rewires earlier turns when new messages arrive (breaking monotonicity), pass [`resetOnTurn: true`](../../06-api-reference/type-aliases/LLMChatSessionOptions.md#resetonturn) in your session options to force full re-encoding each turn.
+If your model's Jinja template changes earlier messages as new ones arrive, set [`resetOnTurn: true`](../../06-api-reference/type-aliases/LLMChatSessionOptions.md#resetonturn) to keep the full conversation history and re-prefill it on every turn.
 :::
+
+For independent requests, call [`session.reset()`](../../06-api-reference/type-aliases/LLMChatSession.md#reset) between turns. It restores `initialMessages` and rewinds the KV cache position to zero. The next request re-prefills the initial messages using the loaded model.
 
 ## Multimodal Inputs
 
