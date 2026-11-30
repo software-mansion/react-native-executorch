@@ -1,3 +1,5 @@
+// Byte-class determinization adapted from the ExecuTorch Gallery widget automaton.
+// Copyright (c) 2026 Software Mansion. Licensed under the MIT License.
 import { RnExecuTorchError } from '../../../core/error';
 
 export const BYTE_COUNT = 256;
@@ -6,6 +8,8 @@ export const INVALID_STATE = -1;
 
 export type ByteGrammar = {
   readonly transitions: Int32Array;
+  readonly classes: Uint8Array;
+  readonly stride: number;
   readonly accepting: Uint8Array;
 };
 
@@ -326,37 +330,61 @@ function buildByteGrammar(states: State[], root: Fragment): ByteGrammar {
     return [...reachable].filter((index) => index === root.end || states[index]!.edges.length > 0);
   });
 
-  // A row represents the set of graph states reachable after reading a prefix.
-  const stateSets: number[][] = [];
-  const rowByStateSet = new Map<string, number>();
-  const addRow = (members: Iterable<number>): number => {
-    const set = [...members].sort((a, b) => a - b);
-    const key = set.join(',');
-    const existing = rowByStateSet.get(key);
-    if (existing !== undefined) return existing;
-
-    const row = stateSets.push(set) - 1;
-    rowByStateSet.set(key, row);
-    return row;
-  };
-
-  const transitions: number[] = [];
-  const accepting: number[] = [];
-  addRow(closures[root.start]!);
-  for (const set of stateSets) {
-    const edges = set.flatMap((index) => states[index]!.edges);
-    accepting.push(Number(set.includes(root.end)));
-
-    for (let byte = 0; byte < BYTE_COUNT; byte++) {
-      const next = new Set<number>();
-      for (const { min, max, target } of edges) {
-        if (byte >= min && byte <= max) {
-          for (const index of closures[target]!) next.add(index);
-        }
-      }
-      transitions.push(next.size === 0 ? INVALID_STATE : addRow(next));
+  // Bytes with identical membership in every edge range share a column.
+  const boundaries = new Set([0, BYTE_COUNT]);
+  for (const { edges } of states) {
+    for (const { min, max } of edges) {
+      boundaries.add(min);
+      boundaries.add(max + 1);
     }
   }
+  const points = [...boundaries].sort((a, b) => a - b);
+  const stride = points.length - 1;
+  const classes = new Uint8Array(BYTE_COUNT);
+  for (let column = 0; column < stride; column++) {
+    classes.fill(column, points[column], points[column + 1]);
+  }
 
-  return { transitions: Int32Array.from(transitions), accepting: Uint8Array.from(accepting) };
+  const initial = closures[root.start]!.sort((a, b) => a - b);
+  const subsets = [initial];
+  const lookup = new Map([[initial.join(','), START_STATE]]);
+  const rows: Int32Array[] = [];
+  const accepting: number[] = [];
+
+  for (const subset of subsets) {
+    const outgoing: Set<number>[] = [];
+    for (const index of subset) {
+      for (const { min, max, target } of states[index]!.edges) {
+        for (let column = classes[min]!; column <= classes[max]!; column++) {
+          const targets = (outgoing[column] ??= new Set());
+          for (const member of closures[target]!) targets.add(member);
+        }
+      }
+    }
+
+    const row = new Int32Array(stride).fill(INVALID_STATE);
+    for (let column = 0; column < stride; column++) {
+      const members = outgoing[column];
+      if (!members) continue;
+      const targets = [...members].sort((a, b) => a - b);
+      const key = targets.join(',');
+      let next = lookup.get(key);
+      if (next === undefined) {
+        next = subsets.push(targets) - 1;
+        lookup.set(key, next);
+      }
+      row[column] = next;
+    }
+    rows.push(row);
+    accepting.push(Number(subset.includes(root.end)));
+  }
+
+  const transitions = new Int32Array(rows.length * stride);
+  rows.forEach((row, index) => transitions.set(row, index * stride));
+  return { transitions, classes, stride, accepting: Uint8Array.from(accepting) };
+}
+
+export function advanceByte(grammar: ByteGrammar, state: number, byte: number): number {
+  'worklet';
+  return grammar.transitions[state * grammar.stride + grammar.classes[byte]!]!;
 }

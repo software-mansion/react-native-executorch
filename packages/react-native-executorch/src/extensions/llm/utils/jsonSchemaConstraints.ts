@@ -1,3 +1,5 @@
+// Cursor and bounded mask cache adapted from the ExecuTorch Gallery widget builder.
+// Copyright (c) 2026 Software Mansion. Licensed under the MIT License.
 import RNBlobUtil from 'react-native-blob-util';
 import { createSynchronizable } from 'react-native-worklets';
 
@@ -7,6 +9,7 @@ import {
   BYTE_COUNT,
   START_STATE,
   INVALID_STATE,
+  advanceByte,
   compileJsonSchema,
   type ByteGrammar,
 } from './jsonSchemaGrammar';
@@ -14,12 +17,8 @@ import {
 type TokenVocabulary = ReturnType<typeof readVocabulary>;
 type TokenTable = ReturnType<typeof buildTokenTable>;
 
-type ConstraintCursor = {
-  readonly state: number;
-  readonly consumedTokens: number;
-  readonly lastTokenId: number;
-  readonly allowedTokens: Int32Array;
-};
+const MAX_CACHE_BYTES = 4 * 1024 * 1024;
+const MAX_CACHE_ENTRIES = 128;
 
 /**
  * Compiles a basic JSON Schema and a local ByteLevel BPE tokenizer into a
@@ -56,38 +55,52 @@ export async function compileJsonSchemaConstraints(
   const vocabulary = readVocabulary(tokenizer, eosToken);
   const tokens = buildTokenTable(vocabulary);
 
-  return () => {
-    const cursor = createSynchronizable<ConstraintCursor | null>(null);
+  return () => createConstraintsCallback(grammar, tokens);
+}
 
-    return ({ generatedTokens }) => {
-      'worklet';
-      const previous = cursor.getBlocking();
-      const tokenCount = generatedTokens.length;
-      // Each generation appends to its history. A shorter history or a
-      // changed boundary token requires replay from the beginning.
-      const canResume =
-        previous !== null &&
-        previous.consumedTokens <= tokenCount &&
-        (previous.consumedTokens === 0 ||
-          generatedTokens[previous.consumedTokens - 1] === previous.lastTokenId);
-      const consumedTokens = canResume ? previous.consumedTokens : 0;
-      const startState = canResume ? previous.state : START_STATE;
-      const state = advanceTokens(grammar, tokens, startState, generatedTokens, consumedTokens);
-      const allowedTokens =
-        previous?.state === state
-          ? previous.allowedTokens
-          : getAllowedTokens(grammar, tokens, state);
+function createConstraintsCallback(
+  grammar: ByteGrammar,
+  tokens: TokenTable
+): SamplingConstraintsCallback {
+  const cursor = createSynchronizable({ state: START_STATE, consumed: 0, lastToken: -1 });
+  const cache = createSynchronizable<{
+    entries: { state: number; allowedTokens: Int32Array }[];
+    bytes: number;
+  }>({ entries: [], bytes: 0 });
 
-      if (!canResume || consumedTokens !== tokenCount) {
-        cursor.setBlocking({
-          state,
-          consumedTokens: tokenCount,
-          lastTokenId: generatedTokens[tokenCount - 1] ?? -1,
-          allowedTokens,
-        });
+  return ({ generatedTokens }) => {
+    'worklet';
+    const previous = cursor.getBlocking();
+    const tokenCount = generatedTokens.length;
+    const reusable =
+      tokenCount >= previous.consumed &&
+      (previous.consumed === 0 || generatedTokens[previous.consumed - 1] === previous.lastToken);
+    const consumed = reusable ? previous.consumed : 0;
+    const startState = reusable ? previous.state : START_STATE;
+    const state = advanceTokens(grammar, tokens, startState, generatedTokens, consumed);
+
+    if (!reusable || consumed !== tokenCount) {
+      cursor.setBlocking({
+        state,
+        consumed: tokenCount,
+        lastToken: generatedTokens[tokenCount - 1] ?? -1,
+      });
+    }
+
+    const cached = cache.getBlocking();
+    const entry = cached.entries.find((entry) => entry.state === state);
+    if (entry) return { allowedTokens: entry.allowedTokens };
+
+    const allowedTokens = getAllowedTokens(grammar, tokens, state);
+    if (allowedTokens.byteLength <= MAX_CACHE_BYTES) {
+      const entries = [...cached.entries, { state, allowedTokens }];
+      let bytes = cached.bytes + allowedTokens.byteLength;
+      while (bytes > MAX_CACHE_BYTES || entries.length > MAX_CACHE_ENTRIES) {
+        bytes -= entries.shift()!.allowedTokens.byteLength;
       }
-      return { allowedTokens };
-    };
+      cache.setBlocking({ entries, bytes });
+    }
+    return { allowedTokens };
   };
 }
 
@@ -271,7 +284,7 @@ function advanceTokens(
     if (start === undefined || end === undefined || start === end) return INVALID_STATE;
 
     for (let offset = start; offset < end; offset++) {
-      state = grammar.transitions[state * BYTE_COUNT + tokens.bytes[offset]!]!;
+      state = advanceByte(grammar, state, tokens.bytes[offset]!);
       if (state === INVALID_STATE) return INVALID_STATE;
     }
   }
@@ -299,7 +312,7 @@ function getAllowedTokens(
     if (id >= 0) allowedTokens.push(id);
 
     for (let child = firstChild[node]!; child >= 0; child = nextSibling[child]!) {
-      const nextState = grammar.transitions[state * BYTE_COUNT + edgeByte[child]!]!;
+      const nextState = advanceByte(grammar, state, edgeByte[child]!);
       if (nextState === INVALID_STATE) continue;
       nodes.push(child);
       states.push(nextState);
