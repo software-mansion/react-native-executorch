@@ -1,8 +1,8 @@
 import { RnExecuTorchError } from '../../../core/error';
 import type { SamplingConstraintsCallback } from '../sampler';
-import { createJsonMatcher } from './jsonSchema/json';
-import type { JsonSchema } from './jsonSchema/types';
-import { loadTokenTable, type TokenTable } from './jsonSchema/vocabulary';
+import { createJsonMatcher } from './json-schema/json';
+import type { JsonSchema } from './json-schema/types';
+import { loadTokenTable, type TokenTable } from './json-schema/vocabulary';
 
 /** A grammar and vocabulary shared across generations. Each generation gets its own cursor. */
 export type JsonSchemaConstraints = {

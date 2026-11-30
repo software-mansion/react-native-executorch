@@ -12,4 +12,4 @@ export {
   compileJsonSchemaConstraints,
   type JsonSchemaConstraints,
 } from './utils/jsonSchemaConstraints';
-export type { JsonSchema } from './utils/jsonSchema/types';
+export type { JsonSchema } from './utils/json-schema/types';
