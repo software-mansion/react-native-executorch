@@ -88,8 +88,8 @@ function createConstraintsCallback(
     }
 
     const cached = cache.getBlocking();
-    const entry = cached.entries.find((entry) => entry.state === state);
-    if (entry) return { allowedTokens: entry.allowedTokens };
+    const hit = cached.entries.find((entry) => entry.state === state);
+    if (hit) return { allowedTokens: hit.allowedTokens };
 
     const allowedTokens = getAllowedTokens(grammar, tokens, state);
     if (allowedTokens.byteLength <= MAX_CACHE_BYTES) {

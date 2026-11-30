@@ -1,4 +1,4 @@
-// Byte-class determinization adapted from the ExecuTorch Gallery widget automaton.
+// Byte-class compiler adapted from the ExecuTorch Gallery widget automaton.
 // Copyright (c) 2026 Software Mansion. Licensed under the MIT License.
 import { RnExecuTorchError } from '../../../core/error';
 
