@@ -7,7 +7,7 @@ import { f32, i64, method, DynamicDim as Dyn, validateSpec } from '../../../core
 
 import type { Tokenizer } from '../../nlp';
 import { sample } from '../sampler';
-import { generationConstraints } from './generationConstraints';
+import { generationConstraints } from '../utils/generationConstraints';
 import { decodeStreamed } from '../utils/streamDecoding';
 
 import type {
