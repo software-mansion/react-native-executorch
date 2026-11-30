@@ -1,5 +1,6 @@
 import { f32, method } from '../../src/core/schema';
 import { createSemanticSegmenter } from '../../src/extensions/cv/tasks/semanticSegmentation';
+import { models } from '../../src/models';
 import { fakeJsi } from '../support/fakeJsi';
 import { tracked } from '../support/lifetime';
 import { STRETCH_PREPROCESSING, exported, imageBuffer, writesOutputs } from '../support/fixtures';
@@ -149,6 +150,29 @@ describe('createSemanticSegmenter — single-class models', () => {
     const { buffer } = await segmenter.segment(imageBuffer(SIZE, SIZE));
 
     expect(pixelAt(buffer.data, SIZE, 0, 0)[3]).toBe(255);
+  });
+});
+
+describe('createSemanticSegmenter — Selfie Segmentation models', () => {
+  const { SELFIE_SEGMENTATION, SELFIE_SEGMENTATION_LANDSCAPE } = models.semanticSegmentation;
+
+  it.each([
+    ['portrait XNNPACK', SELFIE_SEGMENTATION.XNNPACK_FP32],
+    ['portrait Core ML', SELFIE_SEGMENTATION.COREML_FP16],
+    ['landscape XNNPACK', SELFIE_SEGMENTATION_LANDSCAPE.XNNPACK_FP32],
+    ['landscape Core ML', SELFIE_SEGMENTATION_LANDSCAPE.COREML_FP16],
+  ])('scales %s probabilities directly to grayscale', async (_, preset) => {
+    fakeJsi.registerModel(MODEL_PATH, {
+      schema: exported(method('forward', [f32(1, 3, SIZE, SIZE)], [f32(1, 1, SIZE, SIZE)])),
+      execute: writesOutputs([0, 0.5, 1, 1]),
+    });
+
+    const segmenter = tracked(await createSemanticSegmenter({ ...preset, modelPath: MODEL_PATH }));
+    const { buffer } = await segmenter.segment(imageBuffer(SIZE, SIZE));
+
+    expect(pixelAt(buffer.data, SIZE, 0, 0)).toEqual([0, 0, 0, 255]);
+    expect(pixelAt(buffer.data, SIZE, 1, 0)).toEqual([128, 128, 128, 255]);
+    expect(pixelAt(buffer.data, SIZE, 0, 1)).toEqual([255, 255, 255, 255]);
   });
 });
 

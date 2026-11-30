@@ -36,6 +36,8 @@ export type SemanticSegmenterOptions<L> = Omit<ImagePreprocessorOptions, 'resize
   readonly outInterpolation: InterpolationMethod;
   /** Array of class labels matching the model's output vocabulary. */
   readonly labels: readonly L[];
+  /** Values returned by a single-channel model. Probabilities are in [0, 1]. Defaults to `'logits'`. */
+  readonly binaryOutput?: 'logits' | 'probabilities';
 };
 
 /**
@@ -89,10 +91,10 @@ export type SemanticSegmenter<L extends PropertyKey = string> = {
    * then maps each class index to an RGBA color from the colormap. The final
    * mapped colormap is returned in the result.
    *
-   * For models returning only a single logit value for the positive class, this
-   * applies a sigmoid activation, normalizes the probability values to
-   * grayscale (0-255), and converts the output to a grayscale RGBA mask. No
-   * colormap is applied, and the colormap in the result is undefined.
+   * For single-channel models, this applies sigmoid to logits or uses the
+   * model's probabilities directly when `binaryOutput` is `'probabilities'`. It
+   * scales the probabilities to grayscale (0-255) and returns an RGBA mask
+   * with an undefined colormap.
    * @param input The input image buffer to segment.
    * @param colormap Optional partial color mapping overrides for labels
    * (applicable only for multi-class models). If not provided, a default
@@ -155,6 +157,7 @@ export async function createSemanticSegmenter<L extends PropertyKey = string>(
 
   try {
     const { modelPath, modelOpts } = config;
+    const { binaryOutput = 'logits' } = modelOpts;
     const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath));
 
     const { variant, dim, dims } = validateSpec(model.schema, {
@@ -264,7 +267,7 @@ export async function createSemanticSegmenter<L extends PropertyKey = string>(
       } else {
         tOutput
           .copyTo(tReshape)
-          .through(sigmoid, tSigmoid)
+          .throughIf(binaryOutput === 'logits', sigmoid, tSigmoid)
           .through(toChannelsLast, tChanLast)
           .through(normalize, tMask, { alpha: 255.0 })
           .through(cvtColor, tRgba, 'GRAY2RGBA');
