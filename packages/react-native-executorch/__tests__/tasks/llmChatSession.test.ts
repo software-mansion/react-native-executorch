@@ -459,6 +459,26 @@ describe('createLLMChatSession — a turn', () => {
     expect(secondTurn.map((prompt) => prompt.text).join('')).toContain('first question');
   });
 
+  it.each([false, true])(
+    'restores the initial history and re-prefills it with resetOnTurn=%s',
+    async (resetOnTurn) => {
+      const initialMessages = [{ role: 'system', content: 'be brief' }] as const;
+      const session = tracked(await createLLMChatSession(config, { initialMessages, resetOnTurn }));
+      await session.sendMessage('first question');
+
+      session.reset();
+
+      expect(session.getHistory()).toEqual(initialMessages);
+      expect(session.getKVCacheState().pos).toBe(0);
+      const beforeNext = llm.prompts().length;
+      await session.sendMessage('next question');
+      expect(llm.prompts()[beforeNext]).toMatchObject({
+        startPos: 0,
+        text: '<|system|>be brief<|end|><|user|>next question<|end|>',
+      });
+    }
+  );
+
   it('stops generation and rolls back the current turn on stop()', async () => {
     script([{ response: 'one two three' }]);
     const session = tracked(await createLLMChatSession(config));
@@ -749,6 +769,7 @@ it('rejects an overlapping turn without changing history and releases the busy g
   const first = session.sendMessage('first question');
   const history = session.getHistory();
 
+  expect(() => session.reset()).toThrow(expect.objectContaining({ code: 'RESOURCE_BUSY' }));
   await expect(session.sendMessage('overlapping question')).rejects.toMatchObject({
     code: 'RESOURCE_BUSY',
   });

@@ -39,5 +39,6 @@ export function useLLMChatSession(
     getHistory: session?.getHistory,
     getKVCacheState: session?.getKVCacheState,
     stop: session?.stop,
+    reset: session?.reset,
   };
 }
