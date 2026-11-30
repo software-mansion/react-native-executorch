@@ -1,77 +1,267 @@
 import { RnExecuTorchError } from '../../../core/error';
 
-type Fragment = readonly [start: number, end: number];
-type Edge = { min: number; max: number; target: number };
-type State = { edges: Edge[]; epsilon: number[] };
+export const BYTE_COUNT = 256;
+export const START_STATE = 0;
+export const INVALID_STATE = -1;
 
 export type ByteGrammar = {
-  transitions: Int32Array;
-  accepting: Uint8Array;
+  readonly transitions: Int32Array;
+  readonly accepting: Uint8Array;
 };
 
-function invalid(message: string): never {
+type Fragment = { readonly start: number; readonly end: number };
+type Edge = { readonly min: number; readonly max: number; readonly target: number };
+type State = { readonly edges: Edge[]; readonly epsilon: number[] };
+type Schema = Record<string, unknown>;
+type Graph = ReturnType<typeof createGraph>;
+
+const SCHEMA_TYPES = ['object', 'array', 'string', 'integer', 'number', 'boolean', 'null'];
+const COMMON_KEYWORDS = ['type', 'title', 'description', '$schema'];
+
+export function compileJsonSchema(schema: unknown): ByteGrammar {
+  const graph = createGraph();
+  const value = compileValue(graph, schema, new Set());
+  const root = graph.sequence(whitespace(graph), value);
+  return buildByteGrammar(graph.states, root);
+}
+
+function invalidSchema(message: string): never {
   throw RnExecuTorchError('INVALID_ARGUMENT', `compileJsonSchemaConstraints: ${message}`);
 }
 
-function object(value: unknown): Record<string, unknown> {
+function asSchema(value: unknown): Schema {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
-    return invalid('Expected a schema object.');
+    return invalidSchema('Expected a schema object.');
   }
-  return value as Record<string, unknown>;
+  return value as Schema;
 }
 
-function checkKeywords(schema: Record<string, unknown>, keywords: string[]): void {
-  const supported = ['type', 'title', 'description', '$schema', ...keywords];
+function checkKeywords(schema: Schema, keywords: string[] = []): void {
   for (const key of Object.keys(schema)) {
-    if (!supported.includes(key)) invalid(`Unsupported schema keyword "${key}".`);
+    if (!COMMON_KEYWORDS.includes(key) && !keywords.includes(key)) {
+      invalidSchema(`Unsupported schema keyword "${key}".`);
+    }
   }
 }
 
-const schemaTypes = ['object', 'array', 'string', 'integer', 'number', 'boolean', 'null'];
+function compileValue(graph: Graph, value: unknown, parents: Set<Schema>): Fragment {
+  const schema = asSchema(value);
+  if (parents.has(schema)) invalidSchema('Recursive schemas are unsupported.');
 
-export function compileJsonSchema(schema: unknown): ByteGrammar {
+  const { type } = schema;
+  if (type !== undefined && (typeof type !== 'string' || !SCHEMA_TYPES.includes(type))) {
+    invalidSchema('Expected a supported single schema type.');
+  }
+  if (Object.hasOwn(schema, 'enum')) return compileEnum(graph, schema);
+
+  parents.add(schema);
+  try {
+    switch (type) {
+      case 'object':
+        return compileObject(graph, schema, parents);
+      case 'array':
+        return compileArray(graph, schema, parents);
+      case 'string':
+        checkKeywords(schema);
+        return compileString(graph);
+      case 'integer':
+      case 'number':
+        checkKeywords(schema);
+        return compileNumber(graph, type === 'integer');
+      case 'boolean':
+        checkKeywords(schema);
+        return graph.choice(lexeme(graph, 'true'), lexeme(graph, 'false'));
+      case 'null':
+        checkKeywords(schema);
+        return lexeme(graph, 'null');
+      default:
+        return invalidSchema('Each schema must declare a type or enum.');
+    }
+  } finally {
+    parents.delete(schema);
+  }
+}
+
+function compileObject(graph: Graph, schema: Schema, parents: Set<Schema>): Fragment {
+  checkKeywords(schema, ['properties', 'required', 'additionalProperties']);
+  const properties = asSchema(schema.properties === undefined ? {} : schema.properties);
+  const required = schema.required === undefined ? [] : schema.required;
+  if (
+    !Array.isArray(required) ||
+    required.some((key) => typeof key !== 'string' || !Object.hasOwn(properties, key))
+  ) {
+    invalidSchema('required must list declared property names.');
+  }
+  if (
+    schema.additionalProperties !== undefined &&
+    typeof schema.additionalProperties !== 'boolean'
+  ) {
+    invalidSchema('additionalProperties must be a boolean.');
+  }
+
+  const { addState, connect, sequence } = graph;
+  const open = lexeme(graph, '{');
+  const close = lexeme(graph, '}');
+  let beforeFirstField = open.end;
+  let afterField = addState();
+
+  for (const [key, childSchema] of Object.entries(properties)) {
+    const nextBeforeFirstField = addState();
+    const nextAfterField = addState();
+
+    // A field can start directly after the opening brace or after a comma.
+    const field = sequence(
+      lexeme(graph, JSON.stringify(key)),
+      lexeme(graph, ':'),
+      compileValue(graph, childSchema, parents)
+    );
+    const comma = lexeme(graph, ',');
+    connect(beforeFirstField, field.start);
+    connect(afterField, comma.start);
+    connect(comma.end, field.start);
+    connect(field.end, nextAfterField);
+
+    // Skipping an optional field preserves whether a comma is needed.
+    if (!required.includes(key)) {
+      connect(beforeFirstField, nextBeforeFirstField);
+      connect(afterField, nextAfterField);
+    }
+    beforeFirstField = nextBeforeFirstField;
+    afterField = nextAfterField;
+  }
+
+  connect(beforeFirstField, close.start);
+  connect(afterField, close.start);
+  return { start: open.start, end: close.end };
+}
+
+function compileArray(graph: Graph, schema: Schema, parents: Set<Schema>): Fragment {
+  checkKeywords(schema, ['items']);
+  const open = lexeme(graph, '[');
+  const item = compileValue(graph, schema.items, parents);
+  const comma = lexeme(graph, ',');
+  const close = lexeme(graph, ']');
+
+  // The first item is optional. A comma always starts another item.
+  const { connect } = graph;
+  connect(open.end, close.start);
+  connect(open.end, item.start);
+  connect(item.end, close.start);
+  connect(item.end, comma.start);
+  connect(comma.end, item.start);
+  return { start: open.start, end: close.end };
+}
+
+function compileEnum(graph: Graph, schema: Schema): Fragment {
+  checkKeywords(schema, ['enum']);
+  const { type, enum: values } = schema;
+  if (!Array.isArray(values) || values.length === 0) {
+    invalidSchema('enum must be a nonempty array.');
+  }
+
+  const choices: Fragment[] = [];
+  for (const entry of values) {
+    const entryType = entry === null ? 'null' : typeof entry;
+    if (
+      !['string', 'boolean', 'number', 'null'].includes(entryType) ||
+      (typeof entry === 'number' && !Number.isFinite(entry))
+    ) {
+      invalidSchema('enum entries must be JSON primitives.');
+    }
+    if (
+      type !== undefined &&
+      type !== entryType &&
+      !(type === 'integer' && Number.isInteger(entry))
+    ) {
+      invalidSchema('enum entries must match the declared type.');
+    }
+    choices.push(lexeme(graph, JSON.stringify(entry)));
+  }
+  return graph.choice(...choices);
+}
+
+function whitespace(graph: Graph): Fragment {
+  const { repeat, choice, range } = graph;
+  return repeat(choice(range(9, 10), range(13), range(32)));
+}
+
+function lexeme(graph: Graph, value: string): Fragment {
+  return graph.sequence(graph.literal(value), whitespace(graph));
+}
+
+function compileString(graph: Graph): Fragment {
+  const { literal, sequence, choice, repeat, range } = graph;
+  const hex = () => choice(range(48, 57), range(65, 70), range(97, 102));
+  const escape = sequence(
+    literal('\\'),
+    choice(
+      ...['"', '\\', '/', 'b', 'f', 'n', 'r', 't'].map(literal),
+      sequence(literal('u'), hex(), hex(), hex(), hex())
+    )
+  );
+  const character = choice(
+    range(0x20, 0x21),
+    range(0x23, 0x5b),
+    range(0x5d, 0x7f),
+    escape,
+    utf8Character(graph)
+  );
+  return sequence(literal('"'), repeat(character), lexeme(graph, '"'));
+}
+
+function utf8Character(graph: Graph): Fragment {
+  const { sequence, choice, range } = graph;
+  const continuation = () => range(0x80, 0xbf);
+  // The leading byte limits the next byte to exclude overlong sequences,
+  // surrogate code points, and values beyond U+10FFFF.
+  return choice(
+    sequence(range(0xc2, 0xdf), continuation()),
+    sequence(range(0xe0), range(0xa0, 0xbf), continuation()),
+    sequence(choice(range(0xe1, 0xec), range(0xee, 0xef)), continuation(), continuation()),
+    sequence(range(0xed), range(0x80, 0x9f), continuation()),
+    sequence(range(0xf0), range(0x90, 0xbf), continuation(), continuation()),
+    sequence(range(0xf1, 0xf3), continuation(), continuation(), continuation()),
+    sequence(range(0xf4), range(0x80, 0x8f), continuation(), continuation())
+  );
+}
+
+function compileNumber(graph: Graph, integer: boolean): Fragment {
+  const { literal, sequence, choice, optional, repeat, range } = graph;
+  const digit = () => range(48, 57);
+  const digits = () => sequence(digit(), repeat(digit()));
+  const whole = sequence(
+    optional(literal('-')),
+    choice(literal('0'), sequence(range(49, 57), repeat(digit())))
+  );
+  if (integer) return sequence(whole, whitespace(graph));
+
+  const fraction = sequence(literal('.'), digits());
+  const exponent = sequence(
+    choice(literal('e'), literal('E')),
+    optional(choice(literal('+'), literal('-'))),
+    digits()
+  );
+  return sequence(whole, optional(fraction), optional(exponent), whitespace(graph));
+}
+
+// Graph fragments describe a byte range, a literal, or a composition of rules.
+function createGraph() {
   const states: State[] = [];
-  const state = () => states.push({ edges: [], epsilon: [] }) - 1;
-  const link = (from: number, to: number) => states[from]!.epsilon.push(to);
+  const addState = () => states.push({ edges: [], epsilon: [] }) - 1;
+
+  const connect = (from: number, to: number): void => {
+    states[from]!.epsilon.push(to);
+  };
 
   const range = (min: number, max = min): Fragment => {
-    const start = state();
-    const end = state();
+    const start = addState();
+    const end = addState();
     states[start]!.edges.push({ min, max, target: end });
-    return [start, end];
+    return { start, end };
   };
-  const sequence = (first: Fragment, ...rest: Fragment[]): Fragment => {
-    let end = first[1];
-    for (const part of rest) {
-      link(end, part[0]);
-      end = part[1];
-    }
-    return [first[0], end];
-  };
-  const choice = (...parts: Fragment[]): Fragment => {
-    const start = state();
-    const end = state();
-    for (const [from, to] of parts) {
-      link(start, from);
-      link(to, end);
-    }
-    return [start, end];
-  };
-  const optional = (part: Fragment): Fragment => {
-    link(part[0], part[1]);
-    return part;
-  };
-  const repeat = ([start, end]: Fragment): Fragment => {
-    const entry = state();
-    const exit = state();
-    link(entry, start);
-    link(entry, exit);
-    link(end, start);
-    link(end, exit);
-    return [entry, exit];
-  };
+
   const literal = (value: string): Fragment => {
-    const start = state();
+    const start = addState();
     let end = start;
     const encoded = encodeURIComponent(value);
     for (let index = 0; index < encoded.length; index++) {
@@ -80,220 +270,93 @@ export function compileJsonSchema(schema: unknown): ByteGrammar {
         ? Number.parseInt(encoded.slice(index + 1, index + 3), 16)
         : encoded.charCodeAt(index);
       if (escaped) index += 2;
-      const next = state();
+
+      const next = addState();
       states[end]!.edges.push({ min: byte, max: byte, target: next });
       end = next;
     }
-    return [start, end];
-  };
-  const whitespace = () => repeat(choice(range(9, 10), range(13), range(32)));
-  const punctuation = (value: string) => sequence(literal(value), whitespace());
-  const digits = () => range(48, 57);
-  const hex = () => choice(digits(), range(65, 70), range(97, 102));
-  const continuation = () => range(0x80, 0xbf);
-
-  const string = () => {
-    const escape = sequence(
-      literal('\\'),
-      choice(
-        ...['"', '\\', '/', 'b', 'f', 'n', 'r', 't'].map(literal),
-        sequence(literal('u'), hex(), hex(), hex(), hex())
-      )
-    );
-    const character = choice(
-      range(0x20, 0x21),
-      range(0x23, 0x5b),
-      range(0x5d, 0x7f),
-      escape,
-      sequence(range(0xc2, 0xdf), continuation()),
-      sequence(range(0xe0), range(0xa0, 0xbf), continuation()),
-      sequence(choice(range(0xe1, 0xec), range(0xee, 0xef)), continuation(), continuation()),
-      sequence(range(0xed), range(0x80, 0x9f), continuation()),
-      sequence(range(0xf0), range(0x90, 0xbf), continuation(), continuation()),
-      sequence(range(0xf1, 0xf3), continuation(), continuation(), continuation()),
-      sequence(range(0xf4), range(0x80, 0x8f), continuation(), continuation())
-    );
-    return sequence(literal('"'), repeat(character), punctuation('"'));
+    return { start, end };
   };
 
-  const number = (integer: boolean): Fragment => {
-    const whole = sequence(
-      optional(literal('-')),
-      choice(literal('0'), sequence(range(49, 57), repeat(digits())))
-    );
-    if (integer) return sequence(whole, whitespace());
-    return sequence(
-      whole,
-      optional(sequence(literal('.'), digits(), repeat(digits()))),
-      optional(
-        sequence(
-          choice(literal('e'), literal('E')),
-          optional(choice(literal('+'), literal('-'))),
-          digits(),
-          repeat(digits())
-        )
-      ),
-      whitespace()
-    );
+  const sequence = (first: Fragment, ...rest: Fragment[]): Fragment => {
+    let end = first.end;
+    for (const part of rest) {
+      connect(end, part.start);
+      end = part.end;
+    }
+    return { start: first.start, end };
   };
 
-  const active = new Set<object>();
-  const build = (value: unknown): Fragment => {
-    const node = object(value);
-    if (active.has(node)) invalid('Recursive schemas are unsupported.');
-    active.add(node);
-    try {
-      return buildNode(node);
-    } finally {
-      active.delete(node);
+  const choice = (...parts: Fragment[]): Fragment => {
+    const start = addState();
+    const end = addState();
+    for (const part of parts) {
+      connect(start, part.start);
+      connect(part.end, end);
     }
+    return { start, end };
   };
 
-  const buildObject = (node: Record<string, unknown>): Fragment => {
-    checkKeywords(node, ['properties', 'required', 'additionalProperties']);
-    const properties = object(node.properties === undefined ? {} : node.properties);
-    const required = node.required === undefined ? [] : node.required;
-    if (
-      !Array.isArray(required) ||
-      required.some((key) => typeof key !== 'string' || !Object.hasOwn(properties, key))
-    ) {
-      invalid('required must list declared property names.');
-    }
-    if (node.additionalProperties !== undefined && typeof node.additionalProperties !== 'boolean') {
-      invalid('additionalProperties must be a boolean.');
-    }
-
-    const [start, open] = punctuation('{');
-    let empty = open;
-    let nonempty = state();
-    for (const [key, child] of Object.entries(properties)) {
-      const nextEmpty = state();
-      const nextNonempty = state();
-      if (!required.includes(key)) {
-        link(empty, nextEmpty);
-        link(nonempty, nextNonempty);
-      }
-
-      const property = sequence(punctuation(JSON.stringify(key)), punctuation(':'), build(child));
-      const comma = punctuation(',');
-      link(empty, property[0]);
-      link(nonempty, comma[0]);
-      link(comma[1], property[0]);
-      link(property[1], nextNonempty);
-      empty = nextEmpty;
-      nonempty = nextNonempty;
-    }
-
-    const [close, end] = punctuation('}');
-    link(empty, close);
-    link(nonempty, close);
-    return [start, end];
+  const optional = (part: Fragment): Fragment => {
+    connect(part.start, part.end);
+    return part;
   };
 
-  const buildNode = (node: Record<string, unknown>): Fragment => {
-    const type = node.type;
-    if (type !== undefined && (typeof type !== 'string' || !schemaTypes.includes(type))) {
-      invalid('Expected a supported single schema type.');
-    }
-    if (Object.hasOwn(node, 'enum')) {
-      checkKeywords(node, ['enum']);
-      if (!Array.isArray(node.enum) || node.enum.length === 0)
-        invalid('enum must be a nonempty array.');
-      const parts = node.enum.map((entry) => {
-        const entryType = entry === null ? 'null' : typeof entry;
-        if (
-          !['string', 'boolean', 'number', 'null'].includes(entryType) ||
-          (typeof entry === 'number' && !Number.isFinite(entry))
-        ) {
-          return invalid('enum entries must be JSON primitives.');
-        }
-        if (
-          type !== undefined &&
-          type !== entryType &&
-          !(type === 'integer' && Number.isInteger(entry))
-        ) {
-          return invalid('enum entries must match the declared type.');
-        }
-        return punctuation(JSON.stringify(entry));
-      });
-      return choice(...parts);
-    }
-
-    switch (type) {
-      case 'object':
-        return buildObject(node);
-      case 'array': {
-        checkKeywords(node, ['items']);
-        const [start, open] = punctuation('[');
-        const [itemStart, itemEnd] = build(node.items);
-        const [commaStart, commaEnd] = punctuation(',');
-        const [close, end] = punctuation(']');
-        link(open, close);
-        link(open, itemStart);
-        link(itemEnd, close);
-        link(itemEnd, commaStart);
-        link(commaEnd, itemStart);
-        return [start, end];
-      }
-      case 'string':
-        checkKeywords(node, []);
-        return string();
-      case 'integer':
-      case 'number':
-        checkKeywords(node, []);
-        return number(type === 'integer');
-      case 'boolean':
-        checkKeywords(node, []);
-        return choice(punctuation('true'), punctuation('false'));
-      case 'null':
-        checkKeywords(node, []);
-        return punctuation('null');
-      default:
-        return invalid('Each schema must declare a type or enum.');
-    }
+  const repeat = (part: Fragment): Fragment => {
+    const start = addState();
+    const end = addState();
+    connect(start, end);
+    connect(start, part.start);
+    connect(part.end, part.start);
+    connect(part.end, end);
+    return { start, end };
   };
 
-  const [start, end] = sequence(whitespace(), build(schema));
-  return buildByteGrammar(states, start, end);
+  return { states, addState, connect, range, literal, sequence, choice, optional, repeat };
 }
 
-function buildByteGrammar(states: State[], start: number, end: number): ByteGrammar {
-  const closure = (initial: number): number[] => {
-    const seen = new Set([initial]);
-    for (const index of seen) {
-      for (const target of states[index]!.epsilon) seen.add(target);
+function buildByteGrammar(states: State[], root: Fragment): ByteGrammar {
+  // Follow transitions that consume no byte, retaining only states that can
+  // consume the next byte or accept the document.
+  const closures = states.map((_, start) => {
+    const reachable = new Set([start]);
+    for (const index of reachable) {
+      for (const target of states[index]!.epsilon) reachable.add(target);
     }
-    // Epsilon-only states have no effect on the next byte or acceptance.
-    return [...seen].filter((index) => index === end || states[index]!.edges.length > 0);
-  };
-  const closures = states.map((_, index) => closure(index));
-  const sets: number[][] = [];
-  const indices = new Map<string, number>();
-  const intern = (members: Iterable<number>) => {
+    return [...reachable].filter((index) => index === root.end || states[index]!.edges.length > 0);
+  });
+
+  // A row represents the set of graph states reachable after reading a prefix.
+  const stateSets: number[][] = [];
+  const rowByStateSet = new Map<string, number>();
+  const addRow = (members: Iterable<number>): number => {
     const set = [...members].sort((a, b) => a - b);
     const key = set.join(',');
-    const previous = indices.get(key);
-    if (previous !== undefined) return previous;
-    const index = sets.push(set) - 1;
-    indices.set(key, index);
-    return index;
+    const existing = rowByStateSet.get(key);
+    if (existing !== undefined) return existing;
+
+    const row = stateSets.push(set) - 1;
+    rowByStateSet.set(key, row);
+    return row;
   };
 
   const transitions: number[] = [];
   const accepting: number[] = [];
-  intern(closures[start]!);
-  for (const set of sets) {
-    accepting.push(Number(set.includes(end)));
+  addRow(closures[root.start]!);
+  for (const set of stateSets) {
     const edges = set.flatMap((index) => states[index]!.edges);
-    for (let byte = 0; byte < 256; byte++) {
+    accepting.push(Number(set.includes(root.end)));
+
+    for (let byte = 0; byte < BYTE_COUNT; byte++) {
       const next = new Set<number>();
       for (const { min, max, target } of edges) {
         if (byte >= min && byte <= max) {
           for (const index of closures[target]!) next.add(index);
         }
       }
-      transitions.push(next.size === 0 ? -1 : intern(next));
+      transitions.push(next.size === 0 ? INVALID_STATE : addRow(next));
     }
   }
+
   return { transitions: Int32Array.from(transitions), accepting: Uint8Array.from(accepting) };
 }

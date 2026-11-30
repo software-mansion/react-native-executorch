@@ -146,6 +146,18 @@ it('creates independent callbacks from one compilation', async () => {
   expect(second({ generatedTokens: new Int32Array() })?.allowedTokens).not.toContain(EOS);
 });
 
+it('advances through appended tokens and replays after a changed boundary or restart', async () => {
+  const mask = await compile({ type: 'string' });
+
+  expect(mask('"', 'Ã')).toContain(id('©'));
+  expect(mask('"', 'Ã', '©')).toContain(id('"'));
+  expect(mask('"', 'Ã', '©', '"')).toContain(EOS);
+
+  expect(mask('"', 'Ã', '©', '\\')).toContain(id('u00e9'));
+  expect(mask('"', 'Ã', '©', '\\', 'u00e9', '"')).toContain(EOS);
+  expect(mask()).not.toContain(EOS);
+});
+
 it.each([
   [{ type: 'string', pattern: '^x' }, 'INVALID_ARGUMENT'],
   [{ type: 'object', required: ['missing'] }, 'INVALID_ARGUMENT'],
