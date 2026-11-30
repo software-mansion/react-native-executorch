@@ -8,8 +8,4 @@ export * from './sampler';
 export * from './utils/chatPreprocessor';
 export * from './utils/tokenizerConfig';
 export * from './utils/toolCalling';
-export {
-  compileJsonSchemaConstraints,
-  type JsonSchemaConstraints,
-} from './utils/schemaConstraints';
-export type { JsonSchema } from './utils/json-schema/types';
+export * from './utils/json-schema';
