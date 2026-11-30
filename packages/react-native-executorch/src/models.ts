@@ -444,6 +444,7 @@ const SELFIE_SEGMENTATION_XNNPACK_FP32: SemanticSegmenterModel<'background' | 'p
     interpolation: 'linear',
     normalizeOpts: { alpha: 1 / 255.0, beta: 0.0 },
     outInterpolation: 'lanczos',
+    binaryOutput: 'probabilities',
   },
 };
 const SELFIE_SEGMENTATION_COREML_FP16: SemanticSegmenterModel<'background' | 'person'> = {
