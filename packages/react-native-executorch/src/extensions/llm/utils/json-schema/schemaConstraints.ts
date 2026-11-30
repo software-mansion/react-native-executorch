@@ -1,8 +1,18 @@
 import { RnExecuTorchError } from '../../../../core/error';
 import type { SamplingConstraintsCallback } from '../../sampler';
 import { createJsonMatcher } from './json';
-import type { JsonSchema } from './types';
 import { loadTokenTable, type TokenTable } from './vocabulary';
+
+type JsonValue =
+  | null
+  | boolean
+  | number
+  | string
+  | readonly JsonValue[]
+  | { readonly [key: string]: JsonValue | undefined };
+
+/** A JSON Schema document or boolean schema. */
+export type JsonSchema = boolean | { readonly [keyword: string]: JsonValue };
 
 /** A grammar and vocabulary shared across generations. Each generation gets its own cursor. */
 export type JsonSchemaConstraints = {

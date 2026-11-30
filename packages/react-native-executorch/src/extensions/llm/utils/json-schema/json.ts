@@ -1,5 +1,5 @@
 // Adapted from Hugging Face Transformers.js. Attribution and Apache-2.0 terms follow the implementation.
-import type { JsonSchema } from './types';
+import type { JsonSchema } from './schemaConstraints';
 
 type Schema = boolean | Record<string, unknown>;
 type Kind = 'null' | 'boolean' | 'number' | 'integer' | 'string' | 'array' | 'object';
