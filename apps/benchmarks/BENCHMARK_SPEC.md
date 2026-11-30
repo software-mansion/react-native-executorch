@@ -172,6 +172,10 @@ Two caveats worth knowing before reading the output:
   `detail.prefillMs` are reported separately. Multimodal models are driven
   text-only.
 
+The quality check (`src/quality.ts`) is the one exception to synthetic inputs:
+it runs once per case, outside every timed pass, on the real inputs in
+`quality-inputs/`.
+
 ## Tiers
 
 | Tier         | Contents                     | Android scale |

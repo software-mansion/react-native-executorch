@@ -22,6 +22,7 @@
     "lint": "eslint . --ext .ts,.tsx --fix",
     "bench": "node scripts/run-benchmarks.mjs",
     "bench:compare": "node scripts/compare.mjs",
+    "bench:quality": "node scripts/compare-quality.mjs",
     "bench:summary": "node scripts/summarize.mjs",
     "bench:sizes": "node scripts/fetch-variant-sizes.mjs",
     "bench:docs": "node scripts/docs-data.mjs",
@@ -43,6 +44,7 @@
     "@react-native/metro-config": "^0.86.0",
     "@types/react": "~19.2.0",
     "babel-preset-expo": "~57.0.15",
+    "jpeg-js": "^0.4.4",
     "react-refresh": "^0.14.0",
     "typescript": "~5.9.2"
   },

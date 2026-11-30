@@ -462,3 +462,8 @@ cocoapods
 ARCHS
 Podfile
 armeabi
+chrf
+psnr
+sacrebleu
+segmentations
+bilinearly

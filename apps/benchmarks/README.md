@@ -64,7 +64,7 @@ environment to start it with.
 Options: `--suite quick|full|everything`, `--only <ids>`, `--tasks <names>`,
 `--backends <tags>`, `--order registry|size`, `--repeats N`, `--max-temp-c C`,
 `--gate-timeout-s N`, `--max-bytes N`, `--keep-models`, `--iterations N`,
-`--warmup N`, `--load-iterations N`, `--memory-iterations N`, `--no-memory`,
+`--warmup N`, `--load-iterations N`, `--memory-iterations N`, `--no-memory`, `--no-quality`,
 `--resume`, `--port N`, `--dev-port N`, `--host <ip>`, `--out <path>`,
 `--build-type release|debug`, `--unplug`, `--pin-clocks off|auto|on` (off by
 default; see Clocks), `--url-map <json|file>`.
@@ -170,6 +170,18 @@ a bump changes, and they are far steadier than any metric with TypeScript
 post-processing in it.
 
 `results/` is gitignored; keep a run you care about outside the repo.
+
+## Checking output quality
+
+```bash
+yarn bench:quality results/after.jsonl results/before.jsonl
+```
+
+Each case's first repeat also runs once, untimed, on a real photo and speech
+clip (`quality-inputs/`) and records a small output summary. This scores it
+against references (transcript WER, translation chrF, embedding ranking, audible
+TTS) and, given a baseline, against the same variant's previous output. Exits 1
+on any failure; LLM checks only warn. `--no-quality` skips the pass.
 
 ## Publishing to the docs
 
