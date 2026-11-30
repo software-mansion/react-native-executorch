@@ -266,6 +266,39 @@ const session = useLLMChatSession(models.llm.LFM2_5_1_2B.DEFAULT, {
 
 Pass `constraints` in the per-turn options to `sendMessage()` to restrict which tokens the model can generate. A grammar can use these constraints to produce JSON matching the structure your app expects. Parse and validate the completed response before using it.
 
+### JSON Schema
+
+Use [`llm.compileJsonSchemaConstraints()`](../../06-api-reference/react-native-executorch/namespaces/llm/functions/compileJsonSchemaConstraints.md) with a downloaded ByteLevel BPE tokenizer. Compile the schema once and create a fresh callback for each generation.
+
+```typescript
+import { createLLMChatSession, download, llm, models } from 'react-native-executorch';
+
+const model = await download(models.llm.QWEN3_0_6B.XNNPACK_8DA4W);
+const createConstraints = await llm.compileJsonSchemaConstraints(
+  {
+    type: 'object',
+    properties: { paymentMethod: { enum: ['card', 'cash'] } },
+    required: ['paymentMethod'],
+    additionalProperties: false,
+  },
+  model
+);
+const session = await createLLMChatSession(model);
+try {
+  const result = await session.sendMessage('Extract the payment method: Paid by card.', undefined, {
+    enableThinking: false,
+    constraints: createConstraints(),
+  });
+  console.log(result.messages.at(-1)?.content);
+} finally {
+  session.dispose();
+}
+```
+
+The helper supports declared object properties, required fields, arrays with one item schema, strings, numbers, integers, booleans, null, and primitive enums. It emits keys in schema order and rejects unsupported keywords. Use it for direct JSON responses with EOS handling enabled. Cancellation or a generation limit can still leave a partial document.
+
+### Custom Grammars
+
 The gallery's [Tiny widget builder screen](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/main/src/app/(screens)/widget-builder.tsx>) demonstrates this with a JSON grammar: the model streams a widget definition, and the app renders its controls. Open the output viewer to inspect the generated JSON. The screen shows the session call; [the grammar implementation](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/main/src/lib/widget-builder/app-builder-grammar.ts) defines the allowed structure.
 
 <TaskShowcase task="llm-structured-output" />
