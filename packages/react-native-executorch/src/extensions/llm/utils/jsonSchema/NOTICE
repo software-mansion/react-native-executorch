@@ -1,0 +1,6 @@
+json.ts incorporates the JSON constraint engine from Hugging Face Transformers.js,
+revision 9f35cd630ec6ffd407aaa3db2841467bee93727d, under the Apache License 2.0.
+https://github.com/huggingface/transformers.js/blob/9f35cd630ec6ffd407aaa3db2841467bee93727d/packages/transformers-structured-output/src/engine/json.ts
+
+Local adaptations isolate generation state on a worklet, decode UTF-8 on Hermes,
+check completed documents with the selected schema dialect, and reject trailing commas.

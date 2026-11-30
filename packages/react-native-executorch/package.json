@@ -119,6 +119,7 @@
     "registry": "https://registry.npmjs.org/"
   },
   "dependencies": {
+    "@corvus-dotnet/json-schema": "0.1.2",
     "@huggingface/jinja": "^0.5.9",
     "verbalis": "^0.1.1"
   },

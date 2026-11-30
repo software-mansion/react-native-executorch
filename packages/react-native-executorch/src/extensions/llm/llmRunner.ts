@@ -17,7 +17,8 @@ import { validateSpec } from '../../core/schema';
 
 import { loadTokenizer } from '../nlp';
 
-import type { SamplingConfig } from './sampler';
+import type { SamplingConfig, SamplingConstraintsCallback } from './sampler';
+import type { JsonSchemaConstraints } from './utils/jsonSchemaConstraints';
 import { createLLMTextRunner, LLM_TEXT_SPEC } from './runners/llmTextRunner';
 import {
   createLLMMultimodalRunner,
@@ -30,7 +31,9 @@ import { createLLMGemmaRunner, LLM_GEMMA_SPEC } from './runners/llmGemmaRunner';
  * Configuration options for LLM text generation.
  * @category LLM / Types
  */
-export type LLMGenerationConfig = SamplingConfig & {
+export type LLMGenerationConfig = Omit<SamplingConfig, 'constraints'> & {
+  /** Per-token callback or prepared JSON Schema constraints for this generation. */
+  readonly constraints?: SamplingConstraintsCallback | JsonSchemaConstraints;
   /** Sets `enable_thinking` in supported chat templates; ignored by raw runners. */
   readonly enableThinking?: boolean;
   /** Whether to ignore EOS tokens during generation. */

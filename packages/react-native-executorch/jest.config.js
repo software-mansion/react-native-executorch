@@ -20,14 +20,16 @@ module.exports = {
   // packages are hoisted to the monorepo root, so which `__mocks__` directory
   // sits "adjacent to node_modules" is not something this package controls.
   moduleNameMapper: {
+    '^@corvus-dotnet/json-schema$': require
+      .resolve('@corvus-dotnet/json-schema/package.json')
+      .replace('package.json', 'dist/index.js'),
     '^react-native-blob-util$': '<rootDir>/__tests__/support/blobUtilMock.ts',
     '^react-native-worklets$': '<rootDir>/__tests__/support/workletsMock.ts',
   },
 
-  // Verbalis ships ES modules only, so it is compiled like the React Native
-  // packages the preset already lets through.
+  // Compile the ESM-only schema compiler and tokenizer for Jest.
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|verbalis)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native(-community)?|verbalis|@corvus-dotnet/json-schema)/)',
   ],
 
   // Snapshot of the public export surface — see `api/apiSurface.test.ts`.
