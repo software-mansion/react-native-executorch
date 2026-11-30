@@ -10,8 +10,8 @@
 
 
 <link rel="search" type="application/opensearchdescription+xml" title="React Native ExecuTorch" href="/react-native-executorch/opensearch.xml"><link rel="stylesheet" href="/react-native-executorch/assets/css/styles.97b06c05.css">
-<script src="/react-native-executorch/assets/js/runtime~main.481215bf.js" defer="defer"></script>
-<script src="/react-native-executorch/assets/js/main.a334f49a.js" defer="defer"></script>
+<script src="/react-native-executorch/assets/js/runtime~main.b4501c06.js" defer="defer"></script>
+<script src="/react-native-executorch/assets/js/main.68c3ccc2.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WNBF6SVN" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -34,7 +34,7 @@
 <h3 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="color-mapping-behavior">Color Mapping Behavior<a href="#color-mapping-behavior" class="hash-link" aria-label="Direct link to Color Mapping Behavior" title="Direct link to Color Mapping Behavior" translate="no">​</a></h3>
 <ul>
 <li class=""><strong>Multi-class models</strong> (e.g. <a class="" href="/react-native-executorch/docs/next/api-reference/variables/models#semanticsegmentationdeeplab_v3_resnet50"><code>DEEPLAB_V3</code></a>, <a class="" href="/react-native-executorch/docs/next/api-reference/variables/models#semanticsegmentationlraspp_mobilenet_v3_large"><code>LRASPP</code></a>): Performs an <a class="" href="/react-native-executorch/docs/next/api-reference/react-native-executorch/namespaces/math/functions/argmax"><code>argmax</code></a> over the class logits per pixel, then maps each class index to its corresponding <code>[R, G, B, A]</code> color tuple. The returned <a class="" href="/react-native-executorch/docs/next/api-reference/type-aliases/SemanticSegmentationResult#colormap"><code>colormap</code></a> contains the full active label-to-color mapping.</li>
-<li class=""><strong>Single-class / binary models</strong> (e.g. <a class="" href="/react-native-executorch/docs/next/api-reference/variables/models#semanticsegmentationselfie_segmentation"><code>SELFIE_SEGMENTATION</code></a>): Applies a <a class="" href="/react-native-executorch/docs/next/api-reference/react-native-executorch/namespaces/math/functions/sigmoid"><code>sigmoid</code></a> activation to the single output channel, scales probabilities to pixel intensity values (0–255), and returns an RGBA mask. No color map is applied, and <a class="" href="/react-native-executorch/docs/next/api-reference/type-aliases/SemanticSegmentationResult#colormap"><code>colormap</code></a> is <code>undefined</code>.</li>
+<li class=""><strong>Single-channel / binary models</strong> produce an opaque RGBA mask by scaling foreground probabilities to grayscale intensities (0–255). The returned <a class="" href="/react-native-executorch/docs/next/api-reference/type-aliases/SemanticSegmentationResult#colormap"><code>colormap</code></a> is <code>undefined</code>. The segmenter applies sigmoid when <code>modelOpts.binaryOutput</code> is <code>&#x27;logits&#x27;</code> (the default). The Selfie Segmentation presets use <code>&#x27;probabilities&#x27;</code> to scale the output directly.</li>
 </ul>
 <h2 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="configuration--color-maps">Configuration &amp; Color Maps<a href="#configuration--color-maps" class="hash-link" aria-label="Direct link to Configuration &amp; Color Maps" title="Direct link to Configuration &amp; Color Maps" translate="no">​</a></h2>
 <p>Pass an optional partial <a class="" href="/react-native-executorch/docs/next/api-reference/type-aliases/ColorMap"><code>ColorMap</code></a> object to <a class="" href="/react-native-executorch/docs/next/api-reference/type-aliases/SemanticSegmenter#segment"><code>segment()</code></a> to customize how categories are colored:</p>
