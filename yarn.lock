@@ -1971,15 +1971,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@corvus-dotnet/json-schema@npm:0.1.2":
-  version: 0.1.2
-  resolution: "@corvus-dotnet/json-schema@npm:0.1.2"
-  bin:
-    corvus-json-schema: dist/cli.js
-  checksum: 10/a418b84840792f170ea7acd8944e7ecf44dcca93c78e32a3c928133cedc931d246d85373572c33ceedb57b5948f4b1bb068240011a7bb9e3c6ca975e4fbd1a9b
-  languageName: node
-  linkType: hard
-
 "@cspell/cspell-bundled-dicts@npm:8.19.4":
   version: 8.19.4
   resolution: "@cspell/cspell-bundled-dicts@npm:8.19.4"
@@ -12995,7 +12986,6 @@ __metadata:
   dependencies:
     "@babel/core": "npm:^7.29.7"
     "@babel/plugin-transform-export-namespace-from": "npm:^7.29.7"
-    "@corvus-dotnet/json-schema": "npm:0.1.2"
     "@huggingface/jinja": "npm:^0.5.9"
     "@react-native/babel-preset": "npm:0.83.6"
     "@react-native/metro-config": "npm:^0.86.0"

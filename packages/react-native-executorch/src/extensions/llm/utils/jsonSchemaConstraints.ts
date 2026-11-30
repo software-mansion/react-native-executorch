@@ -2,7 +2,6 @@ import { RnExecuTorchError } from '../../../core/error';
 import type { SamplingConstraintsCallback } from '../sampler';
 import { createJsonMatcher } from './jsonSchema/json';
 import type { JsonSchema } from './jsonSchema/types';
-import { compileValidation, loadValidation } from './jsonSchema/validation';
 import { loadTokenTable, type TokenTable } from './jsonSchema/vocabulary';
 
 /** A grammar and vocabulary shared across generations. Each generation gets its own cursor. */
@@ -26,14 +25,12 @@ export async function compileJsonSchemaConstraints(
   options: {
     readonly tokenizerPath: string;
     readonly tokenizerConfigPath: string;
-    readonly references?: Readonly<Record<string, JsonSchema>>;
   }
 ): Promise<JsonSchemaConstraints> {
   let document: string;
-  let validationSource: string;
   try {
-    validationSource = compileValidation(schema, options.references);
-    document = JSON.stringify(incrementalSchema(schema));
+    document = JSON.stringify(schema);
+    createJsonMatcher(JSON.parse(document));
   } catch (error) {
     throw RnExecuTorchError('INVALID_ARGUMENT', `compileJsonSchemaConstraints: ${String(error)}`);
   }
@@ -48,38 +45,19 @@ export async function compileJsonSchemaConstraints(
           'The tokenizer EOS token must be a model stop token.'
         );
       }
-      const validate = loadValidation(validationSource);
-      return createSchemaCursor(JSON.parse(document), tokens, eosIds, validate);
+      return createSchemaCursor(JSON.parse(document), tokens, eosIds);
     },
   };
-}
-
-// The prefix matcher uses 2020-12 keywords. Other dialects still get JSON syntax
-// guidance and complete-document validation from the selected dialect's compiler.
-function incrementalSchema(schema: JsonSchema): JsonSchema {
-  if (
-    typeof schema === 'object' &&
-    schema.$schema !== undefined &&
-    schema.$schema !== 'https://json-schema.org/draft/2020-12/schema'
-  )
-    return true;
-  try {
-    createJsonMatcher(schema, () => true);
-    return schema;
-  } catch {
-    return true;
-  }
 }
 
 // The runner owns this cursor for exactly one append-only generation.
 function createSchemaCursor(
   schema: JsonSchema,
   tokens: TokenTable,
-  eosIds: readonly number[],
-  validate: (value: unknown) => boolean
+  eosIds: readonly number[]
 ): SamplingConstraintsCallback {
   'worklet';
-  const matcher = createJsonMatcher(schema, validate);
+  const matcher = createJsonMatcher(schema);
   const stopTokens = new Set(eosIds);
   let state = matcher.initial;
   let consumed = 0;

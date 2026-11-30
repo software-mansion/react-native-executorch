@@ -4,17 +4,11 @@ import type { JsonSchema } from './types';
 
 type Schema = boolean | Record<string, unknown>;
 type Kind = 'null' | 'boolean' | 'number' | 'integer' | 'string' | 'array' | 'object';
-type JsonNode =
+type Scalar =
   | { kind: 'null'; value: null }
   | { kind: 'boolean'; value: boolean }
   | { kind: 'number'; value: number; raw: string }
-  | { kind: 'string'; value: string }
-  | { kind: 'array'; value: unknown[]; items: JsonNode[] }
-  | {
-      kind: 'object';
-      value: Record<string, unknown>;
-      entries: Array<{ key: string; node: JsonNode }>;
-    };
+  | { kind: 'string'; value: string };
 type Mode =
   | 'value'
   | 'array-value'
@@ -36,7 +30,6 @@ type ObjectFrame = {
   kind: 'object';
   schema: Schema;
   seen: ReadonlySet<string>;
-  entries: ReadonlyArray<{ key: string; node: JsonNode }>;
   key?: string;
   childSchema?: Schema;
 };
@@ -45,7 +38,6 @@ type ArrayFrame = {
   kind: 'array';
   schema: Schema;
   length: number;
-  items: readonly JsonNode[];
 };
 
 type Frame = ObjectFrame | ArrayFrame;
@@ -69,10 +61,7 @@ type JsonState = {
 };
 
 // Build the incremental matcher on the runtime that owns this generation.
-export function createJsonMatcher(
-  input: JsonSchema,
-  validateDocument: (value: unknown) => boolean
-) {
+export function createJsonMatcher(input: JsonSchema) {
   'worklet';
   const DEAD: JsonState = { mode: 'dead', schema: false, stack: [] };
   const encoder = {
@@ -111,9 +100,7 @@ export function createJsonMatcher(
     0x74: '\t',
   };
   function compileJsonSchema(schema: JsonSchema) {
-    registerSchemaContext(schema, schema);
     checkSchema(schema, '$');
-    checkReferences(schema);
     return {
       initial: { mode: 'value', schema, stack: [] } as JsonState,
       transition,
@@ -150,7 +137,7 @@ export function createJsonMatcher(
         return startValue(state, byte);
       case 'object-key':
         if (byte === 0x7d) return topObject(state).seen.size === 0 ? closeObject(state) : DEAD;
-        return byte === 0x22
+        return byte === 0x22 && objectCanAddProperty(topObject(state))
           ? { ...state, mode: 'key-string', bytes: [], stringLength: 0, stringPending: 0 }
           : DEAD;
       case 'colon':
@@ -190,7 +177,7 @@ export function createJsonMatcher(
       return {
         mode: 'object-key',
         schema,
-        stack: [...state.stack, { kind: 'object', schema, seen: new Set<string>(), entries: [] }],
+        stack: [...state.stack, { kind: 'object', schema, seen: new Set<string>() }],
       };
     }
     if (byte === 0x5b) {
@@ -203,7 +190,6 @@ export function createJsonMatcher(
             kind: 'array',
             schema,
             length: 0,
-            items: [],
           },
         ],
       };
@@ -225,8 +211,7 @@ export function createJsonMatcher(
       state.mode === 'number' &&
       state.stack.length === 0 &&
       numberComplete(state.text!) &&
-      validateDocument(Number(state.text)) &&
-      validateNode(state.schema, { kind: 'number', value: Number(state.text), raw: state.text! })
+      allowsScalar(state.schema, { kind: 'number', value: Number(state.text), raw: state.text! })
     );
   }
 
@@ -341,7 +326,7 @@ export function createJsonMatcher(
   function completeKey(state: JsonState, key: string): JsonState {
     const frame = topObject(state);
     if (frame.seen.has(key)) return DEAD;
-    const childSchema = propertySchema(frame.schema, key, frame.entries);
+    const childSchema = propertySchema(frame.schema, key);
     if (childSchema === null) return DEAD;
     return {
       ...state,
@@ -357,7 +342,7 @@ export function createJsonMatcher(
     const literal = state.literal!;
     if (byte !== literal.charCodeAt(index)) return DEAD;
     if (index + 1 < literal.length) return { ...state, index: index + 1 };
-    const node: JsonNode =
+    const node: Scalar =
       state.literalValue === null
         ? { kind: 'null', value: null }
         : { kind: 'boolean', value: state.literalValue! };
@@ -519,32 +504,15 @@ export function createJsonMatcher(
     return completeValue(state, { kind: 'number', value: Number(text), raw: text });
   }
 
-  function completeValue(state: JsonState, node: JsonNode): JsonState {
-    if (!validateNode(state.schema, node)) return DEAD;
-    if (state.stack.length === 0 && !validateDocument(node.value)) return DEAD;
-    if (state.stack.length === 0) return { mode: 'done', schema: state.schema, stack: [] };
-    const frame = state.stack.at(-1)!;
-    if (frame.kind === 'object') {
-      if (frame.key === undefined) return DEAD;
-      const seen = new Set(frame.seen);
-      seen.add(frame.key);
-      const entries = [...frame.entries, { key: frame.key, node }];
-      if (!partialObjectValid(frame.schema, entries, new Set())) return DEAD;
-      return {
-        mode: 'after-value',
-        schema: frame.schema,
-        stack: replaceTop(state.stack, { kind: 'object', schema: frame.schema, seen, entries }),
-      };
-    }
-    return {
-      mode: 'after-value',
-      schema: frame.schema,
-      stack: replaceTop(state.stack, {
-        ...frame,
-        length: frame.length + 1,
-        items: [...frame.items, node],
-      }),
-    };
+  function completeValue(state: JsonState, scalar?: Scalar): JsonState {
+    if (scalar && !allowsScalar(state.schema, scalar)) return DEAD;
+    const frame = state.stack.at(-1);
+    if (!frame) return { mode: 'done', schema: state.schema, stack: [] };
+    const nextFrame =
+      frame.kind === 'object'
+        ? { ...frame, seen: new Set(frame.seen).add(frame.key!) }
+        : { ...frame, length: frame.length + 1 };
+    return { mode: 'after-value', schema: frame.schema, stack: replaceTop(state.stack, nextFrame) };
   }
 
   function afterValue(state: JsonState, byte: number): JsonState {
@@ -563,134 +531,46 @@ export function createJsonMatcher(
   function closeObject(state: JsonState): JsonState {
     const frame = state.stack.at(-1);
     if (frame?.kind !== 'object') return DEAD;
-    const value: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const entry of frame.entries) value[entry.key] = entry.node.value;
-    return completeValue(
-      { ...state, schema: frame.schema, stack: state.stack.slice(0, -1) },
-      { kind: 'object', value, entries: [...frame.entries] }
-    );
+    const schema = frame.schema;
+    if (
+      isRecord(schema) &&
+      ((typeof schema.minProperties === 'number' && frame.seen.size < schema.minProperties) ||
+        (Array.isArray(schema.required) && schema.required.some((key) => !frame.seen.has(key))))
+    )
+      return DEAD;
+    return completeValue({ ...state, stack: state.stack.slice(0, -1) });
   }
 
   function closeArray(state: JsonState): JsonState {
     const frame = state.stack.at(-1);
     if (frame?.kind !== 'array') return DEAD;
-    return completeValue(
-      { ...state, schema: frame.schema, stack: state.stack.slice(0, -1) },
-      { kind: 'array', value: frame.items.map((item) => item.value), items: [...frame.items] }
-    );
+    if (
+      isRecord(frame.schema) &&
+      typeof frame.schema.minItems === 'number' &&
+      frame.length < frame.schema.minItems
+    )
+      return DEAD;
+    return completeValue({ ...state, stack: state.stack.slice(0, -1) });
   }
 
   function selectSchema(schema: Schema, kind: Kind): Schema | null {
-    return schemaMayAcceptKind(schema, kind, new Set()) ? schema : null;
+    while (isRecord(schema) && typeof schema.$ref === 'string')
+      schema = resolveReference(schema.$ref);
+    return schema === true || (isRecord(schema) && allowsKind(schema, kind)) ? schema : null;
   }
 
-  function propertySchema(
-    schema: Schema,
-    key: string,
-    entries: ReadonlyArray<{ key: string; node: JsonNode }> = []
-  ): Schema | null {
-    if (schema === true) return true;
-    if (schema === false) return null;
-    const schemas: Schema[] = [];
-    const direct = directPropertySchema(schema, key);
-    if (direct === null) return null;
-    if (direct !== true) schemas.push(direct);
-    for (const candidate of [
-      schema,
-      ...(Array.isArray(schema.allOf) ? schema.allOf.filter(isSchema) : []),
-    ]) {
-      if (candidate === true || candidate === false) continue;
-      const branch = selectedConditionalBranch(candidate, entries);
-      if (branch === undefined || branch === true) continue;
-      if (branch === false) return null;
-      const branchSchema = directPropertySchema(branch, key);
-      if (branchSchema === null) return null;
-      if (branchSchema !== true) schemas.push(branchSchema);
-    }
-    if (schemas.length === 0) return true;
-    return schemas.length === 1 ? schemas[0]! : { allOf: schemas };
-  }
-
-  function directPropertySchema(schema: Record<string, unknown>, key: string): Schema | null {
-    const properties = isRecord(schema.properties) ? schema.properties : {};
-    const schemas: Schema[] = [];
-    if (isSchema(properties[key])) schemas.push(properties[key]);
-    if (isRecord(schema.patternProperties)) {
-      for (const [pattern, candidate] of Object.entries(schema.patternProperties)) {
-        if (new RegExp(pattern, 'u').test(key) && isSchema(candidate)) schemas.push(candidate);
-      }
-    }
-    if (schemas.length === 0) {
-      if (schema.additionalProperties === false) return null;
-      return isSchema(schema.additionalProperties) ? schema.additionalProperties : true;
-    }
-    return schemas.length === 1 ? schemas[0]! : { allOf: schemas };
-  }
-
-  function selectedConditionalBranch(
-    schema: Record<string, unknown>,
-    entries: ReadonlyArray<{ key: string; node: JsonNode }>
-  ): Schema | undefined {
-    if (!isSchema(schema.if) || schema.if === true || schema.if === false) return undefined;
-    const required = Array.isArray(schema.if.required) ? schema.if.required : [];
-    if (
-      required.length === 0 ||
-      !required.every((key) => entries.some((entry) => entry.key === key))
-    )
-      return undefined;
-    const node = objectNode(entries);
-    const branch = validateNode(schema.if, node) ? schema.then : schema.else;
-    return isSchema(branch) ? branch : undefined;
-  }
-
-  function partialObjectValid(
-    schema: Schema,
-    entries: ReadonlyArray<{ key: string; node: JsonNode }>,
-    seen: Set<object>
-  ): boolean {
-    if (schema === true) return true;
-    if (schema === false) return false;
-    if (seen.has(schema)) return true;
-    seen.add(schema);
-    try {
-      for (const entry of entries) {
-        const child = directPropertySchema(schema, entry.key);
-        if (child === null || (child !== true && !validateNode(child, entry.node))) return false;
-      }
-      if (
-        typeof schema.$ref === 'string' &&
-        !partialObjectValid(resolveReference(schema, schema.$ref), entries, seen)
-      )
-        return false;
-      if (
-        Array.isArray(schema.allOf) &&
-        !schema.allOf.every((child) => !isSchema(child) || partialObjectValid(child, entries, seen))
-      )
-        return false;
-      const branch = selectedConditionalBranch(schema, entries);
-      return branch === undefined || partialObjectValid(branch, entries, seen);
-    } finally {
-      seen.delete(schema);
-    }
-  }
-
-  function objectNode(
-    entries: ReadonlyArray<{ key: string; node: JsonNode }>
-  ): Extract<JsonNode, { kind: 'object' }> {
-    const value: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
-    for (const entry of entries) value[entry.key] = entry.node.value;
-    return { kind: 'object', value, entries: [...entries] };
+  function propertySchema(schema: Schema, key: string): Schema | null {
+    if (!isRecord(schema)) return schema || null;
+    const properties = schema.properties;
+    if (isRecord(properties) && Object.hasOwn(properties, key) && isSchema(properties[key]))
+      return properties[key] || null;
+    return isSchema(schema.additionalProperties) ? schema.additionalProperties || null : true;
   }
 
   function itemSchema(schema: Schema, index: number): Schema {
-    if (schema === true || schema === false || hasDeferredStructure(schema))
-      return schema === false ? false : true;
+    if (!isRecord(schema)) return schema;
     if (Array.isArray(schema.prefixItems) && isSchema(schema.prefixItems[index]))
       return schema.prefixItems[index];
-    if (Array.isArray(schema.items)) {
-      if (isSchema(schema.items[index])) return schema.items[index];
-      return isSchema(schema.additionalItems) ? schema.additionalItems : true;
-    }
     return isSchema(schema.items) ? schema.items : true;
   }
 
@@ -727,6 +607,11 @@ export function createJsonMatcher(
 
   function objectCanAddProperty(frame: ObjectFrame): boolean {
     if (frame.schema === true || frame.schema === false) return true;
+    if (
+      typeof frame.schema.maxProperties === 'number' &&
+      frame.seen.size >= frame.schema.maxProperties
+    )
+      return false;
     const properties = encodedPropertyKeys(frame.schema);
     return properties === null || properties.some(({ key }) => !frame.seen.has(key));
   }
@@ -785,7 +670,7 @@ export function createJsonMatcher(
       candidates === null
         ? null
         : [...new Set(candidates)]
-            .filter((value) => validateNode(schema, { kind: 'string', value }))
+            .filter((value) => allowsScalar(schema, { kind: 'string', value }))
             .map((value) => ({ value, bytes: encoder.encode(value) }));
     finiteStringCache.set(schema, values);
     return values;
@@ -818,7 +703,10 @@ export function createJsonMatcher(
   ): ReadonlyArray<{ key: string; bytes: Uint8Array }> | null {
     let properties = propertyKeyBytes.get(schema);
     if (properties === undefined) {
-      const keys = constrainedPropertyKeys(schema, new Set());
+      const keys =
+        schema.additionalProperties === false
+          ? Object.keys(isRecord(schema.properties) ? schema.properties : {})
+          : null;
       properties =
         keys === null ? null : [...keys].map((key) => ({ key, bytes: encoder.encode(key) }));
       propertyKeyBytes.set(schema, properties);
@@ -826,128 +714,31 @@ export function createJsonMatcher(
     return properties;
   }
 
-  function constrainedPropertyKeys(schema: Schema, seen: Set<object>): Set<string> | null {
-    if (schema === true || schema === false || seen.has(schema)) return null;
-    seen.add(schema);
-    try {
-      const properties = isRecord(schema.properties) ? schema.properties : {};
-      let result =
-        schema.additionalProperties === false && !isRecord(schema.patternProperties)
-          ? new Set(Object.keys(properties))
-          : null;
-      if (typeof schema.$ref === 'string') {
-        result = intersectKeySets(
-          result,
-          constrainedPropertyKeys(resolveReference(schema, schema.$ref), seen)
-        );
-      }
-      if (Array.isArray(schema.allOf)) {
-        for (const child of schema.allOf) {
-          if (isSchema(child))
-            result = intersectKeySets(result, constrainedPropertyKeys(child, seen));
-        }
-      }
-      for (const keyword of ['anyOf', 'oneOf'] as const) {
-        if (!Array.isArray(schema[keyword])) continue;
-        let union: Set<string> | null = new Set();
-        for (const child of schema[keyword]) {
-          if (!isSchema(child) || !schemaMayAcceptKind(child, 'object', new Set())) continue;
-          const childKeys = constrainedPropertyKeys(child, seen);
-          if (childKeys === null) {
-            union = null;
-            break;
-          }
-          for (const key of childKeys) union.add(key);
-        }
-        result = intersectKeySets(result, union);
-      }
-      return result;
-    } finally {
-      seen.delete(schema);
-    }
-  }
-
-  function intersectKeySets(
-    left: Set<string> | null,
-    right: Set<string> | null
-  ): Set<string> | null {
-    if (left === null) return right;
-    if (right === null) return left;
-    return new Set([...left].filter((key) => right.has(key)));
-  }
-
   function exceedsMaxItems(frame: ArrayFrame): boolean {
     return frame.schema !== true &&
       frame.schema !== false &&
-      !hasDeferredStructure(frame.schema) &&
       typeof frame.schema.maxItems === 'number'
       ? frame.length >= frame.schema.maxItems
       : false;
   }
 
-  const schemaContexts = new WeakMap<object, Schema>();
-
-  function validateNode(
-    schema: Schema,
-    node: JsonNode,
-    active = new Map<object, Set<JsonNode>>()
-  ): boolean {
-    if (schema === true) return true;
-    if (schema === false) return false;
-    let nodes = active.get(schema);
-    if (nodes?.has(node)) return true;
-    if (nodes === undefined) {
-      nodes = new Set();
-      active.set(schema, nodes);
+  function allowsScalar(schema: Schema, node: Scalar): boolean {
+    if (!isRecord(schema)) return schema;
+    if (schema.type !== undefined) {
+      const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+      if (!types.some((type) => nodeHasType(node, String(type)))) return false;
     }
-    nodes.add(node);
-    try {
-      if (
-        typeof schema.$ref === 'string' &&
-        !validateNode(resolveReference(schema, schema.$ref), node, active)
-      )
-        return false;
-      if (schema.type !== undefined) {
-        const types = Array.isArray(schema.type) ? schema.type.map(String) : [String(schema.type)];
-        if (!types.some((type) => nodeHasType(node, type))) return false;
-      }
-      if (schema.const !== undefined && !nodeEqualsValue(node, schema.const)) return false;
-      if (Array.isArray(schema.enum) && !schema.enum.some((value) => nodeEqualsValue(node, value)))
-        return false;
-      if (
-        Array.isArray(schema.allOf) &&
-        !schema.allOf.every((child) => isSchema(child) && validateNode(child, node, active))
-      )
-        return false;
-      if (
-        Array.isArray(schema.anyOf) &&
-        !schema.anyOf.some((child) => isSchema(child) && validateNode(child, node, active))
-      )
-        return false;
-      if (
-        Array.isArray(schema.oneOf) &&
-        schema.oneOf.filter((child) => isSchema(child) && validateNode(child, node, active))
-          .length !== 1
-      )
-        return false;
-      if (isSchema(schema.not) && validateNode(schema.not, node, active)) return false;
-      if (isSchema(schema.if)) {
-        const branch = validateNode(schema.if, node, active) ? schema.then : schema.else;
-        if (isSchema(branch) && !validateNode(branch, node, active)) return false;
-      }
-      if (node.kind === 'number' && !validateNumericNode(schema, node)) return false;
-      if (node.kind === 'string' && !validateStringNode(schema, node.value)) return false;
-      if (node.kind === 'array' && !validateArrayNode(schema, node, active)) return false;
-      if (node.kind === 'object' && !validateObjectNode(schema, node, active)) return false;
-      return true;
-    } finally {
-      nodes.delete(node);
-    }
+    if (schema.const !== undefined && !nodeEqualsValue(node, schema.const)) return false;
+    if (Array.isArray(schema.enum) && !schema.enum.some((value) => nodeEqualsValue(node, value)))
+      return false;
+    if (node.kind === 'number') return validateNumericNode(schema, node);
+    if (node.kind === 'string') return validateStringNode(schema, node.value);
+    return true;
   }
 
   function validateNumericNode(
     schema: Record<string, unknown>,
-    node: Extract<JsonNode, { kind: 'number' }>
+    node: Extract<Scalar, { kind: 'number' }>
   ): boolean {
     const value = decimal(node.raw);
     if (schema.minimum !== undefined && compareDecimal(value, decimal(String(schema.minimum))) < 0)
@@ -973,172 +764,21 @@ export function createJsonMatcher(
     const length = [...value].length;
     if (typeof schema.minLength === 'number' && length < schema.minLength) return false;
     if (typeof schema.maxLength === 'number' && length > schema.maxLength) return false;
-    if (typeof schema.pattern === 'string' && !new RegExp(schema.pattern, 'u').test(value))
-      return false;
     return true;
   }
 
-  function validateArrayNode(
-    schema: Record<string, unknown>,
-    node: Extract<JsonNode, { kind: 'array' }>,
-    active: Map<object, Set<JsonNode>>
-  ): boolean {
-    if (typeof schema.minItems === 'number' && node.items.length < schema.minItems) return false;
-    if (typeof schema.maxItems === 'number' && node.items.length > schema.maxItems) return false;
-    if (schema.uniqueItems === true) {
-      for (let index = 0; index < node.items.length; ++index) {
-        if (node.items.slice(0, index).some((other) => nodesEqual(other, node.items[index]!)))
-          return false;
-      }
-    }
-    const legacyTuple = Array.isArray(schema.items) ? schema.items : undefined;
-    const prefix = (Array.isArray(schema.prefixItems) ? schema.prefixItems : legacyTuple) ?? [];
-    for (let index = 0; index < Math.min(prefix.length, node.items.length); ++index) {
-      if (!isSchema(prefix[index]) || !validateNode(prefix[index], node.items[index]!, active))
-        return false;
-    }
-    const remaining = legacyTuple ? schema.additionalItems : schema.items;
-    if (isSchema(remaining)) {
-      for (let index = prefix.length; index < node.items.length; ++index) {
-        if (!validateNode(remaining, node.items[index]!, active)) return false;
-      }
-    }
-    if (isSchema(schema.contains)) {
-      const matches = node.items.filter((item) =>
-        validateNode(schema.contains as Schema, item, active)
-      ).length;
-      const minimum = typeof schema.minContains === 'number' ? schema.minContains : 1;
-      if (
-        matches < minimum ||
-        (typeof schema.maxContains === 'number' && matches > schema.maxContains)
-      )
-        return false;
-    }
-    return true;
-  }
-
-  function validateObjectNode(
-    schema: Record<string, unknown>,
-    node: Extract<JsonNode, { kind: 'object' }>,
-    active: Map<object, Set<JsonNode>>
-  ): boolean {
-    const entries = new Map(node.entries.map((entry) => [entry.key, entry.node]));
-    if (entries.size !== node.entries.length) return false;
-    if (typeof schema.minProperties === 'number' && entries.size < schema.minProperties)
-      return false;
-    if (typeof schema.maxProperties === 'number' && entries.size > schema.maxProperties)
-      return false;
-    const required = Array.isArray(schema.required) ? schema.required : [];
-    if (!required.every((key) => typeof key === 'string' && entries.has(key))) return false;
-    const properties = isRecord(schema.properties) ? schema.properties : {};
-    const patterns = isRecord(schema.patternProperties) ? schema.patternProperties : {};
-    for (const [key, child] of entries) {
-      if (
-        isSchema(schema.propertyNames) &&
-        !validateNode(schema.propertyNames, { kind: 'string', value: key }, active)
-      )
-        return false;
-      let matched = false;
-      if (isSchema(properties[key])) {
-        matched = true;
-        if (!validateNode(properties[key], child, active)) return false;
-      }
-      for (const [pattern, patternSchema] of Object.entries(patterns)) {
-        if (new RegExp(pattern, 'u').test(key)) {
-          matched = true;
-          if (!isSchema(patternSchema) || !validateNode(patternSchema, child, active)) return false;
-        }
-      }
-      if (!matched) {
-        if (schema.additionalProperties === false) return false;
-        if (
-          isSchema(schema.additionalProperties) &&
-          !validateNode(schema.additionalProperties, child, active)
-        )
-          return false;
-      }
-    }
-    const dependentRequired = isRecord(schema.dependentRequired) ? schema.dependentRequired : {};
-    for (const [key, dependencies] of Object.entries(dependentRequired)) {
-      if (
-        entries.has(key) &&
-        Array.isArray(dependencies) &&
-        !dependencies.every(
-          (dependency) => typeof dependency === 'string' && entries.has(dependency)
-        )
-      )
-        return false;
-    }
-    const dependentSchemas = isRecord(schema.dependentSchemas) ? schema.dependentSchemas : {};
-    for (const [key, dependency] of Object.entries(dependentSchemas)) {
-      if (entries.has(key) && (!isSchema(dependency) || !validateNode(dependency, node, active)))
-        return false;
-    }
-    const dependencies = isRecord(schema.dependencies) ? schema.dependencies : {};
-    for (const [key, dependency] of Object.entries(dependencies)) {
-      if (!entries.has(key)) continue;
-      if (Array.isArray(dependency)) {
-        if (
-          !dependency.every(
-            (requiredKey) => typeof requiredKey === 'string' && entries.has(requiredKey)
-          )
-        )
-          return false;
-      } else if (!isSchema(dependency) || !validateNode(dependency, node, active)) return false;
-    }
-    return true;
-  }
-
-  function nodeHasType(node: JsonNode, type: string): boolean {
+  function nodeHasType(node: Scalar, type: string): boolean {
     if (type === 'integer') return node.kind === 'number' && decimalInteger(decimal(node.raw));
     if (type === 'number') return node.kind === 'number';
     return node.kind === type;
   }
 
-  function nodeEqualsValue(node: JsonNode, value: unknown): boolean {
+  function nodeEqualsValue(node: Scalar, value: unknown): boolean {
     if (node.kind === 'number')
       return (
         typeof value === 'number' && compareDecimal(decimal(node.raw), decimal(String(value))) === 0
       );
-    if (node.kind === 'array')
-      return (
-        Array.isArray(value) &&
-        node.items.length === value.length &&
-        node.items.every((item, index) => nodeEqualsValue(item, value[index]))
-      );
-    if (node.kind === 'object') {
-      if (!isRecord(value)) return false;
-      const entries = new Map(node.entries.map((entry) => [entry.key, entry.node]));
-      return (
-        entries.size === Object.keys(value).length &&
-        Object.entries(value).every(
-          ([key, child]) => entries.has(key) && nodeEqualsValue(entries.get(key)!, child)
-        )
-      );
-    }
     return Object.is(node.value, value);
-  }
-
-  function nodesEqual(left: JsonNode, right: JsonNode): boolean {
-    if (left.kind !== right.kind) return false;
-    if (left.kind === 'number' && right.kind === 'number')
-      return compareDecimal(decimal(left.raw), decimal(right.raw)) === 0;
-    if (left.kind === 'array' && right.kind === 'array')
-      return (
-        left.items.length === right.items.length &&
-        left.items.every((item, index) => nodesEqual(item, right.items[index]!))
-      );
-    if (left.kind === 'object' && right.kind === 'object') {
-      const rightEntries = new Map(right.entries.map((entry) => [entry.key, entry.node]));
-      return (
-        left.entries.length === rightEntries.size &&
-        left.entries.every(
-          (entry) =>
-            rightEntries.has(entry.key) && nodesEqual(entry.node, rightEntries.get(entry.key)!)
-        )
-      );
-    }
-    return Object.is(left.value, right.value);
   }
 
   type Decimal = { coefficient: bigint; exponent: bigint };
@@ -1209,62 +849,24 @@ export function createJsonMatcher(
     return result;
   }
 
-  function hasDeferredStructure(schema: Schema): boolean {
-    return (
-      schema !== true &&
-      schema !== false &&
-      ['$ref', 'allOf', 'anyOf', 'oneOf', 'not', 'if'].some((key) => schema[key] !== undefined)
-    );
-  }
-
-  function schemaMayAcceptKind(schema: Schema, kind: Kind, seen: Set<object>): boolean {
-    if (schema === true) return true;
-    if (schema === false) return false;
-    if (seen.has(schema)) return true;
-    seen.add(schema);
-    if (
-      typeof schema.$ref === 'string' &&
-      !schemaMayAcceptKind(resolveReference(schema, schema.$ref), kind, seen)
-    )
-      return false;
-    if (!allowsKind(schema, kind)) return false;
-    if (
-      Array.isArray(schema.allOf) &&
-      !schema.allOf.every((child) => isSchema(child) && schemaMayAcceptKind(child, kind, seen))
-    )
-      return false;
-    if (
-      Array.isArray(schema.anyOf) &&
-      !schema.anyOf.some((child) => isSchema(child) && schemaMayAcceptKind(child, kind, seen))
-    )
-      return false;
-    if (
-      Array.isArray(schema.oneOf) &&
-      !schema.oneOf.some((child) => isSchema(child) && schemaMayAcceptKind(child, kind, seen))
-    )
-      return false;
-    return true;
-  }
-
-  function resolveReference(owner: object, reference: string): Schema {
+  function resolveReference(reference: string): Schema {
     if (!reference.startsWith('#'))
       throw new TypeError(
         `External JSON Schema reference ${JSON.stringify(reference)} is unsupported.`
       );
-    const root = schemaContexts.get(owner);
-    if (root === undefined) throw new Error('Missing JSON Schema context.');
-    if (reference === '#') return root;
-    if (!reference.startsWith('#/')) {
+    const pointer = decodeURIComponent(reference.slice(1));
+    if (!pointer) return input;
+    if (!pointer.startsWith('/')) {
       throw new TypeError(
         `JSON Schema reference ${JSON.stringify(reference)} must contain a JSON Pointer.`
       );
     }
-    let current: unknown = root;
-    for (const encoded of reference.slice(2).split('/')) {
-      const key = decodeURIComponent(encoded).replace(/~1/g, '/').replace(/~0/g, '~');
-      if (!isRecord(current) || !(key in current))
+    let current: unknown = input;
+    for (const encoded of pointer.slice(1).split('/')) {
+      const key = encoded.replace(/~1/g, '/').replace(/~0/g, '~');
+      if ((!isRecord(current) && !Array.isArray(current)) || !Object.hasOwn(current, key))
         throw new TypeError(`JSON Schema reference ${JSON.stringify(reference)} does not resolve.`);
-      current = current[key];
+      current = Array.isArray(current) ? current[Number(key)] : current[key];
     }
     if (!isSchema(current))
       throw new TypeError(
@@ -1273,67 +875,13 @@ export function createJsonMatcher(
     return current;
   }
 
-  function registerSchemaContext(schema: Schema, root: Schema, seen = new Set<object>()): void {
-    if (!isRecord(schema) || seen.has(schema)) return;
-    seen.add(schema);
-    schemaContexts.set(schema, root);
-    for (const child of schemaChildren(schema)) registerSchemaContext(child, root, seen);
-  }
-
-  function schemaChildren(schema: Record<string, unknown>): Schema[] {
-    const result: Schema[] = [];
-    for (const key of [
-      'not',
-      'if',
-      'then',
-      'else',
-      'contains',
-      'propertyNames',
-      'additionalProperties',
-      'additionalItems',
-    ]) {
-      if (isSchema(schema[key])) result.push(schema[key] as Schema);
-    }
-    if (isSchema(schema.items)) result.push(schema.items);
-    if (Array.isArray(schema.items)) result.push(...schema.items.filter(isSchema));
-    for (const key of ['prefixItems', 'allOf', 'anyOf', 'oneOf']) {
-      if (Array.isArray(schema[key])) result.push(...(schema[key] as unknown[]).filter(isSchema));
-    }
-    for (const key of [
-      'properties',
-      'patternProperties',
-      'dependentSchemas',
-      '$defs',
-      'definitions',
-    ]) {
-      if (isRecord(schema[key]))
-        result.push(...Object.values(schema[key] as Record<string, unknown>).filter(isSchema));
-    }
-    if (isRecord(schema.dependencies)) {
-      result.push(...Object.values(schema.dependencies).filter(isSchema));
-    }
-    return result;
-  }
-
-  function checkReferences(schema: Schema, seen = new Set<object>()): void {
-    if (!isRecord(schema) || seen.has(schema)) return;
-    seen.add(schema);
-    if (typeof schema.$ref === 'string') resolveReference(schema, schema.$ref);
-    for (const child of schemaChildren(schema)) checkReferences(child, seen);
-  }
-
-  function assertPattern(value: unknown, path: string): void {
-    if (typeof value !== 'string') throw new TypeError(`${path} must be a string.`);
-    try {
-      new RegExp(value, 'u');
-    } catch {
-      throw new TypeError(`${path} must be a valid Unicode RegExp.`);
-    }
-  }
+  const checked = new Set<object>();
 
   function checkSchema(schema: Schema, path: string): void {
     if (typeof schema === 'boolean') return;
     if (!isRecord(schema)) throw new TypeError(`${path} must be a boolean or object schema.`);
+    if (checked.has(schema)) return;
+    checked.add(schema);
     const supported = new Set([
       'type',
       'const',
@@ -1347,48 +895,21 @@ export function createJsonMatcher(
       'prefixItems',
       'minItems',
       'maxItems',
-      'uniqueItems',
       'minLength',
       'maxLength',
-      'pattern',
-      'format',
       'minimum',
       'maximum',
       'exclusiveMinimum',
       'exclusiveMaximum',
       'multipleOf',
-      'contains',
-      'minContains',
-      'maxContains',
-      'patternProperties',
-      'propertyNames',
-      'dependentRequired',
-      'dependentSchemas',
-      'dependencies',
-      'anyOf',
-      'allOf',
-      'oneOf',
-      'not',
-      'if',
-      'then',
-      'else',
       '$ref',
       '$defs',
-      'definitions',
-      'additionalItems',
+      '$schema',
       'title',
       'description',
-      '$schema',
-      '$id',
       '$comment',
       'default',
       'examples',
-      'deprecated',
-      'readOnly',
-      'writeOnly',
-      'contentEncoding',
-      'contentMediaType',
-      'contentSchema',
     ]);
     for (const key of Object.keys(schema)) {
       if (!supported.has(key))
@@ -1397,61 +918,65 @@ export function createJsonMatcher(
     const configuredTypes =
       schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
     if (
+      (schema.type !== undefined &&
+        (configuredTypes.length === 0 ||
+          new Set(configuredTypes).size !== configuredTypes.length)) ||
       configuredTypes.some(
         (type) =>
-          !['null', 'boolean', 'number', 'integer', 'string', 'array', 'object'].includes(
-            String(type)
-          )
+          typeof type !== 'string' ||
+          !['null', 'boolean', 'number', 'integer', 'string', 'array', 'object'].includes(type)
       )
     ) {
       throw new TypeError(`${path}.type contains an unsupported JSON type.`);
     }
-    for (const keyword of [
-      'not',
-      'if',
-      'then',
-      'else',
-      'contains',
-      'propertyNames',
-      'additionalProperties',
-      'additionalItems',
-    ]) {
-      if (schema[keyword] !== undefined && !isSchema(schema[keyword])) {
-        throw new TypeError(`${path}.${keyword} must be a boolean or object schema.`);
-      }
-    }
-    for (const keyword of ['allOf', 'anyOf', 'oneOf', 'prefixItems']) {
-      const value = schema[keyword];
-      if (
-        value !== undefined &&
-        (!Array.isArray(value) ||
-          (keyword !== 'prefixItems' && value.length === 0) ||
-          value.some((child) => !isSchema(child)))
-      ) {
-        throw new TypeError(`${path}.${keyword} must be an array of schemas.`);
-      }
-    }
-    for (const keyword of [
-      'properties',
-      'patternProperties',
-      'dependentSchemas',
-      '$defs',
-      'definitions',
-    ]) {
-      const value = schema[keyword];
-      if (
-        value !== undefined &&
-        (!isRecord(value) || Object.values(value).some((child) => !isSchema(child)))
-      ) {
-        throw new TypeError(`${path}.${keyword} must be an object containing schemas.`);
-      }
-    }
     if (
-      schema.items !== undefined &&
-      !isSchema(schema.items) &&
-      !(Array.isArray(schema.items) && schema.items.every(isSchema))
-    ) {
-      throw new TypeError(`${path}.items must be a schema or array of schemas.`);
+      schema.$schema !== undefined &&
+      schema.$schema !== 'https://json-schema.org/draft/2020-12/schema'
+    )
+      throw new TypeError(path + ': unsupported JSON Schema dialect.');
+    if (Object.hasOwn(schema, '$ref')) {
+      if (
+        typeof schema.$ref !== 'string' ||
+        Object.keys(schema).some(
+          (key) =>
+            ![
+              '$ref',
+              '$defs',
+              '$schema',
+              'description',
+              'title',
+              '$comment',
+              'default',
+              'examples',
+            ].includes(key)
+        )
+      )
+        throw new TypeError(path + ': $ref requires a local pointer without sibling constraints.');
+      const seen = new Set<object>();
+      let target: Schema = schema;
+      while (isRecord(target) && typeof target.$ref === 'string') {
+        if (seen.has(target)) throw new TypeError(path + ': circular reference without a value.');
+        seen.add(target);
+        target = resolveReference(target.$ref);
+      }
+      checkSchema(resolveReference(schema.$ref), schema.$ref);
+    }
+    for (const key of ['items', 'additionalProperties']) {
+      if (schema[key] !== undefined) checkSchema(schema[key] as Schema, path + '.' + key);
+    }
+    for (const key of ['properties', '$defs']) {
+      if (schema[key] === undefined) continue;
+      const children = schema[key];
+      if (!isRecord(children)) throw new TypeError(path + '.' + key + ' must be an object.');
+      for (const [name, child] of Object.entries(children))
+        checkSchema(child as Schema, path + '.' + key + '.' + name);
+    }
+    if (schema.prefixItems !== undefined) {
+      if (!Array.isArray(schema.prefixItems) || !schema.prefixItems.length)
+        throw new TypeError(path + '.prefixItems must be a nonempty array.');
+      schema.prefixItems.forEach((child, i) =>
+        checkSchema(child, path + '.prefixItems[' + i + ']')
+      );
     }
     if (
       schema.required !== undefined &&
@@ -1461,27 +986,15 @@ export function createJsonMatcher(
     ) {
       throw new TypeError(`${path}.required must be an array of unique strings.`);
     }
-    if (schema.dependentRequired !== undefined) {
-      if (!isRecord(schema.dependentRequired))
-        throw new TypeError(`${path}.dependentRequired must be an object.`);
-      for (const dependency of Object.values(schema.dependentRequired)) {
-        if (
-          !Array.isArray(dependency) ||
-          dependency.some((key) => typeof key !== 'string') ||
-          new Set(dependency).size !== dependency.length
-        ) {
-          throw new TypeError(`${path}.dependentRequired values must be arrays of unique strings.`);
-        }
-      }
-    }
-    if (schema.dependencies !== undefined && !isRecord(schema.dependencies)) {
-      throw new TypeError(`${path}.dependencies must be an object.`);
-    }
-    if (schema.$ref !== undefined && typeof schema.$ref !== 'string')
-      throw new TypeError(`${path}.$ref must be a string.`);
     if (schema.enum !== undefined && (!Array.isArray(schema.enum) || schema.enum.length === 0)) {
       throw new TypeError(`${path}.enum must be a non-empty array.`);
     }
+    if (
+      [schema.const, ...(Array.isArray(schema.enum) ? schema.enum : [])].some(
+        (v) => v !== null && typeof v === 'object'
+      )
+    )
+      throw new TypeError(path + ': const and enum support scalar values only.');
     for (const keyword of [
       'minimum',
       'maximum',
@@ -1501,24 +1014,9 @@ export function createJsonMatcher(
         );
       }
     }
-    if (schema.pattern !== undefined) {
-      assertPattern(schema.pattern, `${path}.pattern`);
-    }
-    if (schema.format !== undefined && typeof schema.format !== 'string') {
-      throw new TypeError(`${path}.format must be a string.`);
-    }
-    if (isRecord(schema.patternProperties)) {
-      for (const pattern of Object.keys(schema.patternProperties))
-        assertPattern(pattern, `${path}.patternProperties`);
-    }
-    if (schema.uniqueItems !== undefined && typeof schema.uniqueItems !== 'boolean') {
-      throw new TypeError(`${path}.uniqueItems must be a boolean.`);
-    }
     for (const keyword of [
       'minItems',
       'maxItems',
-      'minContains',
-      'maxContains',
       'minProperties',
       'maxProperties',
       'minLength',
@@ -1529,9 +1027,6 @@ export function createJsonMatcher(
         throw new TypeError(`${path}.${keyword} must be a non-negative integer.`);
       }
     }
-    schemaChildren(schema).forEach((child, index) =>
-      checkSchema(child, `${path}.schema[${index}]`)
-    );
   }
 
   function allowsKind(schema: Record<string, unknown>, kind: Kind): boolean {

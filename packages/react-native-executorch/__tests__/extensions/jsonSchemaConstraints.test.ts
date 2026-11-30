@@ -7,7 +7,6 @@ const paths = { tokenizerPath: '/tokenizer.json', tokenizerConfigPath: '/tokeniz
 async function prepare(
   schema: JsonSchema,
   pieces: string[],
-  references?: Record<string, JsonSchema>,
   decoder: object = { type: 'ByteLevel' }
 ) {
   const eos = pieces.length;
@@ -26,7 +25,7 @@ async function prepare(
     )
   );
   fakeFs.write(paths.tokenizerConfigPath, '{"eos_token":"<end>"}');
-  const compiled = await compileJsonSchemaConstraints(schema, { ...paths, references });
+  const compiled = await compileJsonSchemaConstraints(schema, paths);
   return {
     eos,
     compiled,
@@ -59,44 +58,9 @@ it('constrains a nested document across token boundaries and isolates generation
 });
 
 it.each<[JsonSchema, string, string]>([
-  [
-    { prefixItems: [true], contains: { type: 'string' }, unevaluatedItems: false },
-    '[1,"foo"]',
-    '[1,2,"foo"]',
-  ],
-  [
-    {
-      $schema: 'http://json-schema.org/draft-07/schema#',
-      $ref: '#/definitions/any',
-      definitions: { any: { type: 'string' } },
-      const: 'ignored',
-    },
-    '"yes"',
-    'false',
-  ],
-  [
-    {
-      $dynamicAnchor: 'node',
-      anyOf: [{ const: 'leaf' }, { type: 'array', items: { $dynamicRef: '#node' } }],
-    },
-    '[["leaf"]]',
-    '[[false]]',
-  ],
-  [{ type: 'array', uniqueItems: true }, '[1,2]', '[1,1]'],
-  [{ type: 'array', contains: { const: 'x' } }, '["x"]', '["y"]'],
   [{ type: 'array', prefixItems: [{ type: 'integer' }], items: false }, '[1]', '[1,2]'],
-  [
-    {
-      type: 'object',
-      allOf: [{ properties: { x: { type: 'number' } } }],
-      unevaluatedProperties: false,
-    },
-    '{"x":1}',
-    '{"y":1}',
-  ],
-  [{ oneOf: [{ type: 'number' }, { type: 'integer' }] }, '1.5Ġ', '1Ġ'],
-  [{ type: 'string', pattern: '^a[0-9]$', minLength: 2 }, '"a1"', '"aa"'],
-  [{ if: { const: 'x' }, then: false }, '"y"', '"x"'],
+  [{ type: 'object', maxProperties: 0 }, '{}', '{"x":1}'],
+  [{ type: 'object', required: ['x'] }, '{"x":0}', '{}'],
   [{ type: 'number', multipleOf: 0.25, minimum: 1 }, '1.25Ġ', '1.1Ġ'],
   [{ type: 'object' }, '{}', '{"x":1,}'],
   [{ type: 'array' }, '[]', '[1,]'],
@@ -107,14 +71,32 @@ it.each<[JsonSchema, string, string]>([
   expect(mask(0)).toContain(eos);
 });
 
-it('resolves recursive local and supplied external references', async () => {
-  const tree = { anyOf: [{ type: 'null' }, { type: 'array', items: { $ref: '#' } }] };
-  const local = await prepare(tree, ['[[null]]', '[1]']);
-  expect(local.start()()).toEqual([0]);
-  const external = await prepare({ $ref: 'urn:test:item' }, ['"yes"', '"no"'], {
-    'urn:test:item': { const: 'yes' },
+it('checks recursive local references while emitting the nested value', async () => {
+  const schema = {
+    type: 'object',
+    properties: { child: { $ref: '#' } },
+    additionalProperties: false,
+  };
+  const { start } = await prepare(schema, ['{"child":', '{}', 'false', '}']);
+  expect(start()(0)).toContain(1);
+  expect(start()(0)).not.toContain(2);
+});
+
+it.each<JsonSchema>([
+  { items: { uniqueItems: true } },
+  { contains: { type: 'string' } },
+  { unevaluatedProperties: false },
+  { if: true, then: false },
+  { oneOf: [true, false] },
+  { pattern: '^abc$' },
+  { const: { x: 1 } },
+  { $ref: 'https://example.org/schema' },
+  { $ref: '#' },
+  { $schema: 'http://json-schema.org/draft-07/schema#' },
+])('rejects unsupported constraints before generation: %j', async (schema) => {
+  await expect(compileJsonSchemaConstraints(schema, paths)).rejects.toMatchObject({
+    code: 'INVALID_ARGUMENT',
   });
-  expect(external.start()()).toEqual([0]);
 });
 
 it('handles split UTF-8, invalid bytes, extra stop tokens, and an empty mask', async () => {
@@ -153,7 +135,6 @@ it('preserves duplicate byte pieces and handles SentencePiece byte fallback', as
   const { start, eos } = await prepare(
     { const: ' é' },
     ['"', '▁', '<0x20>', '<0xC3>', '<0xA9>'],
-    undefined,
     decoder
   );
   const mask = start();

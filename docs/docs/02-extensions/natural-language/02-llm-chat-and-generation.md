@@ -288,9 +288,11 @@ const result = await session.sendMessage('Make a packing checklist.', undefined,
 });
 ```
 
-The helper defaults to JSON Schema Draft 2020-12. Use `$schema` to select Draft 2019-09 or Draft 7. You can supply referenced schemas in the `references` option, keyed by URI. The helper treats `format` as an annotation and supports ByteLevel BPE and SentencePiece BPE with the space-marker, byte-fallback, and fuse decoder sequence.
+The helper supports a subset of JSON Schema Draft 2020-12. You can use JSON types, scalar `enum` and `const`, nested objects with required and additional properties, arrays with `items` and `prefixItems`, size and length limits, numeric bounds, and `multipleOf`. Local JSON Pointer references can point to recursive definitions. Put constraints on the referenced definition itself.
 
-Generation checks candidate tokens incrementally and permits the end token only for a document that passes schema validation. Draft 7, Draft 2019-09, and schemas outside the incremental matcher’s supported keywords receive JSON syntax guidance during generation and schema validation at completion. A prefix with no legal continuation raises a generation error. Cancellation and token limits can return partial JSON, so check the completed response before using it.
+The runner tracks object keys and array lengths as it samples. For example, it masks the closing brace until all required keys have been emitted. Constraints that compare completed values or combine schemas, including `uniqueItems`, `contains`, `unevaluatedProperties`, `oneOf`, and conditionals, are unsupported. The helper also rejects `pattern`, `format`, external references, and unknown keywords with `INVALID_ARGUMENT` at compile time. Cancellation and token limits can still return partial JSON.
+
+Supported tokenizers use ByteLevel BPE or SentencePiece BPE with the space-marker replacement, byte-fallback, and fuse decoder sequence.
 
 You can also supply your own `constraints` worklet to control individual tokens. The gallery's [widget builder grammar](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/main/src/lib/widget-builder/app-builder-grammar.ts) shows how to do this.
 
