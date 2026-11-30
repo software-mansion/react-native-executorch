@@ -18,7 +18,7 @@ import { validateSpec } from '../../core/schema';
 import { loadTokenizer } from '../nlp';
 
 import type { SamplingConfig, SamplingConstraintsCallback } from './sampler';
-import type { JsonSchemaConstraints } from './utils/jsonSchemaConstraints';
+import type { JsonSchemaConstraints } from './utils/schemaConstraints';
 import { createLLMTextRunner, LLM_TEXT_SPEC } from './runners/llmTextRunner';
 import {
   createLLMMultimodalRunner,

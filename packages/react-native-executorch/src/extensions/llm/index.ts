@@ -11,5 +11,5 @@ export * from './utils/toolCalling';
 export {
   compileJsonSchemaConstraints,
   type JsonSchemaConstraints,
-} from './utils/jsonSchemaConstraints';
+} from './utils/schemaConstraints';
 export type { JsonSchema } from './utils/json-schema/types';
