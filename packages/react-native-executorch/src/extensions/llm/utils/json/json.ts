@@ -214,7 +214,7 @@
  *    limitations under the License.
  */
 
-import type { JsonSchema } from './schemaConstraints';
+import type { JsonSchema } from './constraints';
 
 type Schema = boolean | Record<string, unknown>;
 type Kind = 'null' | 'boolean' | 'number' | 'integer' | 'string' | 'array' | 'object';

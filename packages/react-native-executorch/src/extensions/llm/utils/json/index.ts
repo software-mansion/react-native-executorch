@@ -1,1 +1,1 @@
-export * from './schemaConstraints';
+export * from './constraints';
