@@ -274,6 +274,46 @@ type JsonState = {
   highSurrogate?: number;
 };
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  'worklet';
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isSchema(value: unknown): value is Schema {
+  'worklet';
+  return typeof value === 'boolean' || isRecord(value);
+}
+
+function resolveReference(input: JsonSchema, reference: string): Schema {
+  'worklet';
+  if (!reference.startsWith('#')) {
+    throw new TypeError(
+      `External JSON Schema reference ${JSON.stringify(reference)} is unsupported.`
+    );
+  }
+  const pointer = decodeURIComponent(reference.slice(1));
+  if (!pointer) return input;
+  if (!pointer.startsWith('/')) {
+    throw new TypeError(
+      `JSON Schema reference ${JSON.stringify(reference)} must contain a JSON Pointer.`
+    );
+  }
+  let current: unknown = input;
+  for (const encoded of pointer.slice(1).split('/')) {
+    const key = encoded.replace(/~1/g, '/').replace(/~0/g, '~');
+    if ((!isRecord(current) && !Array.isArray(current)) || !Object.hasOwn(current, key)) {
+      throw new TypeError(`JSON Schema reference ${JSON.stringify(reference)} does not resolve.`);
+    }
+    current = Array.isArray(current) ? current[Number(key)] : current[key];
+  }
+  if (!isSchema(current)) {
+    throw new TypeError(
+      `JSON Schema reference ${JSON.stringify(reference)} does not resolve to a schema.`
+    );
+  }
+  return current;
+}
+
 // Build the incremental matcher on the runtime that owns this generation.
 export function createJsonMatcher(input: JsonSchema) {
   'worklet';
@@ -1393,44 +1433,4 @@ export function validateJsonSchema(input: JsonSchema): void {
   }
 
   checkSchema(input, '$');
-}
-
-function resolveReference(input: JsonSchema, reference: string): Schema {
-  'worklet';
-  if (!reference.startsWith('#')) {
-    throw new TypeError(
-      `External JSON Schema reference ${JSON.stringify(reference)} is unsupported.`
-    );
-  }
-  const pointer = decodeURIComponent(reference.slice(1));
-  if (!pointer) return input;
-  if (!pointer.startsWith('/')) {
-    throw new TypeError(
-      `JSON Schema reference ${JSON.stringify(reference)} must contain a JSON Pointer.`
-    );
-  }
-  let current: unknown = input;
-  for (const encoded of pointer.slice(1).split('/')) {
-    const key = encoded.replace(/~1/g, '/').replace(/~0/g, '~');
-    if ((!isRecord(current) && !Array.isArray(current)) || !Object.hasOwn(current, key)) {
-      throw new TypeError(`JSON Schema reference ${JSON.stringify(reference)} does not resolve.`);
-    }
-    current = Array.isArray(current) ? current[Number(key)] : current[key];
-  }
-  if (!isSchema(current)) {
-    throw new TypeError(
-      `JSON Schema reference ${JSON.stringify(reference)} does not resolve to a schema.`
-    );
-  }
-  return current;
-}
-
-function isSchema(value: unknown): value is Schema {
-  'worklet';
-  return typeof value === 'boolean' || isRecord(value);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  'worklet';
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
