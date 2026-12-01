@@ -1,3 +1,8 @@
+/**
+ * Matches JSON one byte at a time against the supported schema keywords. The matcher
+ * tracks open containers, object keys, and array lengths to decide which bytes can follow.
+ */
+
 /*! @license
  * json.ts incorporates the JSON constraint engine from Hugging Face Transformers.js,
  * revision 9f35cd630ec6ffd407aaa3db2841467bee93727d, under the Apache License 2.0.
@@ -207,11 +212,6 @@
  *    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  *    See the License for the specific language governing permissions and
  *    limitations under the License.
- */
-
-/**
- * Matches JSON one byte at a time against the supported schema keywords. The matcher
- * tracks open containers, object keys, and array lengths to decide which bytes can follow.
  */
 
 import type { JsonSchema } from './schemaConstraints';
@@ -458,6 +458,7 @@ export function createJsonMatcher(input: JsonSchema) {
     let length = state.stringLength ?? 0;
     let pending = state.stringPending ?? 0;
 
+    // eslint-disable-next-line no-bitwise -- Identify UTF-8 continuation bytes by their leading bits.
     if ((byte & 0xc0) === 0x80) {
       const previous = state.bytes?.at(-1);
       if (
@@ -528,6 +529,7 @@ export function createJsonMatcher(input: JsonSchema) {
     let value: string;
     if (codeUnit >= 0xdc00 && codeUnit <= 0xdfff) {
       if (state.highSurrogate === undefined) return DEAD;
+      // eslint-disable-next-line no-bitwise -- Shift the high surrogate payload into the upper ten bits.
       const codePoint = 0x10000 + ((state.highSurrogate - 0xd800) << 10) + (codeUnit - 0xdc00);
       value = String.fromCodePoint(codePoint);
     } else {
@@ -706,7 +708,7 @@ export function createJsonMatcher(input: JsonSchema) {
   ): boolean {
     if (digits.length > 16) return negative ? lo === -Infinity : hi === Infinity;
     const base = Number(digits);
-    if (base === 0) return lo <= 0 && 0 <= hi;
+    if (base === 0) return lo <= 0 && hi >= 0;
     let magnitude = base;
     // A typeable exponent has at most SCALE_DIGIT_LIMIT digits, so 999 bounds
     // the search; finite bounds exit early via the overshoot check.
@@ -1104,10 +1106,12 @@ export function createJsonMatcher(input: JsonSchema) {
     let result = 1n;
     base %= modulus;
     while (exponent > 0n) {
+      // eslint-disable-next-line no-bitwise -- Test the low bit of the exponent.
       if (exponent & 1n) {
         result = (result * base) % modulus;
       }
       base = (base * base) % modulus;
+      // eslint-disable-next-line no-bitwise -- Advance to the next exponent bit.
       exponent >>= 1n;
     }
     return result;
