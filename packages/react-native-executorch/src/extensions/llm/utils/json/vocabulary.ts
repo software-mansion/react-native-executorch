@@ -19,15 +19,15 @@ type TokenVocabulary = {
 /** Token bytes and prefix trie used to find the allowed next tokens during sampling. */
 export type TokenTable = {
   bytes: Uint8Array;
-  offsets: Int32Array;
-  plainLengths: Int32Array;
-  nextToken: Int32Array;
+  offsets: Int32Array; // Token i spans bytes.subarray(offsets[i], offsets[i + 1]).
+  plainLengths: Int32Array; // Unicode code point count, or -1 if the token needs byte-by-byte checks.
+  nextToken: Int32Array; // Next token ID with the same byte sequence, or -1 at the end.
   trie: {
-    exceptional: Uint8Array;
-    firstChild: Int32Array;
-    nextSibling: Int32Array;
-    edgeByte: Uint8Array;
-    tokenIds: Int32Array;
+    exceptional: Uint8Array; // 1 if a token with this prefix needs byte-by-byte checks.
+    firstChild: Int32Array; // First child node, or -1 for a leaf.
+    nextSibling: Int32Array; // Next child of the same parent, or -1 at the end.
+    edgeByte: Uint8Array; // Byte on the edge from the parent to this node (unused for the root).
+    tokenIds: Int32Array; // First token ID ending at this node, or -1 if none.
   };
   eosTokenId: number;
 };
