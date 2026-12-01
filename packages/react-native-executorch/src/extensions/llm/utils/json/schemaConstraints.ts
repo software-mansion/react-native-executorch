@@ -55,6 +55,8 @@ function serializeSchema(schema: JsonSchema): string {
 
 // Initialize the cursor on the sampling runtime and keep it between tokens.
 function createSamplingCallback(document: string, tokens: TokenTable): SamplingConstraintsCallback {
+  // Worklets capture outer bindings as constants. A writable property lets this
+  // generation keep its cursor between sampling calls on the worklet runtime.
   const local: { cursor?: SamplingConstraintsCallback } = {};
 
   return (context) => {
