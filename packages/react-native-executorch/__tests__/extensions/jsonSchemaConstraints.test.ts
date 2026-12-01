@@ -136,22 +136,74 @@ it('rejects invalid schemas', async () => {
   });
 });
 
+const sentencePieceDecoder = {
+  type: 'Sequence',
+  decoders: [
+    { type: 'Replace', pattern: { String: '▁' }, content: ' ' },
+    { type: 'ByteFallback' },
+    { type: 'Fuse' },
+  ],
+};
+
 it('preserves duplicate byte pieces and handles SentencePiece byte fallback', async () => {
-  const decoder = {
-    type: 'Sequence',
-    decoders: [
-      { type: 'Replace', pattern: { String: '▁' }, content: ' ' },
-      { type: 'ByteFallback' },
-      { type: 'Fuse' },
-    ],
-  };
   const { start, eos } = await prepare(
     { const: ' é' },
     ['"', '▁', '<0x20>', '<0xC3>', '<0xA9>'],
-    decoder
+    sentencePieceDecoder
   );
   const mask = start();
   expect(mask(0)).toEqual(expect.arrayContaining([1, 2]));
   expect(mask(0, 2, 3)).toContain(4);
   expect(mask(0, 2, 3, 4, 0)).toContain(eos);
+});
+
+it('counts a four-byte emoji split across tokens as one character inside a JSON field', async () => {
+  const { start, eos } = await prepare(
+    {
+      type: 'object',
+      properties: { icon: { type: 'string', minLength: 1, maxLength: 1 } },
+      required: ['icon'],
+      additionalProperties: false,
+    },
+    ['{"icon":"', '<0xF0>', '<0x9F>', '<0xAB>', '<0x8E>', '"}', 'x'],
+    sentencePieceDecoder
+  );
+  const mask = start();
+  expect(mask(0)).not.toContain(5);
+  for (const prefix of [
+    [0, 1],
+    [0, 1, 2],
+    [0, 1, 2, 3],
+  ]) {
+    const allowed = mask(...prefix);
+    expect(allowed).toContain(prefix.length);
+    expect(allowed).not.toContain(5);
+    expect(allowed).not.toContain(eos);
+  }
+  expect(mask(0, 1, 2, 3, 4)).toEqual([5]);
+  expect(mask(0, 1, 2, 3, 4, 5)).toContain(eos);
+});
+
+it.each([
+  ['missing tokenizer file', undefined, 'LOAD_FAILED'],
+  ['malformed tokenizer JSON', '{', 'LOAD_FAILED'],
+  [
+    'unsupported decoder',
+    { model: { type: 'BPE', vocab: { x: 0 } }, decoder: { type: 'WordPiece' } },
+    'INVALID_ARGUMENT',
+  ],
+  [
+    'missing EOS token',
+    { model: { type: 'BPE', vocab: { x: 0 } }, decoder: { type: 'ByteLevel' } },
+    'LOAD_FAILED',
+  ],
+] as const)('reports a %s during compilation', async (_label, tokenizer, code) => {
+  fakeFs.write(paths.tokenizerConfigPath, '{"eos_token":"<end>"}');
+  if (tokenizer !== undefined) {
+    fakeFs.write(
+      paths.tokenizerPath,
+      typeof tokenizer === 'string' ? tokenizer : JSON.stringify(tokenizer)
+    );
+  }
+  await expect(compileJsonSchemaConstraints(true, paths)).rejects.toMatchObject({ code });
 });
