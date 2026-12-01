@@ -42,7 +42,7 @@ function render(tasks, addedIn) {
     '',
     '# Supported Models',
     '',
-    'Every model below ships pre-exported in the [`models`](./02-downloading-models.md) registry and downloads on first use. Backends: XNNPACK (CPU, iOS and Android), Core ML and MLX (iOS), Vulkan (Android GPU); `DEFAULT` picks the fastest one the device can run. Any other ExecuTorch `.pte` can be loaded too, see [Exporting Custom Models](../03-core-and-advanced/07-exporting-custom-models.md).',
+    'Every model below ships pre-exported in the [`models`](./02-downloading-models.md) registry and downloads on first use. The backends are XNNPACK (CPU, iOS and Android), Core ML and MLX (iOS), Vulkan (Android GPU), and [QNN](../03-core-and-advanced/08-native-libraries.md#qnn) (Android NPU, opt-in). `DEFAULT` picks the fastest one the device can run. Any other ExecuTorch `.pte` can be loaded too, see [Exporting Custom Models](../03-core-and-advanced/07-exporting-custom-models.md).',
     '',
   ];
   for (const task of tasks) {

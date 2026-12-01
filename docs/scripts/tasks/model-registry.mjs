@@ -127,6 +127,7 @@ const BACKEND_LABELS = {
   coreml: 'Core ML',
   mlx: 'MLX',
   vulkan: 'Vulkan',
+  qnn: 'QNN',
 };
 
 const BACKEND_PLATFORMS = {
@@ -134,6 +135,7 @@ const BACKEND_PLATFORMS = {
   coreml: 'iOS',
   mlx: 'iOS',
   vulkan: 'Android GPU',
+  qnn: 'Android NPU, opt-in',
 };
 
 const PRECISION_ORDER = ['fp32', 'fp16', 'bf16', 'int8', '8da8w', '8da4w', 'int4', 'spinquant'];

@@ -48,7 +48,7 @@ To explore all on-device capabilities in an interactive showcase app, check out 
 
 ## Key Features
 
-- **Native Hardware Acceleration**: Optimized execution delegates across backends: **XNNPACK** (CPU), **Core ML** & **MLX** (Apple Silicon), and **Vulkan** (Android GPU).
+- **Native Hardware Acceleration**: Optimized execution delegates across backends: **XNNPACK** (CPU), **Core ML** & **MLX** (Apple Silicon), **Vulkan** (Android GPU), and **QNN** (opt-in on Android devices with supported Snapdragon NPUs).
 - **100% Offline & Private**: Zero cloud inference costs and zero network dependency after model download. No user data ever leaves the device.
 - **Two-Layer Architecture**:
   - **Ready-to-use Task Hooks (`use<Task>`)**: Out-of-the-box support for LLMs, computer vision, speech, and embeddings with automatic caching and lifecycle management.
