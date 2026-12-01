@@ -257,6 +257,7 @@ type ArrayFrame = {
 type Frame = ObjectFrame | ArrayFrame;
 
 type JsonState = {
+  beforeWhitespace?: JsonState;
   mode: Mode;
   schema: Schema;
   stack: readonly Frame[];
@@ -372,7 +373,12 @@ export function createJsonMatcher(input: JsonSchema) {
 
   function transition(state: JsonState, byte: number): JsonState {
     if (state === DEAD) return DEAD;
-    if (isWhitespace(byte) && allowsWhitespace(state.mode)) return state;
+    // A structural gap can consume one whitespace byte before it must advance.
+    if (isWhitespace(byte) && allowsWhitespace(state.mode)) {
+      if (!state.stack.length || state.beforeWhitespace) return DEAD;
+      return { ...state, beforeWhitespace: state };
+    }
+    state = state.beforeWhitespace ?? state;
 
     switch (state.mode) {
       case 'value':
@@ -1233,7 +1239,7 @@ export function createJsonMatcher(input: JsonSchema) {
   }
 
   function allowsWhitespace(mode: Mode): boolean {
-    return ['value', 'array-value', 'object-key', 'colon', 'after-value', 'done'].includes(mode);
+    return ['value', 'array-value', 'object-key', 'colon', 'after-value'].includes(mode);
   }
 
   function isWhitespace(byte: number): boolean {

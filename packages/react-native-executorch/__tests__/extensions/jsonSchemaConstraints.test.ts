@@ -78,7 +78,7 @@ it.each<[JsonSchema, string, string]>([
   [{ type: 'array', prefixItems: [{ type: 'integer' }], items: false }, '[1]', '[1,2]'],
   [{ type: 'object', maxProperties: 0 }, '{}', '{"x":1}'],
   [{ type: 'object', required: ['x'] }, '{"x":0}', '{}'],
-  [{ type: 'number', multipleOf: 0.25, minimum: 1 }, '1.25Ġ', '1.1Ġ'],
+  [{ type: 'array', items: { type: 'number', multipleOf: 0.25, minimum: 1 } }, '[1.25]', '[1.1]'],
   [{ type: 'object' }, '{}', '{"x":1,}'],
   [{ type: 'array' }, '[]', '[1,]'],
 ])('enforces schema %j before accepting a complete token', async (schema, valid, invalid) => {
@@ -206,4 +206,38 @@ it.each([
     );
   }
   await expect(compileJsonSchemaConstraints(true, paths)).rejects.toMatchObject({ code });
+});
+
+it('limits structural whitespace across and within tokens while preserving string contents', async () => {
+  const { start, eos } = await prepare({ type: 'array' }, [
+    '[',
+    'Ġ',
+    'Ġ[',
+    'ĠĠ',
+    'Ċ',
+    '"aĠĠb"',
+    'Ġ]',
+    ']Ċ',
+    ']',
+    '"aĠĠb"Ġ]',
+  ]);
+  const mask = start();
+  expect(mask()).toEqual([0]);
+  expect(mask(0)).not.toContain(3);
+  const afterSpace = mask(0, 1);
+  expect(afterSpace).not.toContain(1);
+  expect(afterSpace).not.toContain(4);
+  expect(afterSpace).toContain(9);
+  const afterString = mask(0, 1, 5);
+  expect(afterString).toContain(6);
+  expect(afterString).not.toContain(7);
+  expect(mask(0, 1, 5, 6)).toEqual([eos]);
+});
+
+it('allows a root number to end or continue with digits, without trailing whitespace', async () => {
+  const { start, eos } = await prepare({ type: 'number' }, ['1', '2', 'Ġ', 'Ġ1', '1Ċ']);
+  const mask = start();
+  expect(mask().sort()).toEqual([0, 1]);
+  expect(mask(0).sort()).toEqual([0, 1, eos]);
+  expect(mask(0, 1)).toContain(eos);
 });
