@@ -36,27 +36,33 @@ export async function compileJsonSchemaConstraints(
     readonly tokenizerConfigPath: string;
   }
 ): Promise<() => SamplingConstraintsCallback> {
-  let document: string;
+  const document = serializeSchema(schema);
+  const tokens = await loadTokenTable(options);
+
+  return () => createSamplingCallback(document, tokens);
+}
+
+// Validate the same schema snapshot that the sampling worklet will read.
+function serializeSchema(schema: JsonSchema): string {
   try {
-    document = JSON.stringify(schema);
+    const document = JSON.stringify(schema);
     createJsonMatcher(JSON.parse(document));
+    return document;
   } catch (error) {
     throw RnExecuTorchError('INVALID_ARGUMENT', `compileJsonSchemaConstraints: ${String(error)}`);
   }
+}
 
-  const tokens = await loadTokenTable(options);
+// Initialize the cursor on the sampling runtime and keep it between tokens.
+function createSamplingCallback(document: string, tokens: TokenTable): SamplingConstraintsCallback {
+  const local: { cursor?: SamplingConstraintsCallback } = {};
 
-  return () => {
-    const local: { cursor?: SamplingConstraintsCallback } = {};
-
-    return (context) => {
-      'worklet';
-      // Construct the matcher where sampling runs so its mutable state stays on that runtime.
-      if (!local.cursor || context.generatedTokens.length === 0) {
-        local.cursor = createSchemaCursor(JSON.parse(document), tokens);
-      }
-      return local.cursor(context);
-    };
+  return (context) => {
+    'worklet';
+    if (!local.cursor || context.generatedTokens.length === 0) {
+      local.cursor = createSchemaCursor(JSON.parse(document), tokens);
+    }
+    return local.cursor(context);
   };
 }
 
