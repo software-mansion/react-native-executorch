@@ -21,11 +21,11 @@ export type JsonSchema = boolean | { readonly [keyword: string]: JsonValue };
 
 /**
  * Prepares structured JSON generation from a schema and the model's local tokenizer files.
- * Call the returned factory for each generation and pass its callback as `constraints`.
+ * Call `forGeneration()` for each generation and pass its callback as `constraints`.
  * @category LLM / Functions
  * @param schema The JSON Schema document.
  * @param options Local tokenizer and tokenizer configuration paths.
- * @returns A factory that creates a fresh sampling constraints callback.
+ * @returns Compiled constraints whose `forGeneration()` method creates a fresh sampling callback.
  * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` for unsupported schemas or decoders
  * or `LOAD_FAILED` for invalid tokenizer files.
  */
@@ -35,11 +35,11 @@ export async function compileJsonSchemaConstraints(
     readonly tokenizerPath: string;
     readonly tokenizerConfigPath: string;
   }
-): Promise<() => SamplingConstraintsCallback> {
+): Promise<{ forGeneration(): SamplingConstraintsCallback }> {
   const document = serializeSchema(schema);
   const tokens = await loadTokenTable(options);
 
-  return () => createSamplingCallback(document, tokens);
+  return { forGeneration: () => createSamplingCallback(document, tokens) };
 }
 
 // Validate the same schema snapshot that the sampling worklet will read.

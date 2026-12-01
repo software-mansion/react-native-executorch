@@ -264,12 +264,12 @@ const session = useLLMChatSession(models.llm.LFM2_5_1_2B.DEFAULT, {
 
 ## Structured Output
 
-Use `llm.compileJsonSchemaConstraints` with the local tokenizer files from your downloaded model. Compile once, then call the returned factory for each message to give the response its own grammar state. Use the model’s matching tokenizer and leave `ignoreEos` off so generation stops at the configured end token.
+Use `llm.compileJsonSchemaConstraints` with the local tokenizer files from your downloaded model. Compile once, then call `forGeneration()` for each message to give the response its own grammar state. Use the model’s matching tokenizer and leave `ignoreEos` off so generation stops at the configured end token.
 
 ```typescript
 import { llm } from 'react-native-executorch';
 
-const createConstraints = await llm.compileJsonSchemaConstraints(
+const checklist = await llm.compileJsonSchemaConstraints(
   {
     type: 'object',
     properties: {
@@ -278,11 +278,11 @@ const createConstraints = await llm.compileJsonSchemaConstraints(
     required: ['items'],
     additionalProperties: false,
   },
-  { tokenizerPath, tokenizerConfigPath }
+  model // Resolved configuration from download() or session.resource.
 );
 
 const result = await session.sendMessage('Make a packing checklist.', undefined, {
-  constraints: createConstraints(),
+  constraints: checklist.forGeneration(),
   enableThinking: false,
   maxNewTokens: 512,
 });

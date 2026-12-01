@@ -30,7 +30,7 @@ async function prepare(
     eos,
     compiled,
     start() {
-      const callback = compiled();
+      const callback = compiled.forGeneration();
       return (...ids: number[]) =>
         Array.from(callback({ generatedTokens: Int32Array.from(ids) })!.allowedTokens!);
     },
@@ -59,8 +59,8 @@ it('constrains a nested document across token boundaries and isolates generation
 
 it('retains the cursor between samples and starts fresh for the next generation', async () => {
   const { compiled, eos } = await prepare({ const: 'yes' }, ['"', 'yes']);
-  const first = compiled();
-  const second = compiled();
+  const first = compiled.forGeneration();
+  const second = compiled.forGeneration();
   const prefix = { generatedTokens: Int32Array.of(0) };
   const initial = { generatedTokens: new Int32Array() };
 
@@ -116,7 +116,7 @@ it.each<JsonSchema>([
 
 it('handles split UTF-8, invalid bytes, premature EOS, and an empty mask', async () => {
   const { compiled, eos } = await prepare({ type: 'string' }, ['"', 'Ã', '©', 'ÿ', 'abc']);
-  const mask = compiled();
+  const mask = compiled.forGeneration();
   const inside = mask({ generatedTokens: Int32Array.of(0) })!.allowedTokens!;
   expect(inside).toContain(1);
   expect(inside).not.toContain(2);
