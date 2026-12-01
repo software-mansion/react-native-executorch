@@ -87,6 +87,7 @@ function readEosToken(config: Record<string, unknown>): string {
   );
 }
 
+// Match the tokenizer’s decoder configuration to the function that recovers each token’s bytes.
 function getPieceDecoder(value: unknown) {
   const decoder = asRecord(value);
   let components = [decoder];
@@ -114,6 +115,7 @@ function getPieceDecoder(value: unknown) {
   return undefined;
 }
 
+// Index pieces by token ID and mark added tokens and EOS for exclusion from the trie.
 function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string): TokenVocabulary {
   const model = asRecord(tokenizer.model);
   const vocab = asRecord(model?.vocab);
@@ -178,6 +180,7 @@ function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string): T
   return { pieces, excludedTokenIds, eosTokenId, decodePiece };
 }
 
+// Reverse the ByteLevel mapping so even bytes represented by substitute characters decode correctly.
 function createByteLevelAlphabet(): Uint16Array {
   const alphabet = new Uint16Array(512).fill(BYTE_COUNT);
   let extra = BYTE_COUNT;
@@ -207,6 +210,7 @@ function decodeTokenPiece(piece: string, alphabet: Uint16Array): number[] {
   return bytes;
 }
 
+// Read <0xNN> as a raw byte. For text pieces, restore spaces before encoding as UTF-8.
 function decodeSentencePiece(encoded: string): number[] {
   const fallback = /^<0x([0-9A-Fa-f]{2})>$/.exec(encoded);
   if (fallback) return [Number.parseInt(fallback[1]!, 16)];
@@ -231,6 +235,8 @@ function plainStringLength(piece: number[]): number {
   }
 }
 
+// Insert tokens byte by byte so shared prefixes use the same path.
+// IDs with identical bytes are linked at the node where that path ends.
 function buildTokenTable(vocabulary: TokenVocabulary): TokenTable {
   const { pieces, excludedTokenIds, eosTokenId, decodePiece } = vocabulary;
 
