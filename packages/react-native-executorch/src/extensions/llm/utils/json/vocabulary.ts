@@ -8,14 +8,35 @@ import { RnExecuTorchError } from '../../../../core/error';
 
 const BYTE_COUNT = 256;
 
-type TokenVocabulary = ReturnType<typeof readVocabulary>;
-export type TokenTable = Awaited<ReturnType<typeof loadTokenTable>>;
+/** Tokenizer pieces indexed by ID and the decoder for their byte representation. */
+type TokenVocabulary = {
+  pieces: string[];
+  excludedTokenIds: Set<number>;
+  eosTokenId: number;
+  decodePiece: (piece: string) => number[];
+};
+
+/** Token bytes and prefix trie used to find the allowed next tokens during sampling. */
+export type TokenTable = {
+  bytes: Uint8Array;
+  offsets: Int32Array;
+  plainLengths: Int32Array;
+  nextToken: Int32Array;
+  trie: {
+    exceptional: Uint8Array;
+    firstChild: Int32Array;
+    nextSibling: Int32Array;
+    edgeByte: Uint8Array;
+    tokenIds: Int32Array;
+  };
+  eosTokenId: number;
+};
 
 // Prepare raw token bytes and a prefix trie once, outside generation.
 export async function loadTokenTable(options: {
   tokenizerPath: string;
   tokenizerConfigPath: string;
-}) {
+}): Promise<TokenTable> {
   const [tokenizer, config] = await Promise.all([
     readConfig(options.tokenizerPath),
     readConfig(options.tokenizerConfigPath),
@@ -91,7 +112,7 @@ function getPieceDecoder(value: unknown) {
   return undefined;
 }
 
-function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string) {
+function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string): TokenVocabulary {
   const model = asRecord(tokenizer.model);
   const vocab = asRecord(model?.vocab);
   const decodePiece = getPieceDecoder(tokenizer.decoder);
@@ -208,7 +229,7 @@ function plainStringLength(piece: number[]): number {
   }
 }
 
-function buildTokenTable(vocabulary: TokenVocabulary) {
+function buildTokenTable(vocabulary: TokenVocabulary): TokenTable {
   const { pieces, excludedTokenIds, eosTokenId, decodePiece } = vocabulary;
 
   const bytes: number[] = [];
