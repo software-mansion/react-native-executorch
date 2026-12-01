@@ -28,9 +28,8 @@ export async function loadTokenTable(options: {
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  return value as Record<string, unknown>;
 }
 
 async function readConfig(path: string): Promise<Record<string, unknown>> {
@@ -54,39 +53,50 @@ async function readConfig(path: string): Promise<Record<string, unknown>> {
 
 function readEosToken(config: Record<string, unknown>): string {
   const { eos_token: value } = config;
-  const token = typeof value === 'string' ? value : asRecord(value)?.content;
+  if (typeof value === 'string' && value.length > 0) return value;
 
-  if (typeof token !== 'string' || !token) {
-    throw RnExecuTorchError(
-      'LOAD_FAILED',
-      'compileJsonSchemaConstraints: tokenizer_config.json must define eos_token.'
-    );
+  const content = asRecord(value)?.content;
+  if (typeof content === 'string' && content.length > 0) return content;
+
+  throw RnExecuTorchError(
+    'LOAD_FAILED',
+    'compileJsonSchemaConstraints: tokenizer_config.json must define eos_token.'
+  );
+}
+
+function getPieceDecoder(value: unknown) {
+  const decoder = asRecord(value);
+  let components = [decoder];
+  if (decoder?.type === 'Sequence' && Array.isArray(decoder.decoders)) {
+    components = decoder.decoders.map(asRecord);
   }
 
-  return token;
+  const [first, fallback, fuse] = components;
+  if (components.length === 1 && first?.type === 'ByteLevel') {
+    const alphabet = createByteLevelAlphabet();
+    return (piece: string) => decodeTokenPiece(piece, alphabet);
+  }
+
+  if (
+    components.length === 3 &&
+    first?.type === 'Replace' &&
+    asRecord(first.pattern)?.String === '▁' &&
+    first.content === ' ' &&
+    fallback?.type === 'ByteFallback' &&
+    fuse?.type === 'Fuse'
+  ) {
+    return decodeSentencePiece;
+  }
+
+  return undefined;
 }
 
 function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string) {
   const model = asRecord(tokenizer.model);
   const vocab = asRecord(model?.vocab);
+  const decodePiece = getPieceDecoder(tokenizer.decoder);
 
-  const decoder = asRecord(tokenizer.decoder);
-  const components =
-    decoder?.type === 'Sequence' && Array.isArray(decoder.decoders)
-      ? decoder.decoders.map(asRecord)
-      : [];
-  const byteDecoder = components.length === 1 ? components[0] : decoder;
-
-  const [replace, fallback, fuse] = components;
-  const byteFallback =
-    components.length === 3 &&
-    replace?.type === 'Replace' &&
-    asRecord(replace.pattern)?.String === '▁' &&
-    replace.content === ' ' &&
-    fallback?.type === 'ByteFallback' &&
-    fuse?.type === 'Fuse';
-
-  if ((!byteFallback && byteDecoder?.type !== 'ByteLevel') || model?.type !== 'BPE' || !vocab) {
+  if (model?.type !== 'BPE' || !vocab || !decodePiece) {
     throw RnExecuTorchError(
       'INVALID_ARGUMENT',
       'compileJsonSchemaConstraints: Expected a ByteLevel BPE tokenizer or a SentencePiece BPE tokenizer with byte fallback.'
@@ -142,7 +152,7 @@ function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string) {
 
   excludedTokenIds.add(eosTokenId);
 
-  return { pieces, excludedTokenIds, eosTokenId, byteFallback };
+  return { pieces, excludedTokenIds, eosTokenId, decodePiece };
 }
 
 function createByteLevelAlphabet(): Uint16Array {
@@ -151,7 +161,11 @@ function createByteLevelAlphabet(): Uint16Array {
 
   for (let byte = 0; byte < BYTE_COUNT; byte++) {
     const direct = (byte >= 33 && byte <= 126) || (byte >= 161 && byte <= 172) || byte >= 174;
-    alphabet[direct ? byte : extra++] = byte;
+    if (direct) {
+      alphabet[byte] = byte;
+    } else {
+      alphabet[extra++] = byte;
+    }
   }
 
   return alphabet;
@@ -175,9 +189,10 @@ function decodeSentencePiece(encoded: string): number[] {
   if (fallback) return [Number.parseInt(fallback[1]!, 16)];
 
   const parts = encodeURIComponent(encoded.replaceAll('▁', ' ')).match(/%[0-9A-F]{2}|./g) ?? [];
-  return parts.map((part) =>
-    part.length === 1 ? part.charCodeAt(0) : Number.parseInt(part.slice(1), 16)
-  );
+  return parts.map((part) => {
+    if (part.length === 1) return part.charCodeAt(0);
+    return Number.parseInt(part.slice(1), 16);
+  });
 }
 
 // A plain token fits inside a JSON string without escaping or completing a UTF-8 fragment.
@@ -194,8 +209,7 @@ function plainStringLength(piece: number[]): number {
 }
 
 function buildTokenTable(vocabulary: TokenVocabulary) {
-  const { pieces, excludedTokenIds, eosTokenId, byteFallback } = vocabulary;
-  const alphabet = createByteLevelAlphabet();
+  const { pieces, excludedTokenIds, eosTokenId, decodePiece } = vocabulary;
 
   const bytes: number[] = [];
   const offsets = new Int32Array(pieces.length + 1);
@@ -213,8 +227,7 @@ function buildTokenTable(vocabulary: TokenVocabulary) {
     offsets[id] = bytes.length;
     if (excludedTokenIds.has(id)) continue;
 
-    const encoded = pieces[id]!;
-    const piece = byteFallback ? decodeSentencePiece(encoded) : decodeTokenPiece(encoded, alphabet);
+    const piece = decodePiece(pieces[id]!);
     if (piece.length === 0) continue;
 
     plainLengths[id] = plainStringLength(piece);
