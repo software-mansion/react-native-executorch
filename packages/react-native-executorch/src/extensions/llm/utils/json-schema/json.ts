@@ -278,6 +278,7 @@ type JsonState = {
 export function createJsonMatcher(input: JsonSchema) {
   'worklet';
   const DEAD: JsonState = { mode: 'dead', schema: false, stack: [] };
+
   const encoder = {
     encode(value: string) {
       const parts = encodeURIComponent(value).match(/%[0-9A-F]{2}|./g) ?? [];
@@ -313,6 +314,7 @@ export function createJsonMatcher(input: JsonSchema) {
     0x72: '\r',
     0x74: '\t',
   };
+
   function compileJsonSchema(schema: JsonSchema) {
     checkSchema(schema, '$');
     return {
@@ -329,9 +331,11 @@ export function createJsonMatcher(input: JsonSchema) {
       state.mode !== 'string' ||
       state.highSurrogate !== undefined ||
       finiteStringValues(state.schema) !== null
-    )
+    ) {
       return undefined;
+    }
     if ((state.stringPending ?? 0) !== 0) return undefined;
+
     const maximum = directStringMaxLength(state.schema);
     if (maximum === undefined) return Infinity;
     return maximum - (state.stringLength ?? 0);
@@ -344,10 +348,12 @@ export function createJsonMatcher(input: JsonSchema) {
     switch (state.mode) {
       case 'value':
       case 'array-value':
-        if (state.mode === 'array-value' && byte === 0x5d)
+        if (state.mode === 'array-value' && byte === 0x5d) {
           return (state.stack.at(-1) as ArrayFrame).length === 0 ? closeArray(state) : DEAD;
-        if (state.mode === 'array-value' && exceedsMaxItems(state.stack.at(-1) as ArrayFrame))
+        }
+        if (state.mode === 'array-value' && exceedsMaxItems(state.stack.at(-1) as ArrayFrame)) {
           return DEAD;
+        }
         return startValue(state, byte);
       case 'object-key':
         if (byte === 0x7d) return topObject(state).seen.size === 0 ? closeObject(state) : DEAD;
@@ -385,8 +391,9 @@ export function createJsonMatcher(input: JsonSchema) {
     const schema = selectSchema(state.schema, kind);
     if (schema === null) return DEAD;
 
-    if (byte === 0x22)
+    if (byte === 0x22) {
       return { ...state, mode: 'string', schema, bytes: [], stringLength: 0, stringPending: 0 };
+    }
     if (byte === 0x7b) {
       return {
         mode: 'object-key',
@@ -408,12 +415,15 @@ export function createJsonMatcher(input: JsonSchema) {
         ],
       };
     }
-    if (byte === 0x74)
+    if (byte === 0x74) {
       return { ...state, mode: 'literal', schema, literal: 'true', literalValue: true, index: 1 };
-    if (byte === 0x66)
+    }
+    if (byte === 0x66) {
       return { ...state, mode: 'literal', schema, literal: 'false', literalValue: false, index: 1 };
-    if (byte === 0x6e)
+    }
+    if (byte === 0x6e) {
       return { ...state, mode: 'literal', schema, literal: 'null', literalValue: null, index: 1 };
+    }
     const text = String.fromCharCode(byte);
     if (!integerPrefixViable(schema, text)) return DEAD;
     return { ...state, mode: 'number', schema, text };
@@ -444,8 +454,10 @@ export function createJsonMatcher(input: JsonSchema) {
       return { ...state, mode: isKey ? 'key-escape' : 'escape' };
     }
     if (byte < 0x20) return DEAD;
+
     let length = state.stringLength ?? 0;
     let pending = state.stringPending ?? 0;
+
     if ((byte & 0xc0) === 0x80) {
       const previous = state.bytes?.at(-1);
       if (
@@ -453,17 +465,20 @@ export function createJsonMatcher(input: JsonSchema) {
         (previous === 0xed && byte >= 0xa0) ||
         (previous === 0xf0 && byte < 0x90) ||
         (previous === 0xf4 && byte >= 0x90)
-      )
+      ) {
         return DEAD;
+      }
       pending = pending > 0 ? pending - 1 : -1;
     } else {
       pending = pending === 0 ? utf8Continuations(byte) : -1;
       length++;
     }
+
     const bytes = [...(state.bytes ?? []), byte];
     if (pending < 0) return DEAD;
     if (isKey && !keyPrefixAllowed(state, bytes)) return DEAD;
     if (!isKey && !stringContentAllowed(state.schema, bytes, length)) return DEAD;
+
     return { ...state, bytes, stringLength: length, stringPending: pending };
   }
 
@@ -479,9 +494,7 @@ export function createJsonMatcher(input: JsonSchema) {
   function escapeByte(state: JsonState, byte: number): JsonState {
     const isKey = state.mode === 'key-escape';
     if (state.highSurrogate !== undefined && byte !== 0x75) return DEAD;
-    if (byte === 0x75) {
-      return { ...state, mode: isKey ? 'key-unicode' : 'unicode', text: '' };
-    }
+    if (byte === 0x75) return { ...state, mode: isKey ? 'key-unicode' : 'unicode', text: '' };
     const escaped = SIMPLE_ESCAPES[byte];
     if (escaped === undefined) return DEAD;
     const bytes = [...(state.bytes ?? []), ...encoder.encode(escaped)];
@@ -566,8 +579,9 @@ export function createJsonMatcher(input: JsonSchema) {
   function numberByte(state: JsonState, byte: number): JsonState {
     if (isNumberByte(byte)) {
       const text = `${state.text}${String.fromCharCode(byte)}`;
-      if (numberPrefixValid(text) && integerPrefixViable(state.schema, text))
+      if (numberPrefixValid(text) && integerPrefixViable(state.schema, text)) {
         return { ...state, text };
+      }
     }
     const value = finishNumber(state);
     return value === DEAD ? DEAD : transition(value, byte);
@@ -628,16 +642,26 @@ export function createJsonMatcher(input: JsonSchema) {
     if (!integerOnly) return null;
     let lo = -Infinity;
     let hi = Infinity;
-    if (typeof schema.minimum === 'number') lo = Math.ceil(schema.minimum);
-    if (typeof schema.exclusiveMinimum === 'number')
+    if (typeof schema.minimum === 'number') {
+      lo = Math.ceil(schema.minimum);
+    }
+    if (typeof schema.exclusiveMinimum === 'number') {
       lo = Math.max(lo, Math.floor(schema.exclusiveMinimum) + 1);
-    if (typeof schema.maximum === 'number') hi = Math.floor(schema.maximum);
-    if (typeof schema.exclusiveMaximum === 'number')
+    }
+    if (typeof schema.maximum === 'number') {
+      hi = Math.floor(schema.maximum);
+    }
+    if (typeof schema.exclusiveMaximum === 'number') {
       hi = Math.min(hi, Math.ceil(schema.exclusiveMaximum) - 1);
+    }
     // Pruning must never reject a value the validator would accept; when a
     // bound is beyond exact integer arithmetic, drop it instead of guessing.
-    if (!Number.isSafeInteger(lo)) lo = -Infinity;
-    if (!Number.isSafeInteger(hi)) hi = Infinity;
+    if (!Number.isSafeInteger(lo)) {
+      lo = -Infinity;
+    }
+    if (!Number.isSafeInteger(hi)) {
+      hi = Infinity;
+    }
     return { lo, hi };
   }
 
@@ -722,6 +746,7 @@ export function createJsonMatcher(input: JsonSchema) {
     if (scalar && !allowsScalar(state.schema, scalar)) return DEAD;
     const frame = state.stack.at(-1);
     if (!frame) return { mode: 'done', schema: state.schema, stack: [] };
+
     const nextFrame =
       frame.kind === 'object'
         ? { ...frame, seen: new Set(frame.seen).add(frame.key!) }
@@ -750,8 +775,9 @@ export function createJsonMatcher(input: JsonSchema) {
       isRecord(schema) &&
       ((typeof schema.minProperties === 'number' && frame.seen.size < schema.minProperties) ||
         (Array.isArray(schema.required) && schema.required.some((key) => !frame.seen.has(key))))
-    )
+    ) {
       return DEAD;
+    }
     return completeValue({ ...state, stack: state.stack.slice(0, -1) });
   }
 
@@ -762,29 +788,33 @@ export function createJsonMatcher(input: JsonSchema) {
       isRecord(frame.schema) &&
       typeof frame.schema.minItems === 'number' &&
       frame.length < frame.schema.minItems
-    )
+    ) {
       return DEAD;
+    }
     return completeValue({ ...state, stack: state.stack.slice(0, -1) });
   }
 
   function selectSchema(schema: Schema, kind: Kind): Schema | null {
-    while (isRecord(schema) && typeof schema.$ref === 'string')
+    while (isRecord(schema) && typeof schema.$ref === 'string') {
       schema = resolveReference(schema.$ref);
+    }
     return schema === true || (isRecord(schema) && allowsKind(schema, kind)) ? schema : null;
   }
 
   function propertySchema(schema: Schema, key: string): Schema | null {
     if (!isRecord(schema)) return schema || null;
     const properties = schema.properties;
-    if (isRecord(properties) && Object.hasOwn(properties, key) && isSchema(properties[key]))
+    if (isRecord(properties) && Object.hasOwn(properties, key) && isSchema(properties[key])) {
       return properties[key] || null;
+    }
     return isSchema(schema.additionalProperties) ? schema.additionalProperties || null : true;
   }
 
   function itemSchema(schema: Schema, index: number): Schema {
     if (!isRecord(schema)) return schema;
-    if (Array.isArray(schema.prefixItems) && isSchema(schema.prefixItems[index]))
+    if (Array.isArray(schema.prefixItems) && isSchema(schema.prefixItems[index])) {
       return schema.prefixItems[index];
+    }
     return isSchema(schema.items) ? schema.items : true;
   }
 
@@ -824,8 +854,9 @@ export function createJsonMatcher(input: JsonSchema) {
     if (
       typeof frame.schema.maxProperties === 'number' &&
       frame.seen.size >= frame.schema.maxProperties
-    )
+    ) {
       return false;
+    }
     const properties = encodedPropertyKeys(frame.schema);
     return properties === null || properties.some(({ key }) => !frame.seen.has(key));
   }
@@ -841,8 +872,9 @@ export function createJsonMatcher(input: JsonSchema) {
         }
         return true;
       })
-    )
+    ) {
       return false;
+    }
     const maximum = directStringMaxLength(schema);
     return maximum === undefined || length <= maximum;
   }
@@ -877,9 +909,11 @@ export function createJsonMatcher(input: JsonSchema) {
     let values = finiteStringCache.get(schema);
     if (values !== undefined) return values;
     let candidates: string[] | null = null;
-    if (typeof schema.const === 'string') candidates = [schema.const];
-    else if (Array.isArray(schema.enum))
+    if (typeof schema.const === 'string') {
+      candidates = [schema.const];
+    } else if (Array.isArray(schema.enum)) {
       candidates = schema.enum.filter((value): value is string => typeof value === 'string');
+    }
     values =
       candidates === null
         ? null
@@ -943,8 +977,9 @@ export function createJsonMatcher(input: JsonSchema) {
       if (!types.some((type) => nodeHasType(node, String(type)))) return false;
     }
     if (schema.const !== undefined && !nodeEqualsValue(node, schema.const)) return false;
-    if (Array.isArray(schema.enum) && !schema.enum.some((value) => nodeEqualsValue(node, value)))
+    if (Array.isArray(schema.enum) && !schema.enum.some((value) => nodeEqualsValue(node, value))) {
       return false;
+    }
     if (node.kind === 'number') return validateNumericNode(schema, node);
     if (node.kind === 'string') return validateStringNode(schema, node.value);
     return true;
@@ -955,20 +990,30 @@ export function createJsonMatcher(input: JsonSchema) {
     node: Extract<Scalar, { kind: 'number' }>
   ): boolean {
     const value = decimal(node.raw);
-    if (schema.minimum !== undefined && compareDecimal(value, decimal(String(schema.minimum))) < 0)
+    if (
+      schema.minimum !== undefined &&
+      compareDecimal(value, decimal(String(schema.minimum))) < 0
+    ) {
       return false;
-    if (schema.maximum !== undefined && compareDecimal(value, decimal(String(schema.maximum))) > 0)
+    }
+    if (
+      schema.maximum !== undefined &&
+      compareDecimal(value, decimal(String(schema.maximum))) > 0
+    ) {
       return false;
+    }
     if (
       schema.exclusiveMinimum !== undefined &&
       compareDecimal(value, decimal(String(schema.exclusiveMinimum))) <= 0
-    )
+    ) {
       return false;
+    }
     if (
       schema.exclusiveMaximum !== undefined &&
       compareDecimal(value, decimal(String(schema.exclusiveMaximum))) >= 0
-    )
+    ) {
       return false;
+    }
     return (
       schema.multipleOf === undefined || decimalMultiple(value, decimal(String(schema.multipleOf)))
     );
@@ -988,10 +1033,11 @@ export function createJsonMatcher(input: JsonSchema) {
   }
 
   function nodeEqualsValue(node: Scalar, value: unknown): boolean {
-    if (node.kind === 'number')
+    if (node.kind === 'number') {
       return (
         typeof value === 'number' && compareDecimal(decimal(node.raw), decimal(String(value))) === 0
       );
+    }
     return Object.is(node.value, value);
   }
 
@@ -1003,7 +1049,9 @@ export function createJsonMatcher(input: JsonSchema) {
     let digits = `${match[2]}${fraction}`.replace(/^0+/, '');
     if (digits === '') return { coefficient: 0n, exponent: 0n };
     const trailing = /0+$/.exec(digits)?.[0].length ?? 0;
-    if (trailing > 0) digits = digits.slice(0, -trailing);
+    if (trailing > 0) {
+      digits = digits.slice(0, -trailing);
+    }
     return {
       coefficient: BigInt(`${match[1]}${digits}`),
       exponent: BigInt(match[4] ?? '0') - BigInt(fraction.length) + BigInt(trailing),
@@ -1056,7 +1104,9 @@ export function createJsonMatcher(input: JsonSchema) {
     let result = 1n;
     base %= modulus;
     while (exponent > 0n) {
-      if (exponent & 1n) result = (result * base) % modulus;
+      if (exponent & 1n) {
+        result = (result * base) % modulus;
+      }
       base = (base * base) % modulus;
       exponent >>= 1n;
     }
@@ -1064,10 +1114,11 @@ export function createJsonMatcher(input: JsonSchema) {
   }
 
   function resolveReference(reference: string): Schema {
-    if (!reference.startsWith('#'))
+    if (!reference.startsWith('#')) {
       throw new TypeError(
         `External JSON Schema reference ${JSON.stringify(reference)} is unsupported.`
       );
+    }
     const pointer = decodeURIComponent(reference.slice(1));
     if (!pointer) return input;
     if (!pointer.startsWith('/')) {
@@ -1078,14 +1129,16 @@ export function createJsonMatcher(input: JsonSchema) {
     let current: unknown = input;
     for (const encoded of pointer.slice(1).split('/')) {
       const key = encoded.replace(/~1/g, '/').replace(/~0/g, '~');
-      if ((!isRecord(current) && !Array.isArray(current)) || !Object.hasOwn(current, key))
+      if ((!isRecord(current) && !Array.isArray(current)) || !Object.hasOwn(current, key)) {
         throw new TypeError(`JSON Schema reference ${JSON.stringify(reference)} does not resolve.`);
+      }
       current = Array.isArray(current) ? current[Number(key)] : current[key];
     }
-    if (!isSchema(current))
+    if (!isSchema(current)) {
       throw new TypeError(
         `JSON Schema reference ${JSON.stringify(reference)} does not resolve to a schema.`
       );
+    }
     return current;
   }
 
@@ -1093,9 +1146,12 @@ export function createJsonMatcher(input: JsonSchema) {
 
   function checkSchema(schema: Schema, path: string): void {
     if (typeof schema === 'boolean') return;
-    if (!isRecord(schema)) throw new TypeError(`${path} must be a boolean or object schema.`);
+    if (!isRecord(schema)) {
+      throw new TypeError(`${path} must be a boolean or object schema.`);
+    }
     if (checked.has(schema)) return;
     checked.add(schema);
+
     const supported = new Set([
       'type',
       'const',
@@ -1125,10 +1181,13 @@ export function createJsonMatcher(input: JsonSchema) {
       'default',
       'examples',
     ]);
+
     for (const key of Object.keys(schema)) {
-      if (!supported.has(key))
+      if (!supported.has(key)) {
         throw new TypeError(`${path}: unsupported JSON Schema keyword ${JSON.stringify(key)}.`);
+      }
     }
+
     const configuredTypes =
       schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
     if (
@@ -1146,8 +1205,10 @@ export function createJsonMatcher(input: JsonSchema) {
     if (
       schema.$schema !== undefined &&
       schema.$schema !== 'https://json-schema.org/draft/2020-12/schema'
-    )
+    ) {
       throw new TypeError(path + ': unsupported JSON Schema dialect.');
+    }
+
     if (Object.hasOwn(schema, '$ref')) {
       if (
         typeof schema.$ref !== 'string' ||
@@ -1164,30 +1225,40 @@ export function createJsonMatcher(input: JsonSchema) {
               'examples',
             ].includes(key)
         )
-      )
+      ) {
         throw new TypeError(path + ': $ref requires a local pointer without sibling constraints.');
+      }
       const seen = new Set<object>();
       let target: Schema = schema;
       while (isRecord(target) && typeof target.$ref === 'string') {
-        if (seen.has(target)) throw new TypeError(path + ': circular reference without a value.');
+        if (seen.has(target)) {
+          throw new TypeError(path + ': circular reference without a value.');
+        }
         seen.add(target);
         target = resolveReference(target.$ref);
       }
       checkSchema(resolveReference(schema.$ref), schema.$ref);
     }
     for (const key of ['items', 'additionalProperties']) {
-      if (schema[key] !== undefined) checkSchema(schema[key] as Schema, path + '.' + key);
+      if (schema[key] !== undefined) {
+        checkSchema(schema[key] as Schema, path + '.' + key);
+      }
     }
+
     for (const key of ['properties', '$defs']) {
       if (schema[key] === undefined) continue;
       const children = schema[key];
-      if (!isRecord(children)) throw new TypeError(path + '.' + key + ' must be an object.');
-      for (const [name, child] of Object.entries(children))
+      if (!isRecord(children)) {
+        throw new TypeError(path + '.' + key + ' must be an object.');
+      }
+      for (const [name, child] of Object.entries(children)) {
         checkSchema(child as Schema, path + '.' + key + '.' + name);
+      }
     }
     if (schema.prefixItems !== undefined) {
-      if (!Array.isArray(schema.prefixItems) || !schema.prefixItems.length)
+      if (!Array.isArray(schema.prefixItems) || !schema.prefixItems.length) {
         throw new TypeError(path + '.prefixItems must be a nonempty array.');
+      }
       schema.prefixItems.forEach((child, i) =>
         checkSchema(child, path + '.prefixItems[' + i + ']')
       );
@@ -1207,8 +1278,9 @@ export function createJsonMatcher(input: JsonSchema) {
       [schema.const, ...(Array.isArray(schema.enum) ? schema.enum : [])].some(
         (v) => v !== null && typeof v === 'object'
       )
-    )
+    ) {
       throw new TypeError(path + ': const and enum support scalar values only.');
+    }
     for (const keyword of [
       'minimum',
       'maximum',
@@ -1248,16 +1320,18 @@ export function createJsonMatcher(input: JsonSchema) {
       schema.const !== undefined &&
       valueKind(schema.const) !== kind &&
       !(kind === 'number' && valueKind(schema.const) === 'integer')
-    )
+    ) {
       return false;
+    }
     if (
       Array.isArray(schema.enum) &&
       !schema.enum.some(
         (value) =>
           valueKind(value) === kind || (kind === 'number' && valueKind(value) === 'integer')
       )
-    )
+    ) {
       return false;
+    }
     if (schema.type === undefined) return true;
     const types = Array.isArray(schema.type) ? schema.type : [schema.type];
     return (

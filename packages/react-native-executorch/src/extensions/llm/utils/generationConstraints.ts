@@ -9,8 +9,11 @@ export function generationConstraints(
 ): SamplingConstraintsCallback | undefined {
   'worklet';
   const constraints = config?.constraints;
+
   if (!constraints || typeof constraints === 'function') return constraints;
-  if (config?.ignoreEos)
+  if (config?.ignoreEos) {
     throw RnExecuTorchError('INVALID_ARGUMENT', 'Structured generation requires EOS handling.');
+  }
+
   return constraints.createCallback(eosIds);
 }

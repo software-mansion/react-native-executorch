@@ -49,6 +49,7 @@ export async function compileJsonSchemaConstraints(
   } catch (error) {
     throw RnExecuTorchError('INVALID_ARGUMENT', `compileJsonSchemaConstraints: ${String(error)}`);
   }
+
   const tokens = await loadTokenTable(options);
 
   return {
@@ -60,6 +61,7 @@ export async function compileJsonSchemaConstraints(
           'The tokenizer EOS token must be a model stop token.'
         );
       }
+
       return createSchemaCursor(JSON.parse(document), tokens, eosIds);
     },
   };
@@ -74,6 +76,7 @@ function createSchemaCursor(
   'worklet';
   const matcher = createJsonMatcher(schema);
   const stopTokens = new Set(eosIds);
+
   let state = matcher.initial;
   let consumed = 0;
   let lastState: typeof state | undefined;
@@ -84,37 +87,49 @@ function createSchemaCursor(
       const id = generatedTokens[consumed++]!;
       const start = tokens.offsets[id];
       const end = tokens.offsets[id + 1];
-      if (start === undefined || end === undefined || start === end || stopTokens.has(id))
+
+      if (start === undefined || end === undefined || start === end || stopTokens.has(id)) {
         throw RnExecuTorchError('EXECUTION_FAILED', 'Unexpected token in structured generation.');
-      for (let offset = start; offset < end; offset++)
+      }
+      for (let offset = start; offset < end; offset++) {
         state = matcher.transition(state, tokens.bytes[offset]!);
-      if (!matcher.viable(state))
+      }
+      if (!matcher.viable(state)) {
         throw RnExecuTorchError('EXECUTION_FAILED', 'Token violates the JSON schema.');
+      }
     }
 
     if (lastState === state && lastMask) return { allowedTokens: lastMask };
 
     const allowed: number[] = matcher.accepting(state) ? [tokens.eosTokenId] : [];
     const capacity = matcher.stringCapacity(state);
+
     if (capacity !== undefined) {
       for (let id = 0; id < tokens.plainLengths.length; id++) {
         const length = tokens.plainLengths[id]!;
-        if (length >= 0 && length <= capacity && !stopTokens.has(id)) allowed.push(id);
+        if (length >= 0 && length <= capacity && !stopTokens.has(id)) {
+          allowed.push(id);
+        }
       }
     }
 
     const { trie } = tokens;
     const nodes = [0];
     const states = [state];
+
     while (nodes.length > 0) {
       const node = nodes.pop()!;
       const current = states.pop()!;
+
       for (let id = trie.tokenIds[node]!; id >= 0; id = tokens.nextToken[id]!) {
-        if ((capacity === undefined || tokens.plainLengths[id]! < 0) && !stopTokens.has(id))
+        if ((capacity === undefined || tokens.plainLengths[id]! < 0) && !stopTokens.has(id)) {
           allowed.push(id);
+        }
       }
+
       for (let child = trie.firstChild[node]!; child >= 0; child = trie.nextSibling[child]!) {
         if (capacity !== undefined && !trie.exceptional[child]) continue;
+
         const next = matcher.transition(current, trie.edgeByte[child]!);
         if (matcher.viable(next)) {
           nodes.push(child);
@@ -122,11 +137,15 @@ function createSchemaCursor(
         }
       }
     }
-    if (!allowed.length)
+
+    if (!allowed.length) {
       throw RnExecuTorchError('EXECUTION_FAILED', 'No token can continue this JSON document.');
+    }
+
     const allowedTokens = Int32Array.from(allowed);
     lastState = state;
     lastMask = allowedTokens;
+
     return { allowedTokens };
   };
 }
