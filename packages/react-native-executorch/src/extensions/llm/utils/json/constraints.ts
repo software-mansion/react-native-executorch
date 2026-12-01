@@ -5,7 +5,7 @@
 
 import { RnExecuTorchError } from '../../../../core/error';
 import type { SamplingConstraintsCallback } from '../../sampler';
-import { createJsonMatcher } from './json';
+import { createJsonMatcher, validateJsonSchema } from './json';
 import { loadTokenTable, type TokenTable } from './vocabulary';
 
 type JsonValue =
@@ -46,7 +46,7 @@ export async function compileJsonSchemaConstraints(
 function serializeSchema(schema: JsonSchema): string {
   try {
     const document = JSON.stringify(schema);
-    createJsonMatcher(JSON.parse(document));
+    validateJsonSchema(JSON.parse(document));
     return document;
   } catch (error) {
     throw RnExecuTorchError('INVALID_ARGUMENT', `compileJsonSchemaConstraints: ${String(error)}`);
@@ -67,9 +67,9 @@ function createSamplingCallback(document: string, tokens: TokenTable): SamplingC
 }
 
 /**
- * Creates a sampling callback for one generation. Each call advances the saved JSON
- * matcher state through the bytes of newly emitted tokens. If the state is identical
- * to the one used for the previous result, the callback reuses its allowed token IDs.
+ * The cursor records how many generated tokens it has consumed and the JSON matcher
+ * state at that position. Each sampling call advances it through only the new tokens.
+ * If the state matches the previous call, the callback reuses its allowed token IDs.
  *
  * To find valid next tokens, the callback walks the tokenizer’s byte trie depth-first,
  * starting at the root with the saved state. Each edge represents one byte. Tokens

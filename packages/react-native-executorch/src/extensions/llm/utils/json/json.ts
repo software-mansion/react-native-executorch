@@ -315,17 +315,6 @@ export function createJsonMatcher(input: JsonSchema) {
     0x74: '\t',
   };
 
-  function compileJsonSchema(schema: JsonSchema) {
-    checkSchema(schema, '$');
-    return {
-      initial: { mode: 'value', schema, stack: [] } as JsonState,
-      transition,
-      viable: (state: JsonState) => state !== DEAD,
-      accepting: isAccepting,
-      stringCapacity,
-    };
-  }
-
   function stringCapacity(state: JsonState): number | undefined {
     if (
       state.mode !== 'string' ||
@@ -798,7 +787,7 @@ export function createJsonMatcher(input: JsonSchema) {
 
   function selectSchema(schema: Schema, kind: Kind): Schema | null {
     while (isRecord(schema) && typeof schema.$ref === 'string') {
-      schema = resolveReference(schema.$ref);
+      schema = resolveReference(input, schema.$ref);
     }
     return schema === true || (isRecord(schema) && allowsKind(schema, kind)) ? schema : null;
   }
@@ -1117,208 +1106,6 @@ export function createJsonMatcher(input: JsonSchema) {
     return result;
   }
 
-  function resolveReference(reference: string): Schema {
-    if (!reference.startsWith('#')) {
-      throw new TypeError(
-        `External JSON Schema reference ${JSON.stringify(reference)} is unsupported.`
-      );
-    }
-    const pointer = decodeURIComponent(reference.slice(1));
-    if (!pointer) return input;
-    if (!pointer.startsWith('/')) {
-      throw new TypeError(
-        `JSON Schema reference ${JSON.stringify(reference)} must contain a JSON Pointer.`
-      );
-    }
-    let current: unknown = input;
-    for (const encoded of pointer.slice(1).split('/')) {
-      const key = encoded.replace(/~1/g, '/').replace(/~0/g, '~');
-      if ((!isRecord(current) && !Array.isArray(current)) || !Object.hasOwn(current, key)) {
-        throw new TypeError(`JSON Schema reference ${JSON.stringify(reference)} does not resolve.`);
-      }
-      current = Array.isArray(current) ? current[Number(key)] : current[key];
-    }
-    if (!isSchema(current)) {
-      throw new TypeError(
-        `JSON Schema reference ${JSON.stringify(reference)} does not resolve to a schema.`
-      );
-    }
-    return current;
-  }
-
-  const checked = new Set<object>();
-
-  function checkSchema(schema: Schema, path: string): void {
-    if (typeof schema === 'boolean') return;
-    if (!isRecord(schema)) {
-      throw new TypeError(`${path} must be a boolean or object schema.`);
-    }
-    if (checked.has(schema)) return;
-    checked.add(schema);
-
-    const supported = new Set([
-      'type',
-      'const',
-      'enum',
-      'properties',
-      'required',
-      'additionalProperties',
-      'minProperties',
-      'maxProperties',
-      'items',
-      'prefixItems',
-      'minItems',
-      'maxItems',
-      'minLength',
-      'maxLength',
-      'minimum',
-      'maximum',
-      'exclusiveMinimum',
-      'exclusiveMaximum',
-      'multipleOf',
-      '$ref',
-      '$defs',
-      '$schema',
-      'title',
-      'description',
-      '$comment',
-      'default',
-      'examples',
-    ]);
-
-    for (const key of Object.keys(schema)) {
-      if (!supported.has(key)) {
-        throw new TypeError(`${path}: unsupported JSON Schema keyword ${JSON.stringify(key)}.`);
-      }
-    }
-
-    const configuredTypes =
-      schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
-    if (
-      (schema.type !== undefined &&
-        (configuredTypes.length === 0 ||
-          new Set(configuredTypes).size !== configuredTypes.length)) ||
-      configuredTypes.some(
-        (type) =>
-          typeof type !== 'string' ||
-          !['null', 'boolean', 'number', 'integer', 'string', 'array', 'object'].includes(type)
-      )
-    ) {
-      throw new TypeError(`${path}.type contains an unsupported JSON type.`);
-    }
-    if (
-      schema.$schema !== undefined &&
-      schema.$schema !== 'https://json-schema.org/draft/2020-12/schema'
-    ) {
-      throw new TypeError(path + ': unsupported JSON Schema dialect.');
-    }
-
-    if (Object.hasOwn(schema, '$ref')) {
-      if (
-        typeof schema.$ref !== 'string' ||
-        Object.keys(schema).some(
-          (key) =>
-            ![
-              '$ref',
-              '$defs',
-              '$schema',
-              'description',
-              'title',
-              '$comment',
-              'default',
-              'examples',
-            ].includes(key)
-        )
-      ) {
-        throw new TypeError(path + ': $ref requires a local pointer without sibling constraints.');
-      }
-      const seen = new Set<object>();
-      let target: Schema = schema;
-      while (isRecord(target) && typeof target.$ref === 'string') {
-        if (seen.has(target)) {
-          throw new TypeError(path + ': circular reference without a value.');
-        }
-        seen.add(target);
-        target = resolveReference(target.$ref);
-      }
-      checkSchema(resolveReference(schema.$ref), schema.$ref);
-    }
-    for (const key of ['items', 'additionalProperties']) {
-      if (schema[key] !== undefined) {
-        checkSchema(schema[key] as Schema, path + '.' + key);
-      }
-    }
-
-    for (const key of ['properties', '$defs']) {
-      if (schema[key] === undefined) continue;
-      const children = schema[key];
-      if (!isRecord(children)) {
-        throw new TypeError(path + '.' + key + ' must be an object.');
-      }
-      for (const [name, child] of Object.entries(children)) {
-        checkSchema(child as Schema, path + '.' + key + '.' + name);
-      }
-    }
-    if (schema.prefixItems !== undefined) {
-      if (!Array.isArray(schema.prefixItems) || !schema.prefixItems.length) {
-        throw new TypeError(path + '.prefixItems must be a nonempty array.');
-      }
-      schema.prefixItems.forEach((child, i) =>
-        checkSchema(child, path + '.prefixItems[' + i + ']')
-      );
-    }
-    if (
-      schema.required !== undefined &&
-      (!Array.isArray(schema.required) ||
-        schema.required.some((key) => typeof key !== 'string') ||
-        new Set(schema.required).size !== schema.required.length)
-    ) {
-      throw new TypeError(`${path}.required must be an array of unique strings.`);
-    }
-    if (schema.enum !== undefined && (!Array.isArray(schema.enum) || schema.enum.length === 0)) {
-      throw new TypeError(`${path}.enum must be a non-empty array.`);
-    }
-    if (
-      [schema.const, ...(Array.isArray(schema.enum) ? schema.enum : [])].some(
-        (v) => v !== null && typeof v === 'object'
-      )
-    ) {
-      throw new TypeError(path + ': const and enum support scalar values only.');
-    }
-    for (const keyword of [
-      'minimum',
-      'maximum',
-      'exclusiveMinimum',
-      'exclusiveMaximum',
-      'multipleOf',
-    ]) {
-      const value = schema[keyword];
-      if (
-        value !== undefined &&
-        (typeof value !== 'number' ||
-          !Number.isFinite(value) ||
-          (keyword === 'multipleOf' && value <= 0))
-      ) {
-        throw new TypeError(
-          `${path}.${keyword} must be ${keyword === 'multipleOf' ? 'a positive' : 'a finite'} number.`
-        );
-      }
-    }
-    for (const keyword of [
-      'minItems',
-      'maxItems',
-      'minProperties',
-      'maxProperties',
-      'minLength',
-      'maxLength',
-    ]) {
-      const value = schema[keyword];
-      if (value !== undefined && (!Number.isInteger(value) || (value as number) < 0)) {
-        throw new TypeError(`${path}.${keyword} must be a non-negative integer.`);
-      }
-    }
-  }
-
   function allowsKind(schema: Record<string, unknown>, kind: Kind): boolean {
     if (
       schema.const !== undefined &&
@@ -1421,13 +1208,229 @@ export function createJsonMatcher(input: JsonSchema) {
     return isDigit(byte) || (byte >= 0x41 && byte <= 0x46) || (byte >= 0x61 && byte <= 0x66);
   }
 
-  function isSchema(value: unknown): value is Schema {
-    return typeof value === 'boolean' || isRecord(value);
+  return {
+    initial: { mode: 'value', schema: input, stack: [] } as JsonState,
+    transition,
+    viable: (state: JsonState) => state !== DEAD,
+    accepting: isAccepting,
+    stringCapacity,
+  };
+}
+
+// Check the supported schema keywords and local references before generation.
+export function validateJsonSchema(input: JsonSchema): void {
+  const checked = new Set<object>();
+
+  function checkSchema(schema: Schema, path: string): void {
+    if (typeof schema === 'boolean') return;
+    if (!isRecord(schema)) {
+      throw new TypeError(`${path} must be a boolean or object schema.`);
+    }
+    if (checked.has(schema)) return;
+    checked.add(schema);
+
+    const supported = new Set([
+      'type',
+      'const',
+      'enum',
+      'properties',
+      'required',
+      'additionalProperties',
+      'minProperties',
+      'maxProperties',
+      'items',
+      'prefixItems',
+      'minItems',
+      'maxItems',
+      'minLength',
+      'maxLength',
+      'minimum',
+      'maximum',
+      'exclusiveMinimum',
+      'exclusiveMaximum',
+      'multipleOf',
+      '$ref',
+      '$defs',
+      '$schema',
+      'title',
+      'description',
+      '$comment',
+      'default',
+      'examples',
+    ]);
+
+    for (const key of Object.keys(schema)) {
+      if (!supported.has(key)) {
+        throw new TypeError(`${path}: unsupported JSON Schema keyword ${JSON.stringify(key)}.`);
+      }
+    }
+
+    const configuredTypes =
+      schema.type === undefined ? [] : Array.isArray(schema.type) ? schema.type : [schema.type];
+    if (
+      (schema.type !== undefined &&
+        (configuredTypes.length === 0 ||
+          new Set(configuredTypes).size !== configuredTypes.length)) ||
+      configuredTypes.some(
+        (type) =>
+          typeof type !== 'string' ||
+          !['null', 'boolean', 'number', 'integer', 'string', 'array', 'object'].includes(type)
+      )
+    ) {
+      throw new TypeError(`${path}.type contains an unsupported JSON type.`);
+    }
+    if (
+      schema.$schema !== undefined &&
+      schema.$schema !== 'https://json-schema.org/draft/2020-12/schema'
+    ) {
+      throw new TypeError(path + ': unsupported JSON Schema dialect.');
+    }
+
+    if (Object.hasOwn(schema, '$ref')) {
+      if (
+        typeof schema.$ref !== 'string' ||
+        Object.keys(schema).some(
+          (key) =>
+            ![
+              '$ref',
+              '$defs',
+              '$schema',
+              'description',
+              'title',
+              '$comment',
+              'default',
+              'examples',
+            ].includes(key)
+        )
+      ) {
+        throw new TypeError(path + ': $ref requires a local pointer without sibling constraints.');
+      }
+      const seen = new Set<object>();
+      let target: Schema = schema;
+      while (isRecord(target) && typeof target.$ref === 'string') {
+        if (seen.has(target)) {
+          throw new TypeError(path + ': circular reference without a value.');
+        }
+        seen.add(target);
+        target = resolveReference(input, target.$ref);
+      }
+      checkSchema(resolveReference(input, schema.$ref), schema.$ref);
+    }
+    for (const key of ['items', 'additionalProperties']) {
+      if (schema[key] !== undefined) {
+        checkSchema(schema[key] as Schema, path + '.' + key);
+      }
+    }
+
+    for (const key of ['properties', '$defs']) {
+      if (schema[key] === undefined) continue;
+      const children = schema[key];
+      if (!isRecord(children)) {
+        throw new TypeError(path + '.' + key + ' must be an object.');
+      }
+      for (const [name, child] of Object.entries(children)) {
+        checkSchema(child as Schema, path + '.' + key + '.' + name);
+      }
+    }
+    if (schema.prefixItems !== undefined) {
+      if (!Array.isArray(schema.prefixItems) || !schema.prefixItems.length) {
+        throw new TypeError(path + '.prefixItems must be a nonempty array.');
+      }
+      schema.prefixItems.forEach((child, i) =>
+        checkSchema(child, path + '.prefixItems[' + i + ']')
+      );
+    }
+    if (
+      schema.required !== undefined &&
+      (!Array.isArray(schema.required) ||
+        schema.required.some((key) => typeof key !== 'string') ||
+        new Set(schema.required).size !== schema.required.length)
+    ) {
+      throw new TypeError(`${path}.required must be an array of unique strings.`);
+    }
+    if (schema.enum !== undefined && (!Array.isArray(schema.enum) || schema.enum.length === 0)) {
+      throw new TypeError(`${path}.enum must be a non-empty array.`);
+    }
+    if (
+      [schema.const, ...(Array.isArray(schema.enum) ? schema.enum : [])].some(
+        (v) => v !== null && typeof v === 'object'
+      )
+    ) {
+      throw new TypeError(path + ': const and enum support scalar values only.');
+    }
+    for (const keyword of [
+      'minimum',
+      'maximum',
+      'exclusiveMinimum',
+      'exclusiveMaximum',
+      'multipleOf',
+    ]) {
+      const value = schema[keyword];
+      if (
+        value !== undefined &&
+        (typeof value !== 'number' ||
+          !Number.isFinite(value) ||
+          (keyword === 'multipleOf' && value <= 0))
+      ) {
+        throw new TypeError(
+          `${path}.${keyword} must be ${keyword === 'multipleOf' ? 'a positive' : 'a finite'} number.`
+        );
+      }
+    }
+    for (const keyword of [
+      'minItems',
+      'maxItems',
+      'minProperties',
+      'maxProperties',
+      'minLength',
+      'maxLength',
+    ]) {
+      const value = schema[keyword];
+      if (value !== undefined && (!Number.isInteger(value) || (value as number) < 0)) {
+        throw new TypeError(`${path}.${keyword} must be a non-negative integer.`);
+      }
+    }
   }
 
-  function isRecord(value: unknown): value is Record<string, unknown> {
-    return value !== null && typeof value === 'object' && !Array.isArray(value);
-  }
+  checkSchema(input, '$');
+}
 
-  return compileJsonSchema(input);
+function resolveReference(input: JsonSchema, reference: string): Schema {
+  'worklet';
+  if (!reference.startsWith('#')) {
+    throw new TypeError(
+      `External JSON Schema reference ${JSON.stringify(reference)} is unsupported.`
+    );
+  }
+  const pointer = decodeURIComponent(reference.slice(1));
+  if (!pointer) return input;
+  if (!pointer.startsWith('/')) {
+    throw new TypeError(
+      `JSON Schema reference ${JSON.stringify(reference)} must contain a JSON Pointer.`
+    );
+  }
+  let current: unknown = input;
+  for (const encoded of pointer.slice(1).split('/')) {
+    const key = encoded.replace(/~1/g, '/').replace(/~0/g, '~');
+    if ((!isRecord(current) && !Array.isArray(current)) || !Object.hasOwn(current, key)) {
+      throw new TypeError(`JSON Schema reference ${JSON.stringify(reference)} does not resolve.`);
+    }
+    current = Array.isArray(current) ? current[Number(key)] : current[key];
+  }
+  if (!isSchema(current)) {
+    throw new TypeError(
+      `JSON Schema reference ${JSON.stringify(reference)} does not resolve to a schema.`
+    );
+  }
+  return current;
+}
+
+function isSchema(value: unknown): value is Schema {
+  'worklet';
+  return typeof value === 'boolean' || isRecord(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  'worklet';
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
