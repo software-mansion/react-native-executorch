@@ -462,3 +462,6 @@ cocoapods
 ARCHS
 Podfile
 armeabi
+versor
+versormt
+ngram

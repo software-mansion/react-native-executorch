@@ -5,6 +5,10 @@ import {
   type MarianTranslatorModel,
 } from '../extensions/nlp/tasks/marianTranslation';
 import {
+  createVersorTranslator,
+  type VersorTranslatorModel,
+} from '../extensions/nlp/tasks/versorTranslation';
+import {
   createLLMTranslator,
   type LLMTranslatorModel,
 } from '../extensions/llm/tasks/llmTranslation';
@@ -14,20 +18,20 @@ import type { Translator } from '../extensions/nlp/utils/translationUtils';
  * Configuration of any translation pipeline.
  * @category NLP / Types
  */
-export type TranslatorModel = MarianTranslatorModel | LLMTranslatorModel;
+export type TranslatorModel = MarianTranslatorModel | VersorTranslatorModel | LLMTranslatorModel;
 
 /**
  * React hook to load and run a translation pipeline: Marian (Opus-MT), one
- * model per language pair, or an LLM (EuroLLM, Hy-MT2) that translates between
- * any two of its languages.
+ * model per language pair, or versorMT or an LLM (EuroLLM, Hy-MT2), which
+ * translate between any two of their languages.
  *
  * This hook manages downloading (if remote URLs are provided) and loading the
  * model and tokenizer, tracking download progress and load errors, and
  * releasing native memory when the component unmounts or the configuration
  * changes.
  *
- * For imperative usage, see {@link createMarianTranslator} and
- * {@link createLLMTranslator}.
+ * For imperative usage, see {@link createMarianTranslator},
+ * {@link createVersorTranslator} and {@link createLLMTranslator}.
  * @category Hooks
  * @param config The translation model configuration. See
  * {@link TranslatorModel}.
@@ -59,6 +63,8 @@ export function useTranslator<C extends TranslatorModel>(
     switch (translatorConfig.name) {
       case 'marian':
         return createMarianTranslator(translatorConfig);
+      case 'versor':
+        return createVersorTranslator(translatorConfig);
       case 'llm':
         return createLLMTranslator(translatorConfig);
     }

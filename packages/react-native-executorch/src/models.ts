@@ -30,6 +30,7 @@ import type { TextEmbedderModel } from './extensions/nlp/tasks/textEmbedding';
 import type { ColbertEmbedderModel } from './extensions/nlp/tasks/colbertEmbedding';
 import type { PrivacyFilterModel } from './extensions/nlp/tasks/privacyFilter';
 import type { MarianTranslatorModel } from './extensions/nlp/tasks/marianTranslation';
+import type { VersorTranslatorModel } from './extensions/nlp/tasks/versorTranslation';
 import type { LLMTranslatorModel } from './extensions/llm/tasks/llmTranslation';
 import type { FsmnVadModel } from './extensions/speech/tasks/fsmnVoiceActivityDetection';
 import type { SupertonicTtsModel } from './extensions/speech/tasks/supertonicTextToSpeech';
@@ -59,6 +60,7 @@ import {
   EUROLLM_LANGUAGES,
   HY_MT2_LANGUAGES,
   HY_MT2_LANGUAGES_ZH,
+  VERSORMT_EU10_LANGUAGES,
   type PrivacyFilterOpenaiLabel,
   type PrivacyFilterNemotronLabel,
   type ImageNet1KLabel,
@@ -2250,6 +2252,21 @@ const OPUS_MT_FR_EN_XNNPACK_INT8: MarianTranslatorModel = {
   targetLanguage: 'en',
 };
 
+const VERSORMT_EU10_BASE_URL = `${BASE_URL}/versorMT-EU10-ExecuTorch/${NEXT_VERSION_TAG}`;
+
+const VERSORMT_EU10_XNNPACK_INT8: VersorTranslatorModel = {
+  name: 'versor',
+  modelPath: `${VERSORMT_EU10_BASE_URL}/xnnpack/versormt_eu10_xnnpack_int8.pte`,
+  tokenizerPath: `${VERSORMT_EU10_BASE_URL}/tokenizer.json`,
+  languages: VERSORMT_EU10_LANGUAGES,
+};
+const VERSORMT_EU10_MLX_INT8: VersorTranslatorModel = {
+  name: 'versor',
+  modelPath: `${VERSORMT_EU10_BASE_URL}/mlx/versormt_eu10_mlx_int8.pte`,
+  tokenizerPath: `${VERSORMT_EU10_BASE_URL}/tokenizer.json`,
+  languages: VERSORMT_EU10_LANGUAGES,
+};
+
 const EUROLLM_BASE_URL = `${BASE_URL}/EuroLLM-1.7B-Instruct-ExecuTorch/${VERSION_TAG}/1_7b`;
 
 const EUROLLM_PROMPT = {
@@ -3923,7 +3940,8 @@ export const models = {
 
   /**
    * Machine translation models. Opus-MT models each translate one language
-   * pair, a sentence at a time.
+   * pair, a sentence at a time; versorMT and the LLMs translate between any two
+   * of their languages.
    */
   translation: {
     /** Opus-MT English to German. */
@@ -3938,6 +3956,11 @@ export const models = {
     OPUS_MT_EN_FR: variants({ XNNPACK_INT8: OPUS_MT_EN_FR_XNNPACK_INT8 }),
     /** Opus-MT French to English. */
     OPUS_MT_FR_EN: variants({ XNNPACK_INT8: OPUS_MT_FR_EN_XNNPACK_INT8 }),
+    /** versorMT-EU10: any two of its 10 European languages with one 45M-parameter model. */
+    VERSORMT_EU10: variants({
+      XNNPACK_INT8: VERSORMT_EU10_XNNPACK_INT8,
+      MLX_INT8: VERSORMT_EU10_MLX_INT8,
+    }),
     /** EuroLLM 1.7B Instruct: any two of its 35 languages with one model. */
     EUROLLM_1_7B: variants({
       XNNPACK_8DA8W: EUROLLM_1_7B_XNNPACK_8DA8W,
