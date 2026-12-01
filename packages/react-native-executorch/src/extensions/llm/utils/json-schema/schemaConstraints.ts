@@ -19,19 +19,13 @@ type JsonValue =
 /** A JSON Schema document or boolean schema. */
 export type JsonSchema = boolean | { readonly [keyword: string]: JsonValue };
 
-/** A grammar and vocabulary shared across generations. Each generation gets its own cursor. */
-export type JsonSchemaConstraints = {
-  /** Creates a fresh callback on the runner's runtime using the model's stop tokens. */
-  readonly createCallback: (eosIds: readonly number[]) => SamplingConstraintsCallback;
-};
-
 /**
  * Prepares structured JSON generation from a schema and the model's local tokenizer files.
- * Pass the result as the generation option `constraints`.
+ * Call the returned factory for each generation and pass its callback as `constraints`.
  * @category LLM / Functions
  * @param schema The JSON Schema document.
  * @param options Local tokenizer and tokenizer configuration paths.
- * @returns Reusable generation constraints.
+ * @returns A factory that creates a fresh sampling constraints callback.
  * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` for unsupported schemas or decoders
  * or `LOAD_FAILED` for invalid tokenizer files.
  */
@@ -41,7 +35,7 @@ export async function compileJsonSchemaConstraints(
     readonly tokenizerPath: string;
     readonly tokenizerConfigPath: string;
   }
-): Promise<JsonSchemaConstraints> {
+): Promise<() => SamplingConstraintsCallback> {
   let document: string;
   try {
     document = JSON.stringify(schema);
@@ -52,30 +46,24 @@ export async function compileJsonSchemaConstraints(
 
   const tokens = await loadTokenTable(options);
 
-  return {
-    createCallback(eosIds) {
-      'worklet';
-      if (!eosIds.includes(tokens.eosTokenId)) {
-        throw RnExecuTorchError(
-          'INVALID_ARGUMENT',
-          'The tokenizer EOS token must be a model stop token.'
-        );
-      }
+  return () => {
+    const local: { cursor?: SamplingConstraintsCallback } = {};
 
-      return createSchemaCursor(JSON.parse(document), tokens, eosIds);
-    },
+    return (context) => {
+      'worklet';
+      // Construct the matcher where sampling runs so its mutable state stays on that runtime.
+      if (!local.cursor || context.generatedTokens.length === 0) {
+        local.cursor = createSchemaCursor(JSON.parse(document), tokens);
+      }
+      return local.cursor(context);
+    };
   };
 }
 
-// The runner owns this cursor for exactly one append-only generation.
-function createSchemaCursor(
-  schema: JsonSchema,
-  tokens: TokenTable,
-  eosIds: readonly number[]
-): SamplingConstraintsCallback {
+// Advance only over tokens emitted since the previous sampling call.
+function createSchemaCursor(schema: JsonSchema, tokens: TokenTable): SamplingConstraintsCallback {
   'worklet';
   const matcher = createJsonMatcher(schema);
-  const stopTokens = new Set(eosIds);
 
   let state = matcher.initial;
   let consumed = 0;
@@ -88,7 +76,7 @@ function createSchemaCursor(
       const start = tokens.offsets[id];
       const end = tokens.offsets[id + 1];
 
-      if (start === undefined || end === undefined || start === end || stopTokens.has(id)) {
+      if (start === undefined || end === undefined || start === end) {
         throw RnExecuTorchError('EXECUTION_FAILED', 'Unexpected token in structured generation.');
       }
       for (let offset = start; offset < end; offset++) {
@@ -107,7 +95,7 @@ function createSchemaCursor(
     if (capacity !== undefined) {
       for (let id = 0; id < tokens.plainLengths.length; id++) {
         const length = tokens.plainLengths[id]!;
-        if (length >= 0 && length <= capacity && !stopTokens.has(id)) {
+        if (length >= 0 && length <= capacity) {
           allowed.push(id);
         }
       }
@@ -122,7 +110,7 @@ function createSchemaCursor(
       const current = states.pop()!;
 
       for (let id = trie.tokenIds[node]!; id >= 0; id = tokens.nextToken[id]!) {
-        if ((capacity === undefined || tokens.plainLengths[id]! < 0) && !stopTokens.has(id)) {
+        if (capacity === undefined || tokens.plainLengths[id]! < 0) {
           allowed.push(id);
         }
       }

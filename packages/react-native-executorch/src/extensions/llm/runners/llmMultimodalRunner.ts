@@ -8,7 +8,6 @@ import type { Range } from '../../../core/schema';
 
 import type { Tokenizer } from '../../nlp';
 import { sample } from '../sampler';
-import { generationConstraints } from '../utils/generationConstraints';
 import { decodeStreamed } from '../utils/streamDecoding';
 
 import type {
@@ -436,7 +435,6 @@ export function createLLMMultimodalRunner(
     'worklet';
     isCancelled.setBlocking(false);
 
-    const constraints = generationConstraints(config, eosIds);
     const prefillStats = prefill(prompt, config);
 
     const generateStartMs = Date.now();
@@ -463,7 +461,7 @@ export function createLLMMultimodalRunner(
 
         const genTokArray = Int32Array.from(generatedTokens);
         const seed = config?.seed === undefined ? undefined : (config.seed + numTokens) % 2 ** 32;
-        const samplingConfig = { ...config, constraints, seed };
+        const samplingConfig = { ...config, seed };
         const nextToken = sample(tLogits, { generatedTokens: genTokArray }, samplingConfig);
 
         if (!config?.ignoreEos && eosIds.includes(nextToken)) break;

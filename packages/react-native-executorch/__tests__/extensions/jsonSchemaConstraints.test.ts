@@ -30,7 +30,7 @@ async function prepare(
     eos,
     compiled,
     start() {
-      const callback = compiled.createCallback([eos]);
+      const callback = compiled();
       return (...ids: number[]) =>
         Array.from(callback({ generatedTokens: Int32Array.from(ids) })!.allowedTokens!);
     },
@@ -55,6 +55,21 @@ it('constrains a nested document across token boundaries and isolates generation
   expect(first(0, 1)).not.toContain(5);
   expect(second()).not.toContain(eos);
   expect(first(0, 1, 2)).toContain(eos);
+});
+
+it('retains the cursor between samples and starts fresh for the next generation', async () => {
+  const { compiled, eos } = await prepare({ const: 'yes' }, ['"', 'yes']);
+  const first = compiled();
+  const second = compiled();
+  const prefix = { generatedTokens: Int32Array.of(0) };
+  const initial = { generatedTokens: new Int32Array() };
+
+  const afterQuote = first(prefix)!.allowedTokens!;
+  expect(Array.from(afterQuote)).toEqual([1]);
+  expect(Array.from(second(initial)!.allowedTokens!)).toEqual([0]);
+  expect(first(prefix)!.allowedTokens).toBe(afterQuote);
+  expect(first({ generatedTokens: Int32Array.of(0, 1, 0) })!.allowedTokens).toContain(eos);
+  expect(Array.from(first(initial)!.allowedTokens!)).toEqual([0]);
 });
 
 it.each<[JsonSchema, string, string]>([
@@ -99,28 +114,24 @@ it.each<JsonSchema>([
   });
 });
 
-it('handles split UTF-8, invalid bytes, extra stop tokens, and an empty mask', async () => {
+it('handles split UTF-8, invalid bytes, premature EOS, and an empty mask', async () => {
   const { compiled, eos } = await prepare({ type: 'string' }, ['"', 'Ã', '©', 'ÿ', 'abc']);
-  const mask = compiled.createCallback([eos, 4]);
+  const mask = compiled();
   const inside = mask({ generatedTokens: Int32Array.of(0) })!.allowedTokens!;
   expect(inside).toContain(1);
   expect(inside).not.toContain(2);
   expect(inside).not.toContain(3);
-  expect(inside).not.toContain(4);
+  expect(inside).not.toContain(eos);
   expect(mask({ generatedTokens: Int32Array.of(0, 1) })!.allowedTokens).toContain(2);
   expect(mask({ generatedTokens: Int32Array.of(0, 1, 2, 0) })!.allowedTokens).toContain(eos);
   const impossible = await prepare(false, ['a']);
   expect(() => impossible.start()()).toThrow(expect.objectContaining({ code: 'EXECUTION_FAILED' }));
 });
 
-it('rejects invalid schemas and incompatible EOS configuration', async () => {
+it('rejects invalid schemas', async () => {
   await expect(prepare({ type: 'imaginary' }, ['0'])).rejects.toMatchObject({
     code: 'INVALID_ARGUMENT',
   });
-  const { compiled } = await prepare(true, ['0']);
-  expect(() => compiled.createCallback([])).toThrow(
-    expect.objectContaining({ code: 'INVALID_ARGUMENT' })
-  );
 });
 
 it('preserves duplicate byte pieces and handles SentencePiece byte fallback', async () => {
