@@ -209,6 +209,11 @@
  *    limitations under the License.
  */
 
+/**
+ * Matches JSON one byte at a time against the supported schema keywords. The matcher
+ * tracks open containers, object keys, and array lengths to decide which bytes can follow.
+ */
+
 import type { JsonSchema } from './schemaConstraints';
 
 type Schema = boolean | Record<string, unknown>;

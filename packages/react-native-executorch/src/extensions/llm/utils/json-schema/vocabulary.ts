@@ -1,3 +1,8 @@
+/**
+ * Reads the model's tokenizer files and indexes token IDs by their byte sequences.
+ * Tokens share prefixes in a trie so the matcher can skip an entire branch at once.
+ */
+
 import RNBlobUtil from 'react-native-blob-util';
 import { RnExecuTorchError } from '../../../../core/error';
 

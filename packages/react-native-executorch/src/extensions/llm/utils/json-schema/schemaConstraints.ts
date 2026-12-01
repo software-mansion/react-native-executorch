@@ -1,3 +1,8 @@
+/**
+ * Prepares reusable JSON Schema constraints for a model's tokenizer. Each generation
+ * gets a fresh callback that tracks emitted bytes and returns the allowed next token IDs.
+ */
+
 import { RnExecuTorchError } from '../../../../core/error';
 import type { SamplingConstraintsCallback } from '../../sampler';
 import { createJsonMatcher } from './json';
