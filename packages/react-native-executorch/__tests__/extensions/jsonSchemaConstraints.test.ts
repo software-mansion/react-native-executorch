@@ -69,7 +69,9 @@ it('retains the cursor between samples and starts fresh for the next generation'
   expect(Array.from(second(initial)!.allowedTokens!)).toEqual([0]);
   expect(first(prefix)!.allowedTokens).toBe(afterQuote);
   expect(first({ generatedTokens: Int32Array.of(0, 1, 0) })!.allowedTokens).toContain(eos);
-  expect(Array.from(first(initial)!.allowedTokens!)).toEqual([0]);
+  const reset = first(initial)!.allowedTokens!;
+  expect(Array.from(reset)).toEqual([0]);
+  expect(first(initial)!.allowedTokens).toBe(reset);
 });
 
 it.each<[JsonSchema, string, string]>([

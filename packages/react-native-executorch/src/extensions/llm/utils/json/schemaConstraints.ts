@@ -59,9 +59,7 @@ function createSamplingCallback(document: string, tokens: TokenTable): SamplingC
 
   return (context) => {
     'worklet';
-    if (!local.cursor || context.generatedTokens.length === 0) {
-      local.cursor = createSchemaCursor(JSON.parse(document), tokens);
-    }
+    local.cursor ??= createSchemaCursor(JSON.parse(document), tokens);
     return local.cursor(context);
   };
 }
@@ -96,6 +94,11 @@ function createSchemaCursor(schema: JsonSchema, tokens: TokenTable): SamplingCon
   let lastMask: Int32Array | undefined;
 
   return ({ generatedTokens }) => {
+    if (generatedTokens.length === 0) {
+      state = matcher.initial;
+      consumed = 0;
+    }
+
     while (consumed < generatedTokens.length) {
       const id = generatedTokens[consumed++]!;
       const start = tokens.offsets[id];
