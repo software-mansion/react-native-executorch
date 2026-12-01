@@ -21,7 +21,10 @@ export async function loadTokenTable(options: {
     readConfig(options.tokenizerConfigPath),
   ]);
 
-  return buildTokenTable(readVocabulary(tokenizer, readEosToken(config)));
+  const eosToken = readEosToken(config);
+  const vocabulary = readVocabulary(tokenizer, eosToken);
+
+  return buildTokenTable(vocabulary);
 }
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -32,7 +35,9 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
 
 async function readConfig(path: string): Promise<Record<string, unknown>> {
   try {
-    const contents = asRecord(JSON.parse(await RNBlobUtil.fs.readFile(path, 'utf8')));
+    const text = await RNBlobUtil.fs.readFile(path, 'utf8');
+    const contents = asRecord(JSON.parse(text));
+
     if (contents) return contents;
   } catch (error) {
     throw RnExecuTorchError(
@@ -40,6 +45,7 @@ async function readConfig(path: string): Promise<Record<string, unknown>> {
       `compileJsonSchemaConstraints: Cannot read ${path}: ${String(error)}`
     );
   }
+
   throw RnExecuTorchError(
     'LOAD_FAILED',
     `compileJsonSchemaConstraints: Expected a JSON object in ${path}.`
@@ -61,18 +67,16 @@ function readEosToken(config: Record<string, unknown>): string {
 }
 
 function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string) {
-  const decoder = asRecord(tokenizer.decoder);
-  const byteDecoder =
-    decoder?.type === 'Sequence' && Array.isArray(decoder.decoders) && decoder.decoders.length === 1
-      ? asRecord(decoder.decoders[0])
-      : decoder;
   const model = asRecord(tokenizer.model);
   const vocab = asRecord(model?.vocab);
 
+  const decoder = asRecord(tokenizer.decoder);
   const components =
     decoder?.type === 'Sequence' && Array.isArray(decoder.decoders)
       ? decoder.decoders.map(asRecord)
       : [];
+  const byteDecoder = components.length === 1 ? components[0] : decoder;
+
   const [replace, fallback, fuse] = components;
   const byteFallback =
     components.length === 3 &&
@@ -137,6 +141,7 @@ function readVocabulary(tokenizer: Record<string, unknown>, eosToken: string) {
   }
 
   excludedTokenIds.add(eosTokenId);
+
   return { pieces, excludedTokenIds, eosTokenId, byteFallback };
 }
 
@@ -158,6 +163,7 @@ function decodeTokenPiece(piece: string, alphabet: Uint16Array): number[] {
   for (let index = 0; index < piece.length; index++) {
     const byte = alphabet[piece.charCodeAt(index)];
     if (byte === undefined || byte >= BYTE_COUNT) return [];
+
     bytes.push(byte);
   }
 
@@ -174,19 +180,33 @@ function decodeSentencePiece(encoded: string): number[] {
   );
 }
 
+// A plain token fits inside a JSON string without escaping or completing a UTF-8 fragment.
+function plainStringLength(piece: number[]): number {
+  if (piece.some((byte) => byte < 0x20 || byte === 0x22 || byte === 0x5c)) return -1;
+
+  const encoded = piece.map((byte) => '%' + byte.toString(16).padStart(2, '0')).join('');
+
+  try {
+    return Array.from(decodeURIComponent(encoded)).length;
+  } catch {
+    return -1;
+  }
+}
+
 function buildTokenTable(vocabulary: TokenVocabulary) {
-  const { pieces, excludedTokenIds, eosTokenId } = vocabulary;
+  const { pieces, excludedTokenIds, eosTokenId, byteFallback } = vocabulary;
   const alphabet = createByteLevelAlphabet();
+
   const bytes: number[] = [];
   const offsets = new Int32Array(pieces.length + 1);
+  const plainLengths = new Int32Array(pieces.length).fill(-1);
+  const nextToken = new Int32Array(pieces.length).fill(-1);
 
-  // Nodes carry their incoming byte, first child, and next sibling.
+  // Each array below has one entry per trie node, starting with the root.
   const firstChild = [-1];
   const nextSibling = [-1];
   const edgeByte = [0];
   const tokenIds = [-1];
-  const nextToken = new Int32Array(pieces.length).fill(-1);
-  const plainLengths = new Int32Array(pieces.length).fill(-1);
   const exceptional = [false];
 
   for (let id = 0; id < pieces.length; id++) {
@@ -194,31 +214,22 @@ function buildTokenTable(vocabulary: TokenVocabulary) {
     if (excludedTokenIds.has(id)) continue;
 
     const encoded = pieces[id]!;
-    const piece = vocabulary.byteFallback
-      ? decodeSentencePiece(encoded)
-      : decodeTokenPiece(encoded, alphabet);
+    const piece = byteFallback ? decodeSentencePiece(encoded) : decodeTokenPiece(encoded, alphabet);
     if (piece.length === 0) continue;
 
-    // Ordinary UTF-8 text can be admitted in bulk inside a free string.
-    if (piece.every((byte) => byte >= 32 && byte !== 34 && byte !== 92)) {
-      try {
-        const text = decodeURIComponent(
-          piece.map((byte) => '%' + byte.toString(16).padStart(2, '0')).join('')
-        );
-        plainLengths[id] = Array.from(text).length;
-      } catch {
-        // A token containing a fragment of a code point needs the incremental matcher.
-      }
-    }
+    plainLengths[id] = plainStringLength(piece);
 
     let node = 0;
+
     for (const byte of piece) {
       bytes.push(byte);
+
       let child = firstChild[node]!;
 
       while (child >= 0 && edgeByte[child] !== byte) {
         child = nextSibling[child]!;
       }
+
       if (child < 0) {
         child = tokenIds.push(-1) - 1;
         exceptional.push(false);
@@ -227,6 +238,7 @@ function buildTokenTable(vocabulary: TokenVocabulary) {
         nextSibling.push(firstChild[node]!);
         firstChild[node] = child;
       }
+
       node = child;
       if (plainLengths[id]! < 0) {
         exceptional[node] = true;
@@ -238,6 +250,7 @@ function buildTokenTable(vocabulary: TokenVocabulary) {
   }
 
   offsets[pieces.length] = bytes.length;
+
   return {
     bytes: Uint8Array.from(bytes),
     offsets,
