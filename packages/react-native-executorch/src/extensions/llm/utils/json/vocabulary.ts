@@ -23,7 +23,9 @@ export type TokenTable = {
   plainLengths: Int32Array; // Code points, or -1 for per-byte checks.
   nextToken: Int32Array; // Next ID with identical bytes, or -1.
   trie: {
-    exceptional: Uint8Array; // Prefix needs per-byte checks.
+    // 1 if any token with this prefix needs byte-by-byte matching inside a string.
+    // Quotes, backslashes, control bytes, and partial UTF-8 sequences require that check.
+    exceptional: Uint8Array;
     firstChild: Int32Array; // -1 for a leaf.
     nextSibling: Int32Array; // -1 for the last sibling.
     edgeByte: Uint8Array; // Incoming byte (unused at root).
