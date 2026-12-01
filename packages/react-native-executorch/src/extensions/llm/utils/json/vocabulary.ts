@@ -20,10 +20,10 @@ type TokenVocabulary = {
 export type TokenTable = {
   bytes: Uint8Array;
   offsets: Int32Array; // Token i spans [offsets[i], offsets[i + 1]).
-  plainLengths: Int32Array; // Code points, or -1 for bytewise checks.
+  plainLengths: Int32Array; // Code points, or -1 for per-byte checks.
   nextToken: Int32Array; // Next ID with identical bytes, or -1.
   trie: {
-    exceptional: Uint8Array; // Prefix needs bytewise checks.
+    exceptional: Uint8Array; // Prefix needs per-byte checks.
     firstChild: Int32Array; // -1 for a leaf.
     nextSibling: Int32Array; // -1 for the last sibling.
     edgeByte: Uint8Array; // Incoming byte (unused at root).
