@@ -288,3 +288,132 @@ it('allows a root number to end or continue with digits, without trailing whites
   expect(mask(0).sort()).toEqual([0, 1, eos]);
   expect(mask(0, 1)).toContain(eos);
 });
+
+it('prunes negative numbers under a nonnegative bound but still permits negative zero', async () => {
+  const { start, eos } = await prepare({ type: 'number', minimum: 0 }, ['-', '0', '1', '.1', '-1']);
+  const mask = start();
+  expect(mask()).toContain(0);
+  expect(mask()).not.toContain(4);
+  expect(mask(0)).toEqual([1]);
+  expect(mask(0, 1)).toEqual([eos]);
+});
+
+it.each<[JsonSchema, string, string, string]>([
+  [{ type: 'integer', maximum: 10, multipleOf: 4 }, '9', '8', 'e0'],
+  [{ type: 'integer', minimum: 1, maximum: 5, multipleOf: 0.6 }, '4', '3', 'e0'],
+  [{ type: 'number', minimum: 0.13, maximum: 0.22, multipleOf: 0.05 }, '0.19', '0.1', '5'],
+  [{ type: 'number', exclusiveMinimum: -0.02, maximum: -0.01 }, '-3', '-1', 'e-2'],
+  [{ type: 'number', enum: [0.01] }, '1e2', '1e-', '2'],
+  [{ type: 'number', minimum: 1e308, maximum: 1e308 }, '2e3', '1e+3', '08'],
+  [{ type: 'number', minimum: 5e-324, maximum: 5e-324 }, '4e-3', '5e-3', '24'],
+  [
+    { type: 'number', minimum: 0.3, maximum: 0.3, multipleOf: 0.1 },
+    '0.30000000000000004',
+    '0.',
+    '3',
+  ],
+])('prunes numeric prefixes against %j', async (schema, dead, prefix, suffix) => {
+  const { start, eos } = await prepare(schema, [dead, prefix, suffix]);
+  const mask = start();
+  expect(mask()).not.toContain(0);
+  expect(mask()).toContain(1);
+  expect(mask(1)).toContain(2);
+  expect(mask(1, 2)).toContain(eos);
+});
+
+it('prunes exponent digits once their sign and prefix cannot reach a valid value', async () => {
+  const { start, eos } = await prepare({ const: 0.01 }, ['1e', '2', '-', '20']);
+  const mask = start();
+  expect(mask(0)).toEqual([2]);
+  expect(mask(0, 2)).toEqual([1]);
+  expect(mask(0, 2, 1)).toEqual([eos]);
+});
+
+it('permits a three-digit zero exponent and prunes a fourth digit', async () => {
+  const { start, eos } = await prepare({ const: 1 }, ['1e', '000', '0', '0000']);
+  const mask = start();
+  expect(mask(0)).toEqual(expect.arrayContaining([1, 2]));
+  expect(mask(0)).not.toContain(3);
+  expect(mask(0, 1)).toEqual([eos]);
+});
+
+it.each([false, true])(
+  'reserves the last property slot with additionalProperties=%s',
+  async (additionalProperties) => {
+    const { start, eos } = await prepare(
+      { properties: { a: {}, b: {} }, required: ['b'], maxProperties: 1, additionalProperties },
+      ['{"', 'a', 'b', 'extra', '":1}', '{"a":1}', '{"b":1}']
+    );
+    const mask = start();
+    expect(mask()).toEqual(expect.arrayContaining([0, 6]));
+    expect(mask()).not.toContain(5);
+    expect(mask(0)).toEqual([2]);
+    expect(mask(0, 2)).toEqual([4]);
+    expect(mask(0, 2, 4)).toEqual([eos]);
+  }
+);
+
+it('keeps optional keys available until the remaining slots are reserved', async () => {
+  const { start, eos } = await prepare(
+    { properties: { a: {}, b: {}, c: {} }, required: ['b'], maxProperties: 2 },
+    ['{"', 'a":1,"', 'b":1}', 'c":1}']
+  );
+  const mask = start();
+  expect(mask(0)).toContain(1);
+  expect(mask(0, 1)).toEqual([2]);
+  expect(mask(0, 1, 2)).toEqual([eos]);
+});
+
+it('cannot close an optional key that shares a prefix with a required key', async () => {
+  const { start } = await prepare({ required: ['ab'], maxProperties: 1 }, ['{"a', '":1}', 'b":1}']);
+  expect(start()(0)).toEqual([2]);
+});
+
+it.each([
+  [1, 3],
+  [2, 4],
+])('allows required keys to use reserved slots in either order (%i first)', async (first, last) => {
+  const { start, eos } = await prepare({ required: ['a', 'b'], maxProperties: 2 }, [
+    '{',
+    '"a":1,',
+    '"b":1,',
+    '"b":1}',
+    '"a":1}',
+    '"extra":1,',
+  ]);
+  const mask = start();
+  expect(mask(0).sort()).toEqual([1, 2]);
+  expect(mask(0, first)).toEqual([last]);
+  expect(mask(0, first, last)).toEqual([eos]);
+});
+
+it('prunes impossible hex digits before a string value escape ends', async () => {
+  const { start, eos } = await prepare({ enum: ['é'] }, ['"\\u', '12', '00', 'E9"']);
+  const mask = start();
+  expect(mask(0)).toEqual([2]);
+  expect(mask(0, 2)).toEqual([3]);
+  expect(mask(0, 2, 3)).toEqual([eos]);
+});
+
+it.each<[JsonSchema, string, string]>([
+  [{ const: '😀' }, '"\\u', '00"'],
+  [{ properties: { '😀': {} }, additionalProperties: false }, '{"\\u', '00":1}'],
+  [{ required: ['😀'], maxProperties: 1 }, '{"\\u', '00":1}'],
+])('checks both halves of escaped surrogate pairs under %j', async (schema, prefix, suffix) => {
+  const { start, eos } = await prepare(schema, [
+    prefix,
+    'D800',
+    'D83E',
+    'D83',
+    'D',
+    '\\uDE',
+    '1',
+    suffix,
+  ]);
+  const mask = start();
+  expect(mask(0).sort()).toEqual([3, 4]);
+  expect(mask(0, 3)).toEqual([4]);
+  expect(mask(0, 3, 4)).toEqual([5]);
+  expect(mask(0, 3, 4, 5)).toEqual([7]);
+  expect(mask(0, 3, 4, 5, 7)).toEqual([eos]);
+});

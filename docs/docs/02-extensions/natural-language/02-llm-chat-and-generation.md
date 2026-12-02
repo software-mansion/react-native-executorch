@@ -290,7 +290,7 @@ const result = await session.sendMessage('Make a packing checklist.', undefined,
 
 The helper supports a subset of JSON Schema Draft 2020-12. You can use JSON types, scalar `enum` and `const`, nested objects with required and additional properties, arrays with `items` and `prefixItems`, size and length limits, numeric bounds, and `multipleOf`. Local JSON Pointer references can point to recursive definitions. Put constraints on the referenced definition itself.
 
-Generation starts at the first JSON value and allows at most one whitespace character between structural elements. Spaces inside strings are preserved. Once the root value closes, the sampler allows only EOS. A root number can also continue with another valid numeric token.
+Generation starts at the first JSON value and allows at most one whitespace character between structural elements. Spaces inside strings are preserved. Once the root value closes, the sampler allows only EOS. A root number can also continue with another valid numeric token. Constrained numbers use at most three exponent digits in scientific notation.
 
 The runner tracks object keys and array lengths as it samples. For example, it masks the closing brace until all required keys have been emitted. Constraints that compare completed values or combine schemas, including `uniqueItems`, `contains`, `unevaluatedProperties`, `oneOf`, and conditionals, are unsupported. The helper also rejects `pattern`, `format`, external references, and unknown keywords with `INVALID_ARGUMENT` at compile time. Cancellation and token limits can still return partial JSON. Parse and validate the completed response before using it.
 

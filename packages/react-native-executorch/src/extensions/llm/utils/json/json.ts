@@ -255,6 +255,7 @@ type ArrayFrame = {
 };
 
 type Frame = ObjectFrame | ArrayFrame;
+type EncodedString = { value: string; bytes: Uint8Array };
 
 type JsonState = {
   beforeWhitespace?: JsonState;
@@ -336,14 +337,8 @@ export function createJsonMatcher(input: JsonSchema) {
     },
   };
 
-  const propertyKeyBytes = new WeakMap<
-    object,
-    ReadonlyArray<{ key: string; bytes: Uint8Array }> | null
-  >();
-  const finiteStringCache = new WeakMap<
-    object,
-    ReadonlyArray<{ value: string; bytes: Uint8Array }> | null
-  >();
+  const objectKeyCache = new WeakMap<ObjectFrame, readonly EncodedString[] | null>();
+  const finiteStringCache = new WeakMap<object, readonly EncodedString[] | null>();
 
   const SIMPLE_ESCAPES: Record<number, string> = {
     0x22: '"',
@@ -460,7 +455,7 @@ export function createJsonMatcher(input: JsonSchema) {
       return { ...state, mode: 'literal', schema, literal: 'null', literalValue: null, index: 1 };
     }
     const text = String.fromCharCode(byte);
-    if (!integerPrefixViable(schema, text)) return DEAD;
+    if (!numericPrefixViable(schema, text)) return DEAD;
     return { ...state, mode: 'number', schema, text };
   }
 
@@ -485,7 +480,7 @@ export function createJsonMatcher(input: JsonSchema) {
     }
     if (byte === 0x5c) {
       if (state.stringPending) return DEAD;
-      if (isKey ? !keyEscapeAllowed(state) : !stringEscapeAllowed(state)) return DEAD;
+      if (!stringEscapeAllowed(state, isKey)) return DEAD;
       return { ...state, mode: isKey ? 'key-escape' : 'escape' };
     }
     if (byte < 0x20) return DEAD;
@@ -550,12 +545,10 @@ export function createJsonMatcher(input: JsonSchema) {
   function unicodeByte(state: JsonState, byte: number): JsonState {
     if (!isHex(byte)) return DEAD;
     const text = `${state.text ?? ''}${String.fromCharCode(byte)}`;
-    if (text.length < 4) {
-      if (state.mode === 'key-unicode' && !unicodeKeyPrefixAllowed(state, text)) return DEAD;
-      return { ...state, text };
-    }
-    const codeUnit = Number.parseInt(text, 16);
     const isKey = state.mode === 'key-unicode';
+    if (!unicodeEscapePrefixAllowed(state, isKey, text)) return DEAD;
+    if (text.length < 4) return { ...state, text };
+    const codeUnit = Number.parseInt(text, 16);
     const mode = isKey ? 'key-string' : 'string';
     if (codeUnit >= 0xd800 && codeUnit <= 0xdbff) {
       if (state.highSurrogate !== undefined) return DEAD;
@@ -590,6 +583,8 @@ export function createJsonMatcher(input: JsonSchema) {
   function completeKey(state: JsonState, key: string): JsonState {
     const frame = topObject(state);
     if (frame.seen.has(key)) return DEAD;
+    const candidates = availableObjectKeys(frame);
+    if (candidates !== null && !candidates.some(({ value }) => value === key)) return DEAD;
     const childSchema = propertySchema(frame.schema, key);
     if (childSchema === null) return DEAD;
     return {
@@ -616,7 +611,7 @@ export function createJsonMatcher(input: JsonSchema) {
   function numberByte(state: JsonState, byte: number): JsonState {
     if (isNumberByte(byte)) {
       const text = `${state.text}${String.fromCharCode(byte)}`;
-      if (numberPrefixValid(text) && integerPrefixViable(state.schema, text)) {
+      if (numberPrefixValid(text) && numericPrefixViable(state.schema, text)) {
         return { ...state, text };
       }
     }
@@ -624,151 +619,281 @@ export function createJsonMatcher(input: JsonSchema) {
     return value === DEAD ? DEAD : transition(value, byte);
   }
 
-  // JSON Schema accepts any number encoding for integer fields ("0.9e1" is 9),
-  // but during generation that freedom creates traps a model cannot escape:
-  // after "0.9" under {type: "integer"} only digits and exponents stay viable,
-  // continuations such as "0.9e-" can never close the value, and zero-padding
-  // like "0.0e0000…" stays legal forever, so a stuck model streams digits until
-  // it hits the token limit. Integer-only fields therefore use the constrained
-  // shape -?(0|[1-9]\d*)(\.0+)?([eE]+?\d+)? — the value stays
-  // ±digits×10^exponent, so every prefix can still close — with fraction zeros
-  // and exponent digits capped (they carry no information beyond two digits), and
-  // bytes from which no in-range integer remains reachable are pruned.
-  const SCALE_DIGIT_LIMIT = 3;
-  const integerRestrictions = new WeakMap<object, { lo: number; hi: number } | null>();
+  type NumericBound = { value: Decimal; exclusive: boolean };
+  type NumericRange = {
+    lower: NumericBound;
+    upper?: NumericBound;
+    step?: Decimal;
+    values?: readonly Decimal[];
+  };
 
-  function integerPrefixViable(schema: Schema, text: string): boolean {
-    const restriction = integerRestriction(schema);
+  const ZERO_BOUND = { value: { coefficient: 0n, exponent: 0n }, exclusive: false };
+  const MAX_EXPONENT = 999;
+  const numericRestrictions = new WeakMap<
+    object,
+    { integer: boolean; positive: NumericRange; negative: NumericRange } | null
+  >();
+
+  function numericPrefixViable(schema: Schema, text: string): boolean {
+    const restriction = numericRestriction(schema);
     if (restriction === null) return true;
-    const { lo, hi } = restriction;
-    if (text === '-') return lo <= Math.min(hi, 0);
-    const match = /^(-?)(0|[1-9]\d*)(\.0{0,3})?(?:[eE]\+?(\d{0,3}))?$/.exec(text);
+
+    const negative = text.startsWith('-');
+    const range = negative ? restriction.negative : restriction.positive;
+    if (text === '-') return numericRangeHasValue(range, ZERO_BOUND);
+    const match = /^-?(\d+)(?:\.(\d*))?(?:[eE]([+-]?)(\d{0,3}))?$/.exec(text);
     if (match === null) return false;
-    // "1.e" can never complete (the fraction needs a digit before the exponent)
-    if (match[3] === '.' && match[4] !== undefined) return false;
-    const negative = match[1] === '-';
-    if (match[3] === undefined && match[4] === undefined) {
-      return integerDigitsReachable(lo, hi, negative, match[2]!);
+
+    const whole = match[1]!;
+    const fraction = match[2];
+    const exponentSign = match[3];
+    const exponentDigits = match[4];
+    const integer = restriction.integer;
+    if (
+      integer &&
+      (exponentSign === '-' || (fraction !== undefined && !/^0{0,3}$/.test(fraction)))
+    ) {
+      return false;
     }
-    return integerScaleReachable(lo, hi, negative, match[2]!, match[4] ?? '');
+
+    const fractionLength = fraction?.length ?? 0;
+    const coefficient = BigInt(whole + (fraction ?? ''));
+    if (exponentDigits !== undefined || (integer && fraction !== undefined)) {
+      // The mantissa is frozen once an exponent begins. Integer fractions may
+      // only add zeros, so their magnitude is also fixed here.
+      const base = integer ? BigInt(whole) : coefficient;
+      const scale = integer ? 0 : -fractionLength;
+      return exponentReachable(range, base, scale, integer, exponentSign, exponentDigits ?? '');
+    }
+
+    if (coefficient === 0n) {
+      const upper = integer
+        ? ZERO_BOUND
+        : {
+            value: { coefficient: 1n, exponent: BigInt(MAX_EXPONENT - fractionLength) },
+            exclusive: true,
+          };
+      return numericRangeHasValue(range, ZERO_BOUND, upper);
+    }
+
+    // Before the exponent, the significant digits P describe [P, P+1) at
+    // each reachable power of ten. Integers only use nonnegative powers.
+    const firstScale = integer ? 0 : -MAX_EXPONENT - fractionLength;
+    const lastScale = fraction === undefined ? Infinity : MAX_EXPONENT - fractionLength;
+    return mantissaPrefixReachable(range, coefficient, firstScale, lastScale);
   }
 
-  function integerRestriction(schema: Schema): { lo: number; hi: number } | null {
-    if (schema === true || schema === false) return null;
-    let restriction = integerRestrictions.get(schema);
-    if (restriction === undefined) {
-      restriction = computeIntegerRestriction(schema);
-      integerRestrictions.set(schema, restriction);
+  function numericRestriction(schema: Schema) {
+    if (!isRecord(schema)) return null;
+    const cached = numericRestrictions.get(schema);
+    if (cached !== undefined) return cached;
+
+    const types = Array.isArray(schema.type) ? schema.type : [schema.type];
+    const candidates = schema.const === undefined ? schema.enum : [schema.const];
+    const values = Array.isArray(candidates)
+      ? candidates.filter((value): value is number => typeof value === 'number')
+      : undefined;
+    const integer =
+      (types.includes('integer') && !types.includes('number')) ||
+      (schema.type === undefined && !!values?.length && values.every(Number.isInteger));
+    const lower = schemaNumericBound(schema.minimum, schema.exclusiveMinimum, true);
+    const upper = schemaNumericBound(schema.maximum, schema.exclusiveMaximum, false);
+    const divisor =
+      typeof schema.multipleOf === 'number' ? decimal(String(schema.multipleOf)) : undefined;
+    if (
+      !integer &&
+      lower === undefined &&
+      upper === undefined &&
+      divisor === undefined &&
+      values === undefined
+    ) {
+      numericRestrictions.set(schema, null);
+      return null;
     }
+
+    const step = integer ? integerStep(divisor) : divisor;
+    const allowed = values?.flatMap((value) => {
+      const raw = String(value);
+      return allowsScalar(schema, { kind: 'number', value, raw }) ? [decimal(raw)] : [];
+    });
+    const restriction = {
+      integer,
+      positive: magnitudeRange(lower, upper, step, allowed, false),
+      negative: magnitudeRange(upper, lower, step, allowed, true),
+    };
+    numericRestrictions.set(schema, restriction);
     return restriction;
   }
 
-  function computeIntegerRestriction(
-    schema: Record<string, unknown>
-  ): { lo: number; hi: number } | null {
-    let integerOnly = false;
-    if (schema.type !== undefined) {
-      const types = Array.isArray(schema.type) ? schema.type.map(String) : [String(schema.type)];
-      integerOnly = types.includes('integer') && !types.includes('number');
-    } else if (typeof schema.const === 'number') {
-      integerOnly = Number.isInteger(schema.const);
-    } else if (Array.isArray(schema.enum)) {
-      const numbers = schema.enum.filter((value): value is number => typeof value === 'number');
-      integerOnly = numbers.length > 0 && numbers.every((value) => Number.isInteger(value));
-    }
-    if (!integerOnly) return null;
-    let lo = -Infinity;
-    let hi = Infinity;
-    if (typeof schema.minimum === 'number') {
-      lo = Math.ceil(schema.minimum);
-    }
-    if (typeof schema.exclusiveMinimum === 'number') {
-      lo = Math.max(lo, Math.floor(schema.exclusiveMinimum) + 1);
-    }
-    if (typeof schema.maximum === 'number') {
-      hi = Math.floor(schema.maximum);
-    }
-    if (typeof schema.exclusiveMaximum === 'number') {
-      hi = Math.min(hi, Math.ceil(schema.exclusiveMaximum) - 1);
-    }
-    // Pruning must never reject a value the validator would accept; when a
-    // bound is beyond exact integer arithmetic, drop it instead of guessing.
-    if (!Number.isSafeInteger(lo)) {
-      lo = -Infinity;
-    }
-    if (!Number.isSafeInteger(hi)) {
-      hi = Infinity;
-    }
-    return { lo, hi };
+  function schemaNumericBound(
+    inclusive: unknown,
+    exclusive: unknown,
+    lower: boolean
+  ): NumericBound | undefined {
+    const bound =
+      typeof inclusive === 'number'
+        ? { value: decimal(String(inclusive)), exclusive: false }
+        : undefined;
+    if (typeof exclusive !== 'number') return bound;
+    const strict = { value: decimal(String(exclusive)), exclusive: true };
+    return bound === undefined ? strict : tighterBound(bound, strict, lower);
   }
 
-  // Whether some integer whose decimal representation starts with `digits`
-  // (extended by zero or more digits, or scaled by a later ".0…"/exponent) lies
-  // in [lo, hi]. The reachable values are ±[|P|·10^k, (|P|+1)·10^k - 1] for
-  // k ≥ 0, except that "0"/"-0" cannot take further digits.
-  function integerDigitsReachable(
-    lo: number,
-    hi: number,
-    negative: boolean,
+  function tighterBound(first: NumericBound, second: NumericBound, lower: boolean): NumericBound {
+    const comparison = compareDecimal(first.value, second.value);
+    if (comparison === 0) return second.exclusive ? second : first;
+    return (lower ? comparison > 0 : comparison < 0) ? first : second;
+  }
+
+  function magnitudeRange(
+    lower: NumericBound | undefined,
+    upper: NumericBound | undefined,
+    step: Decimal | undefined,
+    values: readonly Decimal[] | undefined,
+    negative: boolean
+  ): NumericRange {
+    const magnitude = (value: Decimal): Decimal =>
+      negative ? { ...value, coefficient: -value.coefficient } : value;
+    const bound = (limit: NumericBound): NumericBound => ({
+      ...limit,
+      value: magnitude(limit.value),
+    });
+    let range = {
+      lower: lower ? tighterBound(ZERO_BOUND, bound(lower), true) : ZERO_BOUND,
+      upper: upper ? bound(upper) : undefined,
+      step,
+      values: values?.map(magnitude).filter(({ coefficient }) => coefficient >= 0n),
+    };
+    // Finite candidates give tighter limits for the powers of ten to search.
+    if (range.values?.length) {
+      const sorted = [...range.values].sort(compareDecimal);
+      const first = { value: sorted[0]!, exclusive: false };
+      const last = { value: sorted.at(-1)!, exclusive: false };
+      range = {
+        ...range,
+        lower: tighterBound(range.lower, first, true),
+        upper: range.upper ? tighterBound(range.upper, last, false) : last,
+      };
+    }
+    return range;
+  }
+
+  function integerStep(divisor: Decimal | undefined): Decimal {
+    if (divisor === undefined) return { coefficient: 1n, exponent: 0n };
+    if (divisor.exponent >= 0n) return divisor;
+    // Reduce the decimal fraction. Its reduced numerator is the interval
+    // between adjacent multiples that are also integers.
+    let numerator = divisor.coefficient;
+    let denominator = 10n ** -divisor.exponent;
+    while (denominator !== 0n) {
+      [numerator, denominator] = [denominator, numerator % denominator];
+    }
+    return { coefficient: divisor.coefficient / numerator, exponent: 0n };
+  }
+
+  function numericRangeHasValue(
+    range: NumericRange,
+    lower: NumericBound,
+    upper?: NumericBound
+  ): boolean {
+    const lo = tighterBound(range.lower, lower, true);
+    const hi =
+      range.upper && upper ? tighterBound(range.upper, upper, false) : (range.upper ?? upper);
+    const comparison = hi === undefined ? -1 : compareDecimal(lo.value, hi.value);
+    if (comparison > 0 || (comparison === 0 && (lo.exclusive || hi?.exclusive))) return false;
+    if (range.values !== undefined) {
+      return range.values.some((value) => {
+        const toLower = compareDecimal(value, lo.value);
+        const toUpper = hi === undefined ? -1 : compareDecimal(value, hi.value);
+        return (
+          (toLower > 0 || (toLower === 0 && !lo.exclusive)) &&
+          (toUpper < 0 || (toUpper === 0 && !hi?.exclusive))
+        );
+      });
+    }
+    const step = range.step;
+    if (hi === undefined || step === undefined) return true;
+    if (comparison === 0) return decimalMultiple(lo.value, step);
+
+    const shift = lo.value.exponent - step.exponent;
+    const numerator = lo.value.coefficient * 10n ** (shift > 0n ? shift : 0n);
+    const denominator = step.coefficient * 10n ** (shift < 0n ? -shift : 0n);
+    const first =
+      numerator / denominator + (lo.exclusive || numerator % denominator !== 0n ? 1n : 0n);
+    const toUpper = compareDecimal(
+      { coefficient: first * step.coefficient, exponent: step.exponent },
+      hi.value
+    );
+    return toUpper < 0 || (toUpper === 0 && !hi.exclusive);
+  }
+
+  function exponentReachable(
+    range: NumericRange,
+    coefficient: bigint,
+    scale: number,
+    integer: boolean,
+    sign: string | undefined,
     digits: string
   ): boolean {
-    if (digits.length > 16) return negative ? lo === -Infinity : hi === Infinity;
-    let low = Number(digits);
-    let high = low + 1;
-    const extensible = low !== 0;
-    for (;;) {
-      if (negative) {
-        if (-(high - 1) <= hi && -low >= lo) return true;
-        if (-low < lo) return false;
-      } else {
-        if (low <= hi && high - 1 >= lo) return true;
-        if (low > hi) return false;
+    if (coefficient === 0n) return numericRangeHasValue(range, ZERO_BOUND, ZERO_BOUND);
+    // Appending digits to the exponent prefix selects one contiguous integer
+    // range for each possible count of remaining digits.
+    const typed = Number(digits);
+    for (let extra = Math.max(0, 1 - digits.length); extra <= 3 - digits.length; ++extra) {
+      const factor = 10 ** extra;
+      for (let exponent = typed * factor; exponent < (typed + 1) * factor; ++exponent) {
+        const value = {
+          coefficient,
+          exponent: BigInt(scale + (sign === '-' ? -exponent : exponent)),
+        };
+        const bound = { value, exclusive: false };
+        if (numericRangeHasValue(range, bound, bound)) return true;
+        if (sign === '' && digits.length === 0 && !integer && exponent !== 0) {
+          const smaller = {
+            value: { coefficient, exponent: BigInt(scale - exponent) },
+            exclusive: false,
+          };
+          if (numericRangeHasValue(range, smaller, smaller)) return true;
+        }
       }
-      if (!extensible) return false;
-      low *= 10;
-      high *= 10;
-    }
-  }
-
-  // Once a fraction or exponent starts, the digits are frozen and the value is
-  // exactly ±digits×10^E for a still-typeable exponent E ≥ 0. When exponent
-  // digits have been typed, reachable exponents are those obtainable by extending
-  // the typed prefix within the digit limit (leading zeros allowed).
-  function integerScaleReachable(
-    lo: number,
-    hi: number,
-    negative: boolean,
-    digits: string,
-    exponentPrefix: string
-  ): boolean {
-    if (digits.length > 16) return negative ? lo === -Infinity : hi === Infinity;
-    const base = Number(digits);
-    if (base === 0) return lo <= 0 && hi >= 0;
-    let magnitude = base;
-    // A typeable exponent has at most SCALE_DIGIT_LIMIT digits, so 999 bounds
-    // the search; finite bounds exit early via the overshoot check.
-    for (let exponent = 0; exponent <= 999; ++exponent) {
-      const value = negative ? -magnitude : magnitude;
-      const inRange = (lo === -Infinity || value >= lo) && (hi === Infinity || value <= hi);
-      if (inRange && exponentTypeable(exponent, exponentPrefix)) return true;
-      if (negative ? lo !== -Infinity && value < lo : hi !== Infinity && value > hi) return false;
-      magnitude *= 10;
     }
     return false;
   }
 
-  // Whether exponent value `exponent` can be written by extending the typed
-  // digits `prefix` to a full exponent of at most SCALE_DIGIT_LIMIT digits
-  // (at least one digit total; leading zeros allowed).
-  function exponentTypeable(exponent: number, prefix: string): boolean {
-    const typed = prefix === '' ? 0 : Number(prefix);
-    for (
-      let extra = Math.max(0, 1 - prefix.length);
-      extra <= SCALE_DIGIT_LIMIT - prefix.length;
-      ++extra
-    ) {
-      const scale = 10 ** extra;
-      if (exponent >= typed * scale && exponent < (typed + 1) * scale) return true;
+  function mantissaPrefixReachable(
+    range: NumericRange,
+    coefficient: bigint,
+    firstScale: number,
+    lastScale: number
+  ): boolean {
+    if (range.upper && range.upper.value.coefficient <= 0n) return false;
+    if (range.values?.length === 0) return false;
+
+    const order = (value: Decimal): number =>
+      value.coefficient.toString().length - 1 + Number(value.exponent);
+    const digits = coefficient.toString().length - 1;
+    const lowerOrder = range.lower.value.coefficient === 0n ? -Infinity : order(range.lower.value);
+    const stepOrder = range.step === undefined ? -Infinity : order(range.step);
+    const minOrder = Math.max(lowerOrder, stepOrder);
+    const maxOrder = range.upper === undefined ? Infinity : order(range.upper.value);
+    // Skip bands strictly below the first possible magnitude. With no
+    // positive lower bound, a band strictly below the upper bound suffices.
+    const first = Math.max(
+      firstScale,
+      (minOrder === -Infinity ? Math.min(maxOrder, 0) : minOrder) - digits - 1
+    );
+    // For an unbounded interval, a band wider than one step contains a
+    // multiple as soon as the band is also above the lower bound.
+    const last = Math.min(
+      lastScale,
+      maxOrder - digits,
+      maxOrder === Infinity ? Math.max(first + 2, stepOrder + 1) : Infinity
+    );
+    for (let scale = first; scale <= last; ++scale) {
+      const exponent = BigInt(scale);
+      const lo = { value: { coefficient, exponent }, exclusive: false };
+      const hi = { value: { coefficient: coefficient + 1n, exponent }, exclusive: true };
+      if (numericRangeHasValue(range, lo, hi)) return true;
     }
     return false;
   }
@@ -856,80 +981,93 @@ export function createJsonMatcher(input: JsonSchema) {
   }
 
   function keyPrefixAllowed(state: JsonState, bytes: readonly number[]): boolean {
-    const frame = topObject(state);
-    if (frame.schema === true || frame.schema === false) return true;
-    const properties = encodedPropertyKeys(frame.schema);
-    if (properties === null) return true;
-    return properties.some(({ key, bytes: propertyBytes }) => {
-      if (frame.seen.has(key) || bytes.length > propertyBytes.length) return false;
-      for (let index = 0; index < bytes.length; ++index) {
-        if (bytes[index] !== propertyBytes[index]) return false;
-      }
-      return true;
-    });
-  }
-
-  function keyEscapeAllowed(state: JsonState): boolean {
-    const frame = topObject(state);
-    if (frame.schema === true || frame.schema === false) return true;
-    const properties = encodedPropertyKeys(frame.schema);
-    if (properties === null) return true;
-    if (state.highSurrogate !== undefined) return true;
-    const bytes = state.bytes ?? [];
-    return properties.some(({ key, bytes: propertyBytes }) => {
-      if (frame.seen.has(key) || propertyBytes.length <= bytes.length) return false;
-      for (let index = 0; index < bytes.length; ++index) {
-        if (bytes[index] !== propertyBytes[index]) return false;
-      }
-      const next = propertyBytes[bytes.length]!;
-      return next < 0x20 || next === 0x22 || next === 0x5c || next >= 0x80;
-    });
+    const keys = availableObjectKeys(topObject(state));
+    return keys === null || keys.some((key) => bytesStartWith(key.bytes, bytes));
   }
 
   function objectCanAddProperty(frame: ObjectFrame): boolean {
-    if (frame.schema === true || frame.schema === false) return true;
-    if (
-      typeof frame.schema.maxProperties === 'number' &&
-      frame.seen.size >= frame.schema.maxProperties
-    ) {
-      return false;
+    return availableObjectKeys(frame)?.length !== 0;
+  }
+
+  function availableObjectKeys(frame: ObjectFrame): readonly EncodedString[] | null {
+    if (!isRecord(frame.schema)) return null;
+    const cached = objectKeyCache.get(frame);
+    if (cached !== undefined) return cached;
+
+    const { schema, seen } = frame;
+    const slots =
+      typeof schema.maxProperties === 'number' ? schema.maxProperties - seen.size : Infinity;
+    const missing: string[] = Array.isArray(schema.required)
+      ? schema.required.filter((key: string) => !seen.has(key))
+      : [];
+    let names: string[] | null = null;
+    if (slots <= 0 || missing.length > slots) {
+      names = [];
+    } else if (missing.length === slots) {
+      // Each remaining slot is needed by a required key.
+      names = missing;
+    } else if (schema.additionalProperties === false) {
+      names = Object.keys(isRecord(schema.properties) ? schema.properties : {}).filter(
+        (key) => !seen.has(key)
+      );
     }
-    const properties = encodedPropertyKeys(frame.schema);
-    return properties === null || properties.some(({ key }) => !frame.seen.has(key));
+    const keys =
+      names
+        ?.filter((key) => propertySchema(schema, key) !== null)
+        .map((value) => ({ value, bytes: encoder.encode(value) })) ?? null;
+    objectKeyCache.set(frame, keys);
+    return keys;
+  }
+
+  function bytesStartWith(bytes: Uint8Array, prefix: readonly number[]): boolean {
+    if (prefix.length > bytes.length) return false;
+    return prefix.every((byte, index) => byte === bytes[index]);
   }
 
   function stringContentAllowed(schema: Schema, bytes: readonly number[], length: number): boolean {
     const values = finiteStringValues(schema);
-    if (
-      values !== null &&
-      !values.some(({ bytes: valueBytes }) => {
-        if (bytes.length > valueBytes.length) return false;
-        for (let index = 0; index < bytes.length; ++index) {
-          if (bytes[index] !== valueBytes[index]) return false;
-        }
-        return true;
-      })
-    ) {
+    if (values !== null && !values.some((value) => bytesStartWith(value.bytes, bytes))) {
       return false;
     }
     const maximum = directStringMaxLength(schema);
     return maximum === undefined || length <= maximum;
   }
 
-  function stringEscapeAllowed(state: JsonState): boolean {
-    const values = finiteStringValues(state.schema);
-    const maximum = directStringMaxLength(state.schema);
-    if (maximum !== undefined && (state.stringLength ?? 0) >= maximum) return false;
-    if (values === null) return true;
-    if (state.highSurrogate !== undefined) return true;
-    const bytes = state.bytes ?? [];
-    return values.some(({ bytes: valueBytes }) => {
-      if (valueBytes.length <= bytes.length) return false;
-      for (let index = 0; index < bytes.length; ++index) {
-        if (bytes[index] !== valueBytes[index]) return false;
-      }
-      const next = valueBytes[bytes.length]!;
-      return next < 0x20 || next === 0x22 || next === 0x5c || next >= 0x80;
+  function escapeCandidates(state: JsonState, isKey: boolean): readonly EncodedString[] | null {
+    return isKey ? availableObjectKeys(topObject(state)) : finiteStringValues(state.schema);
+  }
+
+  function stringEscapeAllowed(state: JsonState, isKey: boolean): boolean {
+    if (!isKey) {
+      const maximum = directStringMaxLength(state.schema);
+      if (maximum !== undefined && (state.stringLength ?? 0) >= maximum) return false;
+    }
+    const candidates = escapeCandidates(state, isKey);
+    const prefix = state.bytes ?? [];
+    return (
+      candidates === null ||
+      candidates.some(({ bytes }) => bytes.length > prefix.length && bytesStartWith(bytes, prefix))
+    );
+  }
+
+  function unicodeEscapePrefixAllowed(state: JsonState, isKey: boolean, text: string): boolean {
+    const high = state.highSurrogate;
+    const lo = Number.parseInt(text.padEnd(4, '0'), 16);
+    const hi = Number.parseInt(text.padEnd(4, 'f'), 16);
+    if (high === undefined ? lo >= 0xdc00 && hi <= 0xdfff : hi < 0xdc00 || lo > 0xdfff) {
+      return false;
+    }
+
+    const candidates = escapeCandidates(state, isKey);
+    if (candidates === null) return true;
+    const prefix = decodeString(state.bytes ?? []);
+    if (prefix === null) return false;
+    return candidates.some(({ value }) => {
+      if (!value.startsWith(prefix)) return false;
+      const offset = prefix.length;
+      if (high !== undefined && value.charCodeAt(offset) !== high) return false;
+      const codeUnit = value.charCodeAt(offset + (high === undefined ? 0 : 1));
+      return codeUnit >= lo && codeUnit <= hi;
     });
   }
 
@@ -939,9 +1077,7 @@ export function createJsonMatcher(input: JsonSchema) {
       : undefined;
   }
 
-  function finiteStringValues(
-    schema: Schema
-  ): ReadonlyArray<{ value: string; bytes: Uint8Array }> | null {
+  function finiteStringValues(schema: Schema): readonly EncodedString[] | null {
     if (schema === true || schema === false) return null;
     let values = finiteStringCache.get(schema);
     if (values !== undefined) return values;
@@ -959,44 +1095,6 @@ export function createJsonMatcher(input: JsonSchema) {
             .map((value) => ({ value, bytes: encoder.encode(value) }));
     finiteStringCache.set(schema, values);
     return values;
-  }
-
-  function unicodeKeyPrefixAllowed(state: JsonState, hexPrefix: string): boolean {
-    const frame = topObject(state);
-    if (frame.schema === true || frame.schema === false) return true;
-    const properties = encodedPropertyKeys(frame.schema);
-    if (properties === null) return true;
-    const prefix = decodeString(state.bytes ?? []);
-    if (prefix === null) return true;
-    return properties.some(({ key }) => {
-      if (frame.seen.has(key) || !key.startsWith(prefix)) return false;
-      const offset = prefix.length;
-      let codeUnit = key.charCodeAt(offset);
-      if (state.highSurrogate !== undefined) {
-        if (codeUnit !== state.highSurrogate) return false;
-        codeUnit = key.charCodeAt(offset + 1);
-      }
-      return (
-        Number.isInteger(codeUnit) &&
-        codeUnit.toString(16).padStart(4, '0').startsWith(hexPrefix.toLowerCase())
-      );
-    });
-  }
-
-  function encodedPropertyKeys(
-    schema: Record<string, unknown>
-  ): ReadonlyArray<{ key: string; bytes: Uint8Array }> | null {
-    let properties = propertyKeyBytes.get(schema);
-    if (properties === undefined) {
-      const keys =
-        schema.additionalProperties === false
-          ? Object.keys(isRecord(schema.properties) ? schema.properties : {})
-          : null;
-      properties =
-        keys === null ? null : [...keys].map((key) => ({ key, bytes: encoder.encode(key) }));
-      propertyKeyBytes.set(schema, properties);
-    }
-    return properties;
   }
 
   function exceedsMaxItems(frame: ArrayFrame): boolean {
@@ -1097,7 +1195,9 @@ export function createJsonMatcher(input: JsonSchema) {
 
   function compareDecimal(left: Decimal, right: Decimal): number {
     if (left.coefficient === right.coefficient && left.exponent === right.exponent) return 0;
-    if (left.coefficient === 0n) return right.coefficient < 0n ? 1 : -1;
+    if (left.coefficient === 0n) {
+      return right.coefficient === 0n ? 0 : right.coefficient < 0n ? 1 : -1;
+    }
     if (right.coefficient === 0n) return left.coefficient < 0n ? -1 : 1;
     if (left.coefficient < 0n && right.coefficient >= 0n) return -1;
     if (left.coefficient >= 0n && right.coefficient < 0n) return 1;
