@@ -264,7 +264,7 @@ const session = useLLMChatSession(models.llm.LFM2_5_1_2B.DEFAULT, {
 
 ## Structured Output
 
-Pass `constraints` in the per-turn options (the third argument to `sendMessage()`) to restrict which tokens the model can generate. To generate JSON with the structure your app expects, use `llm.compileJsonSchemaConstraints` with the local tokenizer files from your downloaded model. Compile once, then call `forGeneration()` for each message to give the response its own grammar state. Use the model’s matching tokenizer and leave `ignoreEos` off so generation stops at the configured end token.
+Pass `constraints` in the per-turn options (the third argument to `sendMessage()`) to restrict which tokens the model can generate. To generate JSON with the structure your app expects, use `llm.compileJsonSchemaConstraints` with the local tokenizer files from your downloaded model. Compile once, then call `forGeneration()` for each message to give the response its own grammar state. The runner supplies the loaded model’s stop token IDs. Leave `ignoreEos` off because structured generation requires an active stop token.
 
 ```typescript
 import { llm } from 'react-native-executorch';

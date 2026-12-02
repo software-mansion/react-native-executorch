@@ -1,6 +1,8 @@
-import { compileJsonSchemaConstraints } from '../../src/extensions/llm';
+import { compileJsonSchemaConstraints, createLLMRunner } from '../../src/extensions/llm';
 import type { JsonSchema } from '../../src/extensions/llm';
 import { fakeFs } from '../support/blobUtilMock';
+import { registerFakeLLM } from '../support/fakeLLM';
+import { tracked } from '../support/lifetime';
 
 const paths = { tokenizerPath: '/tokenizer.json', tokenizerConfigPath: '/tokenizer_config.json' };
 
@@ -72,6 +74,51 @@ it('retains the cursor between samples and starts fresh for the next generation'
   const reset = first(initial)!.allowedTokens!;
   expect(Array.from(reset)).toEqual([0]);
   expect(first(initial)!.allowedTokens).toBe(reset);
+});
+
+it('reserves runner stop IDs for completion even when their bytes could extend the JSON', async () => {
+  const { compiled, eos } = await prepare({ type: 'string' }, ['"', 'a', 'b', '"a"']);
+  const callback = compiled.forGeneration();
+  const stopTokenIds = [1, 3];
+  const mask = (...ids: number[]) =>
+    Array.from(callback({ generatedTokens: Int32Array.from(ids), stopTokenIds })!.allowedTokens!);
+
+  expect(mask()).toEqual([0]);
+  expect(mask(0).sort()).toEqual([0, 2]);
+  expect(mask(0, 2, 0)).toEqual(stopTokenIds);
+  expect(callback({ generatedTokens: Int32Array.of(0, 2, 0) })!.allowedTokens).toEqual(
+    Int32Array.of(eos)
+  );
+});
+
+it('stops the runner with the model EOS when it differs from the tokenizer EOS', async () => {
+  const modelPath = '/model.pte';
+  registerFakeLLM(modelPath, paths.tokenizerPath, {
+    eosToken: '<model-end>',
+    generations: [{ response: 'true' }],
+  });
+  const { compiled } = await prepare({ const: true }, ['<model-end>', 'true']);
+  const runner = tracked(await createLLMRunner(modelPath, paths.tokenizerPath));
+  const onToken = jest.fn();
+
+  const stats = runner.generate(
+    'prompt',
+    { constraints: compiled.forGeneration(), maxNewTokens: 4 },
+    onToken
+  );
+  expect(stats.numTokens).toBe(1);
+  expect(onToken.mock.calls).toEqual([['true']]);
+
+  runner.reset();
+  onToken.mockClear();
+  expect(() =>
+    runner.generate(
+      'prompt',
+      { constraints: compiled.forGeneration(), ignoreEos: true, maxNewTokens: 4 },
+      onToken
+    )
+  ).toThrow(expect.objectContaining({ code: 'INVALID_ARGUMENT' }));
+  expect(onToken).not.toHaveBeenCalled();
 });
 
 it.each<[JsonSchema, string, string]>([
