@@ -135,6 +135,53 @@ it.each<[JsonSchema, string, string]>([
   expect(mask(0)).toContain(eos);
 });
 
+it.each<JsonSchema>([
+  { prefixItems: [{ type: 'string' }, { type: 'number' }], items: false },
+  { prefixItems: [{ type: 'string' }, { type: 'number' }, false] },
+  {
+    prefixItems: [{ type: 'string' }, { type: 'number' }],
+    items: { $ref: '#/$defs/end' },
+    $defs: { end: false },
+  },
+])('masks a split comma after the final allowed tuple item under %j', async (schema) => {
+  const { start, eos } = await prepare(schema, ['["a"', ',', '1', ']']);
+  const mask = start();
+  expect(mask(0)).toContain(1);
+  expect(mask(0, 1)).toContain(2);
+  expect(mask(0, 1, 2)).toContain(3);
+  expect(mask(0, 1, 2)).not.toContain(1);
+  expect(mask(0, 1, 2, 3)).toEqual([eos]);
+});
+
+it.each<[JsonSchema, string, string]>([
+  [{ const: true }, 'true', 'false'],
+  [{ enum: [false, null] }, 'false', 'true'],
+  [{ const: null }, 'null', 'true'],
+])('masks forbidden literals at their first token under %j', async (schema, valid, forbidden) => {
+  const { start, eos } = await prepare(schema, [valid[0]!, valid.slice(1), forbidden.slice(0, -1)]);
+  const mask = start();
+  expect(mask()).toContain(0);
+  expect(mask()).not.toContain(2);
+  expect(mask(0)).toEqual([1]);
+  expect(mask(0, 1)).toEqual([eos]);
+});
+
+it('allows plain tokens in open keys and checks duplicate and forbidden names at close', async () => {
+  const { start, eos } = await prepare({ properties: { blocked: false } }, [
+    '{"first":0,"',
+    'first',
+    'blocked',
+    'new',
+    '":1}',
+  ]);
+  const mask = start();
+  expect(mask(0)).toEqual(expect.arrayContaining([1, 2, 3]));
+  expect(start()(0, 1)).not.toContain(4);
+  expect(start()(0, 2)).not.toContain(4);
+  expect(mask(0, 3)).toContain(4);
+  expect(mask(0, 3, 4)).toEqual([eos]);
+});
+
 it('checks recursive local references while emitting the nested value', async () => {
   const schema = {
     type: 'object',
@@ -191,6 +238,20 @@ const sentencePieceDecoder = {
     { type: 'Fuse' },
   ],
 };
+
+it('finishes a split UTF-8 sequence before allowing plain tokens in an open key', async () => {
+  const { start, eos } = await prepare(
+    { type: 'object' },
+    ['{"', '<0xF0>', '<0x9F>', '<0x98>', '<0x80>', 'x', '":1}'],
+    sentencePieceDecoder
+  );
+  const mask = start();
+  expect(mask(0)).toEqual(expect.arrayContaining([1, 5]));
+  expect(mask(0, 1)).toContain(2);
+  expect(mask(0, 1)).not.toContain(5);
+  expect(mask(0, 1, 2, 3, 4)).toEqual(expect.arrayContaining([5, 6]));
+  expect(mask(0, 1, 2, 3, 4, 6)).toEqual([eos]);
+});
 
 it('preserves duplicate byte pieces and handles SentencePiece byte fallback', async () => {
   const { start, eos } = await prepare(

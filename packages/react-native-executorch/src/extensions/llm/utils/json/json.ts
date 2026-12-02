@@ -271,7 +271,6 @@ type JsonState = {
   stringPending?: number;
   text?: string;
   literal?: string;
-  literalValue?: null | boolean;
   index?: number;
   highSurrogate?: number;
 };
@@ -352,14 +351,13 @@ export function createJsonMatcher(input: JsonSchema) {
   };
 
   function stringCapacity(state: JsonState): number | undefined {
-    if (
-      state.mode !== 'string' ||
-      state.highSurrogate !== undefined ||
-      finiteStringValues(state.schema) !== null
-    ) {
+    if (state.highSurrogate !== undefined || (state.stringPending ?? 0) !== 0) {
       return undefined;
     }
-    if ((state.stringPending ?? 0) !== 0) return undefined;
+    if (state.mode === 'key-string') {
+      return availableObjectKeys(topObject(state)) === null ? Infinity : undefined;
+    }
+    if (state.mode !== 'string' || finiteStringValues(state.schema) !== null) return undefined;
 
     const maximum = directStringMaxLength(state.schema);
     if (maximum === undefined) return Infinity;
@@ -445,14 +443,10 @@ export function createJsonMatcher(input: JsonSchema) {
         ],
       };
     }
-    if (byte === 0x74) {
-      return { ...state, mode: 'literal', schema, literal: 'true', literalValue: true, index: 1 };
-    }
-    if (byte === 0x66) {
-      return { ...state, mode: 'literal', schema, literal: 'false', literalValue: false, index: 1 };
-    }
-    if (byte === 0x6e) {
-      return { ...state, mode: 'literal', schema, literal: 'null', literalValue: null, index: 1 };
+    if (kind === 'boolean' || kind === 'null') {
+      const node: Scalar = kind === 'null' ? { kind, value: null } : { kind, value: byte === 0x74 };
+      if (!allowsScalar(schema, node)) return DEAD;
+      return { ...state, mode: 'literal', schema, literal: String(node.value), index: 1 };
     }
     const text = String.fromCharCode(byte);
     if (!numericPrefixViable(schema, text)) return DEAD;
@@ -601,11 +595,7 @@ export function createJsonMatcher(input: JsonSchema) {
     const literal = state.literal!;
     if (byte !== literal.charCodeAt(index)) return DEAD;
     if (index + 1 < literal.length) return { ...state, index: index + 1 };
-    const node: Scalar =
-      state.literalValue === null
-        ? { kind: 'null', value: null }
-        : { kind: 'boolean', value: state.literalValue! };
-    return completeValue(state, node);
+    return completeValue(state);
   }
 
   function numberByte(state: JsonState, byte: number): JsonState {
@@ -924,9 +914,9 @@ export function createJsonMatcher(input: JsonSchema) {
       return byte === 0x2c && objectCanAddProperty(frame) ? { ...state, mode: 'object-key' } : DEAD;
     }
     if (byte === 0x5d) return closeArray(state);
-    return byte === 0x2c && !exceedsMaxItems(frame)
-      ? { ...state, mode: 'array-value', schema: itemSchema(frame.schema, frame.length) }
-      : DEAD;
+    if (byte !== 0x2c || exceedsMaxItems(frame)) return DEAD;
+    const schema = resolveSchema(itemSchema(frame.schema, frame.length));
+    return schema === false ? DEAD : { ...state, mode: 'array-value', schema };
   }
 
   function closeObject(state: JsonState): JsonState {
@@ -957,10 +947,15 @@ export function createJsonMatcher(input: JsonSchema) {
   }
 
   function selectSchema(schema: Schema, kind: Kind): Schema | null {
+    schema = resolveSchema(schema);
+    return schema === true || (isRecord(schema) && allowsKind(schema, kind)) ? schema : null;
+  }
+
+  function resolveSchema(schema: Schema): Schema {
     while (isRecord(schema) && typeof schema.$ref === 'string') {
       schema = resolveReference(input, schema.$ref);
     }
-    return schema === true || (isRecord(schema) && allowsKind(schema, kind)) ? schema : null;
+    return schema;
   }
 
   function propertySchema(schema: Schema, key: string): Schema | null {
