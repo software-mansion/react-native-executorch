@@ -38,6 +38,7 @@ import {
   createResourceScope,
   defaultWorkletRuntime,
   llm as llmApi,
+  nlp as nlpApi,
   wrapAsync,
   type LLMModel,
   type LLMTranslator,
@@ -64,6 +65,7 @@ import {
   TRANSLATION_TEXT,
   TTS_TEXT,
 } from './inputs';
+import type { SuiteName } from './config';
 import type { RegistryVariant } from './registry';
 
 const VAD_WAVEFORM = syntheticWaveform(10, FSMN_VAD_SAMPLE_RATE_HZ);
@@ -394,6 +396,134 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
 
 const llm = llmDriver();
 
+type LLMRewindInstance = LLMBenchmarkInstance & {
+  readonly tokenizer: nlpApi.Tokenizer;
+  readonly modalities: readonly llmApi.Modality[];
+};
+
+function llmRewindDriver(): Driver<LLMRewindInstance> {
+  let lastRun: Record<string, number> | undefined;
+  return {
+    create: async (config: LLMModel) => {
+      const scope = createResourceScope();
+      try {
+        const instance = scope.track(await llm.create(config));
+        const tokenizer = scope.track(
+          await wrapAsync(nlpApi.loadTokenizer, defaultWorkletRuntime)(config.tokenizerPath)
+        );
+        return {
+          ...instance,
+          tokenizer,
+          modalities: config.modalities ?? [],
+          dispose: scope.dispose,
+        };
+      } catch (error) {
+        scope.dispose();
+        throw error;
+      }
+    },
+    mode: 'async',
+    runAsync:
+      ({ runner, tokenizer, preprocessor, modalities }) =>
+      async () => {
+        lastRun = undefined;
+        const content: llmApi.ChatMessageContent = [
+          ...modalities.map(
+            (kind): llmApi.ChatMediaInput =>
+              kind === 'image'
+                ? { kind, image: IMAGE_512 }
+                : { kind, audio: syntheticWaveform(2, 16_000) }
+          ),
+          'Describe the input in a few words.',
+        ];
+        const prompt = preprocessor.process([{ role: 'user', content }], 1);
+        try {
+          lastRun = await wrapAsync((input: llmApi.Prompt) => {
+            'worklet';
+            const sample = () => {
+              const output: string[] = [];
+              const stats = runner.generate(
+                ' Write one more detail.',
+                { maxNewTokens: 16, temperature: 0, ignoreEos: true },
+                (token) => output.push(token)
+              );
+              if (stats.numTokens !== 16 || output.length === 0) {
+                throw new Error('Expected sixteen generated tokens');
+              }
+              return JSON.stringify(output);
+            };
+
+            runner.reset();
+            const empty = runner.getKVCacheState();
+            runner.prefill(input);
+            const saved = runner.getKVCacheState();
+            if (empty.pos !== 0 || saved.pos === 0 || saved.maxContextLen !== empty.maxContextLen) {
+              throw new Error('Cache position or capacity changed unexpectedly during prefill');
+            }
+            const first = sample();
+
+            const remaining = runner.getKVCacheState().remainingTokens;
+            const budget = Math.min(1280, remaining);
+            if (budget < 64) throw new Error('Insufficient context for the rewind check');
+
+            const sentence = ' The model can read this sentence.';
+            let lower = 1;
+            let upper = budget;
+            let stretch = '';
+            while (lower <= upper) {
+              const repeats = Math.floor((lower + upper) / 2);
+              const candidate = sentence.repeat(repeats);
+              if (tokenizer.encode(candidate).length <= budget) {
+                stretch = candidate;
+                lower = repeats + 1;
+              } else {
+                upper = repeats - 1;
+              }
+            }
+            const added = runner.prefill(stretch).numTokens;
+            const advanced = runner.getKVCacheState();
+            if (advanced.pos - saved.pos <= Math.min(1024, budget - 16) || added > budget) {
+              throw new Error('The divergent prefill did not fill the expected cache span');
+            }
+            runner.reset(saved.pos);
+            const rewound = runner.getKVCacheState();
+            if (
+              rewound.pos !== saved.pos ||
+              rewound.remainingTokens !== saved.remainingTokens ||
+              rewound.maxContextLen !== saved.maxContextLen
+            ) {
+              throw new Error('Rewind did not restore the expected cache state');
+            }
+            if (sample() !== first) throw new Error('Decoded pieces changed after rewind');
+
+            runner.reset();
+            const reset = runner.getKVCacheState();
+            if (reset.pos !== 0 || reset.remainingTokens !== empty.remainingTokens) {
+              throw new Error('Full reset left an occupied cache or changed its capacity');
+            }
+            runner.prefill(input);
+            if (sample() !== first) throw new Error('Decoded pieces changed after a full reset');
+
+            return {
+              cacheCapacity: saved.maxContextLen,
+              savedPosition: saved.pos,
+              advancedPosition: advanced.pos,
+              rewoundTokens: advanced.pos - saved.pos,
+              generatedTokens: 16,
+            };
+          }, defaultWorkletRuntime)(prompt);
+          return lastRun.rewoundTokens!;
+        } finally {
+          preprocessor.clear();
+        }
+      },
+    detail: () => lastRun,
+    note: 'Deterministic replay after divergent prefill, partial rewind and full reset. Actual media is used for multimodal variants.',
+  };
+}
+
+const llmRewind = llmRewindDriver();
+
 type TranslationLanguages = Parameters<MarianTranslator['translateWorklet']>[1];
 type MarianInstance = MarianTranslator & { readonly languages: TranslationLanguages };
 
@@ -468,11 +598,13 @@ const BY_TASK_AND_MODEL: Readonly<Record<string, Readonly<Record<string, Driver>
 /**
  * Resolves the driver for a variant.
  * @param variant The registry variant to benchmark.
+ * @param suite The workload to run.
  * @returns Its driver, or null when the task has none — `tokenizer` is a
  * registry entry but not a model, and a task added to the registry without a
  * driver here is reported as skipped rather than silently dropped.
  */
-export function driverFor(variant: RegistryVariant): Driver | null {
+export function driverFor(variant: RegistryVariant, suite?: SuiteName): Driver | null {
+  if (suite === 'llm-rewind' && variant.task === 'llm') return llmRewind;
   const byModel = BY_TASK_AND_MODEL[variant.task];
   if (byModel) {
     const family = variant.model.split('.')[0]!;

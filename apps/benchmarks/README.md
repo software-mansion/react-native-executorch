@@ -61,7 +61,7 @@ recorded as an error and the app is relaunched to carry on from the next one.
 To drive the app yourself, pass `--no-launch` and the script prints the
 environment to start it with.
 
-Options: `--suite quick|full|everything`, `--only <ids>`, `--tasks <names>`,
+Options: `--suite quick|full|everything|llm-rewind`, `--only <ids>`, `--tasks <names>`,
 `--backends <tags>`, `--order registry|size`, `--repeats N`, `--max-temp-c C`,
 `--gate-timeout-s N`, `--max-bytes N`, `--keep-models`, `--iterations N`,
 `--warmup N`, `--load-iterations N`, `--memory-iterations N`, `--no-memory`,
@@ -72,6 +72,21 @@ default; see Clocks), `--url-map <json|file>`.
 `--url-map` measures a local `.pte` on the published one's code path: a JSON
 object of `{"<substring of the published URL>": "<replacement URL>"}`. It is
 recorded with the run, so such a run is never mistaken for a registry one.
+
+## LLM rewind checks
+
+```bash
+yarn bench --platform android --suite llm-rewind --order size --iterations 1 \
+  --warmup 0 --load-iterations 1 --no-memory
+```
+
+This suite checks determinism across supported LLM variants. It saves the cache
+position after a chat prompt, generates 16 greedy tokens, prefills a different
+continuation of up to 1,280 tokens, and rewinds to the saved position. It
+compares the replay and a fresh run after a full reset against the original
+output. Multimodal variants use synthetic image or audio input. Use `--only`
+to rerun individual variants. The suite records the saved position, rewind
+distance and cache capacity.
 
 ## Several devices at once
 

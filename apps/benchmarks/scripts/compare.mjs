@@ -331,10 +331,11 @@ function main() {
   // A pinned run executes at roughly 2 GHz and an unpinned one boosts past 3.4,
   // so diffing across the two measures the clock rather than the change. A
   // debug build runs everything outside `execute` an order of magnitude slow.
-  // Both are hard stops.
+  // A different workload also invalidates the comparison.
   for (const [name, pick] of [
     ['CPU clock pinning', (report) => (report.clocksPinned ? 'pinned' : 'unpinned')],
     ['build type', (report) => report.buildType ?? 'unknown'],
+    ['workload', (report) => report.settings?.workload ?? 'standard'],
   ]) {
     if (pick(baseline) !== pick(current)) {
       console.error(
