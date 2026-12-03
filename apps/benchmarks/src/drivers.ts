@@ -401,6 +401,13 @@ type LLMRewindInstance = LLMBenchmarkInstance & {
   readonly modalities: readonly llmApi.Modality[];
 };
 
+const LLM_REWIND_GENERATED_TOKENS = 16;
+const LLM_REWIND_MAX_PREFILL_TOKENS = 1_280;
+const LLM_REWIND_MIN_PREFILL_BUDGET = 64;
+const LLM_REWIND_TARGET_DISTANCE = 1_024;
+const LLM_REWIND_PREFILL_MARGIN = 16;
+const LLM_REWIND_AUDIO_SAMPLE_RATE = 16_000;
+
 function llmRewindDriver(): Driver<LLMRewindInstance> {
   let lastRun: Record<string, number> | undefined;
   return {
@@ -432,7 +439,7 @@ function llmRewindDriver(): Driver<LLMRewindInstance> {
             (kind): llmApi.ChatMediaInput =>
               kind === 'image'
                 ? { kind, image: IMAGE_512 }
-                : { kind, audio: syntheticWaveform(2, 16_000) }
+                : { kind, audio: syntheticWaveform(2, LLM_REWIND_AUDIO_SAMPLE_RATE) }
           ),
           'Describe the input in a few words.',
         ];
@@ -444,11 +451,11 @@ function llmRewindDriver(): Driver<LLMRewindInstance> {
               const output: string[] = [];
               const stats = runner.generate(
                 ' Write one more detail.',
-                { maxNewTokens: 16, temperature: 0, ignoreEos: true },
+                { maxNewTokens: LLM_REWIND_GENERATED_TOKENS, temperature: 0, ignoreEos: true },
                 (token) => output.push(token)
               );
-              if (stats.numTokens !== 16 || output.length === 0) {
-                throw new Error('Expected sixteen generated tokens');
+              if (stats.numTokens !== LLM_REWIND_GENERATED_TOKENS || output.length === 0) {
+                throw new Error(`Expected ${LLM_REWIND_GENERATED_TOKENS} generated tokens`);
               }
               return JSON.stringify(output);
             };
@@ -463,8 +470,10 @@ function llmRewindDriver(): Driver<LLMRewindInstance> {
             const first = sample();
 
             const remaining = runner.getKVCacheState().remainingTokens;
-            const budget = Math.min(1280, remaining);
-            if (budget < 64) throw new Error('Insufficient context for the rewind check');
+            const budget = Math.min(LLM_REWIND_MAX_PREFILL_TOKENS, remaining);
+            if (budget < LLM_REWIND_MIN_PREFILL_BUDGET) {
+              throw new Error('Insufficient context for the rewind check');
+            }
 
             const sentence = ' The model can read this sentence.';
             let lower = 1;
@@ -482,7 +491,11 @@ function llmRewindDriver(): Driver<LLMRewindInstance> {
             }
             const added = runner.prefill(stretch).numTokens;
             const advanced = runner.getKVCacheState();
-            if (advanced.pos - saved.pos <= Math.min(1024, budget - 16) || added > budget) {
+            const targetDistance = Math.min(
+              LLM_REWIND_TARGET_DISTANCE,
+              budget - LLM_REWIND_PREFILL_MARGIN
+            );
+            if (advanced.pos - saved.pos <= targetDistance || added > budget) {
               throw new Error('The divergent prefill did not fill the expected cache span');
             }
             runner.reset(saved.pos);
@@ -509,7 +522,7 @@ function llmRewindDriver(): Driver<LLMRewindInstance> {
               savedPosition: saved.pos,
               advancedPosition: advanced.pos,
               rewoundTokens: advanced.pos - saved.pos,
-              generatedTokens: 16,
+              generatedTokens: LLM_REWIND_GENERATED_TOKENS,
             };
           }, defaultWorkletRuntime)(prompt);
           return lastRun.rewoundTokens!;
@@ -518,7 +531,7 @@ function llmRewindDriver(): Driver<LLMRewindInstance> {
         }
       },
     detail: () => lastRun,
-    note: 'Deterministic replay after divergent prefill, partial rewind and full reset. Actual media is used for multimodal variants.',
+    note: 'Deterministic replay after divergent prefill, partial rewind and full reset. Multimodal variants use synthetic images or audio.',
   };
 }
 

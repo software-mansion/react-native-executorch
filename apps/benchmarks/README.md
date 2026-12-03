@@ -83,10 +83,16 @@ yarn bench --platform android --suite llm-rewind --order size --iterations 1 \
 This suite checks determinism across supported LLM variants. It saves the cache
 position after a chat prompt, generates 16 greedy tokens, prefills a different
 continuation of up to 1,280 tokens, and rewinds to the saved position. It
-compares the replay and a fresh run after a full reset against the original
-output. Multimodal variants use synthetic image or audio input. Use `--only`
+compares the decoded pieces from both resets with the original output.
+Multimodal variants use synthetic image or audio input. Use `--only`
 to rerun individual variants. The suite records the saved position, rewind
 distance and cache capacity.
+
+The long continuation deliberately crosses cache windows such as Gemma 4's
+512-token sliding window. Older exports can lose the state needed to resume
+from the saved position. Use the ExecuTorch 1.6 runtime and `v0.11.1` model assets
+from [#1641](https://github.com/software-mansion/react-native-executorch/pull/1641)
+to verify the rewind fixes.
 
 ## Several devices at once
 
