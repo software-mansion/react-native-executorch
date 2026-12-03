@@ -27035,6 +27035,18 @@
       "main"
     ]
   },
+  "/react-native-executorch/docs/next/api-reference/react-native-executorch/namespaces/llm/functions/compileJsonSchemaConstraints": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
   "/react-native-executorch/docs/next/api-reference/react-native-executorch/namespaces/llm/functions/createChatPreprocessor": {
     "shouldDisplay": true,
     "hasMarkdown": false,
@@ -27144,6 +27156,18 @@
     ]
   },
   "/react-native-executorch/docs/next/api-reference/react-native-executorch/namespaces/llm/type-aliases/DryConfig": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
+  "/react-native-executorch/docs/next/api-reference/react-native-executorch/namespaces/llm/type-aliases/JsonSchema": {
     "shouldDisplay": true,
     "hasMarkdown": false,
     "contentSelectors": [
