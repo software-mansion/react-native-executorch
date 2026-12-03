@@ -320,7 +320,8 @@ each variant to the driver for its task in `src/drivers.ts`.
 That split is what keeps the suite honest at this scale. A variant added to the
 registry is benchmarked without touching the harness; a variant removed stops
 being benchmarked the same way; and a task added with no driver is reported as
-`skipped` with that reason rather than silently disappearing. Hand-listing
+`skipped` with that reason rather than silently disappearing. `yarn test`, which CI runs,
+also fails on any published variant with no driver or an unknown backend key. Hand-listing
 hundreds of variants would guarantee the list went stale, and a model that is quietly never
 measured is the exact failure this harness exists to prevent.
 

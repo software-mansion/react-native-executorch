@@ -6090,11 +6090,13 @@ __metadata:
   dependencies:
     "@babel/core": "npm:^7.29.7"
     "@react-native/metro-config": "npm:^0.86.0"
+    "@types/jest": "npm:^29.5.14"
     "@types/react": "npm:~19.2.0"
     babel-preset-expo: "npm:~57.0.15"
     expo: "npm:~57.0.28"
     expo-build-properties: "npm:~57.0.22"
     expo-keep-awake: "npm:~57.0.2"
+    jest: "npm:^29.7.0"
     jpeg-js: "npm:^0.4.4"
     react: "npm:19.2.3"
     react-native: "npm:0.86.3"

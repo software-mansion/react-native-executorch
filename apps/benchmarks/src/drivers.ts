@@ -29,6 +29,7 @@ import {
   createObjectDetector,
   createPaddleOcr,
   createPrivacyFilter,
+  createReverbTextToSpeech,
   createSdxsTextToImage,
   createSemanticSegmenter,
   createStyleTransfer,
@@ -443,6 +444,26 @@ const kokoroTts: Driver = {
   note: 'timed on the RN thread; includes per-chunk thread hops',
 };
 
+const reverbTts: Driver = {
+  create: async (config) => {
+    const tts = await createReverbTextToSpeech<string>(config);
+    const voice = firstVoice(config.voices);
+    return {
+      dispose: tts.dispose,
+      synthesize: () => tts.synthesize(TTS_TEXT, { voice, language: 'en' }),
+      voice,
+    };
+  },
+  mode: 'async',
+  runAsync: (instance) => async () => {
+    let samples = 0;
+    for await (const chunk of instance.synthesize()) samples += chunk.audio.length;
+    return samples;
+  },
+  quality: ttsQuality,
+  note: 'timed on the RN thread; includes per-chunk thread hops',
+};
+
 type LLMBenchmarkInstance = Disposable & {
   readonly runner: llmApi.LLMRunner;
   readonly preprocessor: llmApi.ChatPreprocessor;
@@ -614,7 +635,7 @@ const BY_TASK: Readonly<Record<string, Driver>> = {
  * (translation), share a registry category but not an API.
  */
 const BY_TASK_AND_MODEL: Readonly<Record<string, Readonly<Record<string, Driver>>>> = {
-  textToSpeech: { SUPERTONIC: supertonicTts, KOKORO: kokoroTts },
+  textToSpeech: { SUPERTONIC: supertonicTts, KOKORO: kokoroTts, REVERB: reverbTts },
   speechToText: { WHISPER: speechToText, QWEN3_ASR: qwen3AsrSpeechToText },
   translation: {
     OPUS_MT_EN_DE: marianTranslation,
