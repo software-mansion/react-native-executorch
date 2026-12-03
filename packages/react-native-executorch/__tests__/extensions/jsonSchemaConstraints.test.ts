@@ -89,6 +89,12 @@ it('reserves runner stop IDs for completion even when their bytes could extend t
   expect(callback({ generatedTokens: Int32Array.of(0, 2, 0) })!.allowedTokens).toEqual(
     Int32Array.of(eos)
   );
+  expect(() => callback({ generatedTokens: new Int32Array(), stopTokenIds: [] })).toThrow(
+    expect.objectContaining({
+      code: 'INVALID_ARGUMENT',
+      message: expect.stringContaining('the model to define at least one stop token'),
+    })
+  );
 });
 
 it('stops the runner with the model EOS when it differs from the tokenizer EOS', async () => {
@@ -117,7 +123,12 @@ it('stops the runner with the model EOS when it differs from the tokenizer EOS',
       { constraints: compiled.forGeneration(), ignoreEos: true, maxNewTokens: 4 },
       onToken
     )
-  ).toThrow(expect.objectContaining({ code: 'INVALID_ARGUMENT' }));
+  ).toThrow(
+    expect.objectContaining({
+      code: 'INVALID_ARGUMENT',
+      message: expect.stringContaining('ignoreEos to be off'),
+    })
+  );
   expect(onToken).not.toHaveBeenCalled();
 });
 
@@ -180,6 +191,60 @@ it('allows plain tokens in open keys and checks duplicate and forbidden names at
   expect(start()(0, 2)).not.toContain(4);
   expect(mask(0, 3)).toContain(4);
   expect(mask(0, 3, 4)).toEqual([eos]);
+});
+
+it.each([false, true])(
+  'masks impossible optional property values with additionalProperties: %s',
+  async (open) => {
+    const { start, eos } = await prepare(
+      {
+        type: 'object',
+        properties: { a: { type: 'string', minLength: 3, maxLength: 1 }, b: { type: 'number' } },
+        required: ['b'],
+        additionalProperties: open,
+      },
+      ['{"', 'a', 'b', '":1}']
+    );
+    const mask = start();
+    expect(mask(0)).toContain(2);
+    if (open) {
+      expect(mask(0)).toContain(1);
+      expect(mask(0, 1)).not.toContain(3);
+    } else {
+      expect(mask(0)).not.toContain(1);
+    }
+    expect(start()(0, 2, 3)).toEqual([eos]);
+  }
+);
+
+it.each<[JsonSchema, string]>([
+  [{ type: ['string', 'null'], minLength: 3, maxLength: 1 }, '"'],
+  [{ type: ['object', 'null'], required: ['x'], additionalProperties: false }, '{'],
+])('masks only the impossible value type under %j', async (schema, impossible) => {
+  const { start } = await prepare(schema, ['null', impossible]);
+  expect(start()()).toEqual([0]);
+});
+
+it('rejects a closed object schema whose required key is undeclared', async () => {
+  await expect(
+    compileJsonSchemaConstraints(
+      { type: 'object', additionalProperties: false, required: ['x'] },
+      paths
+    )
+  ).rejects.toMatchObject({
+    code: 'INVALID_ARGUMENT',
+    message: expect.stringContaining('no possible value type'),
+  });
+});
+
+it('masks a comma before a tuple item with contradictory string lengths', async () => {
+  const { start } = await prepare(
+    { prefixItems: [{ type: 'number' }, { type: 'string', minLength: 3, maxLength: 1 }] },
+    ['[1', ',', ']']
+  );
+  const mask = start();
+  expect(mask()).toEqual([0]);
+  expect(mask(0)).toEqual([2]);
 });
 
 it('checks recursive local references while emitting the nested value', async () => {

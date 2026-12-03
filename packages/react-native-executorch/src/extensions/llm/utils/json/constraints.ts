@@ -26,7 +26,8 @@ export type JsonSchema = boolean | { readonly [keyword: string]: JsonValue };
  * @param schema The JSON Schema document.
  * @param options Local tokenizer and tokenizer configuration paths.
  * @returns Compiled constraints whose `forGeneration()` method creates a fresh sampling callback.
- * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` for unsupported schemas or decoders
+ * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` for unsupported schemas, schemas
+ * with contradictory type constraints, or unsupported decoders
  * or `LOAD_FAILED` for invalid tokenizer files.
  */
 export async function compileJsonSchemaConstraints(
@@ -99,7 +100,7 @@ function createSchemaCursor(schema: JsonSchema, tokens: TokenTable): SamplingCon
     if (stopTokenIds.length === 0) {
       throw RnExecuTorchError(
         'INVALID_ARGUMENT',
-        'Structured generation requires an active stop token. Leave ignoreEos off.'
+        'Structured generation requires ignoreEos to be off and the model to define at least one stop token.'
       );
     }
 

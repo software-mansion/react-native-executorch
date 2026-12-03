@@ -22,6 +22,17 @@ const cases: [string, JsonSchema, string, string][] = [
     '{"\\ud83d\\ude00":true}',
     '{"\\ud83e',
   ],
+  [
+    'contradictory optional property',
+    {
+      type: 'object',
+      properties: { a: { type: 'string', minLength: 3, maxLength: 1 }, b: { type: 'number' } },
+      required: ['b'],
+      additionalProperties: false,
+    },
+    '{"b":1}',
+    '{"a',
+  ],
 ];
 
 let engine: typeof JsonEngine;

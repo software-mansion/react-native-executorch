@@ -338,6 +338,7 @@ export function createJsonMatcher(input: JsonSchema) {
 
   const objectKeyCache = new WeakMap<ObjectFrame, readonly EncodedString[] | null>();
   const finiteStringCache = new WeakMap<object, readonly EncodedString[] | null>();
+  const valueKinds: readonly Kind[] = ['string', 'number', 'boolean', 'null', 'object', 'array'];
 
   const SIMPLE_ESCAPES: Record<number, string> = {
     0x22: '"',
@@ -580,7 +581,7 @@ export function createJsonMatcher(input: JsonSchema) {
     const candidates = availableObjectKeys(frame);
     if (candidates !== null && !candidates.some(({ value }) => value === key)) return DEAD;
     const childSchema = propertySchema(frame.schema, key);
-    if (childSchema === null) return DEAD;
+    if (childSchema === null || !hasPossibleValueKind(childSchema)) return DEAD;
     return {
       ...state,
       mode: 'colon',
@@ -916,7 +917,7 @@ export function createJsonMatcher(input: JsonSchema) {
     if (byte === 0x5d) return closeArray(state);
     if (byte !== 0x2c || exceedsMaxItems(frame)) return DEAD;
     const schema = resolveSchema(itemSchema(frame.schema, frame.length));
-    return schema === false ? DEAD : { ...state, mode: 'array-value', schema };
+    return hasPossibleValueKind(schema) ? { ...state, mode: 'array-value', schema } : DEAD;
   }
 
   function closeObject(state: JsonState): JsonState {
@@ -949,6 +950,13 @@ export function createJsonMatcher(input: JsonSchema) {
   function selectSchema(schema: Schema, kind: Kind): Schema | null {
     schema = resolveSchema(schema);
     return schema === true || (isRecord(schema) && allowsKind(schema, kind)) ? schema : null;
+  }
+
+  function hasPossibleValueKind(schema: Schema): boolean {
+    schema = resolveSchema(schema);
+    return (
+      schema === true || (isRecord(schema) && valueKinds.some((kind) => allowsKind(schema, kind)))
+    );
   }
 
   function resolveSchema(schema: Schema): Schema {
@@ -1001,14 +1009,20 @@ export function createJsonMatcher(input: JsonSchema) {
     } else if (missing.length === slots) {
       // Each remaining slot is needed by a required key.
       names = missing;
-    } else if (schema.additionalProperties === false) {
+    } else if (
+      isSchema(schema.additionalProperties) &&
+      !hasPossibleValueKind(schema.additionalProperties)
+    ) {
       names = Object.keys(isRecord(schema.properties) ? schema.properties : {}).filter(
         (key) => !seen.has(key)
       );
     }
     const keys =
       names
-        ?.filter((key) => propertySchema(schema, key) !== null)
+        ?.filter((key) => {
+          const child = propertySchema(schema, key);
+          return child !== null && hasPossibleValueKind(child);
+        })
         .map((value) => ({ value, bytes: encoder.encode(value) })) ?? null;
     objectKeyCache.set(frame, keys);
     return keys;
@@ -1264,6 +1278,24 @@ export function createJsonMatcher(input: JsonSchema) {
     ) {
       return false;
     }
+    if (
+      kind === 'string' &&
+      typeof schema.minLength === 'number' &&
+      typeof schema.maxLength === 'number' &&
+      schema.minLength > schema.maxLength
+    ) {
+      return false;
+    }
+    if (
+      kind === 'object' &&
+      Array.isArray(schema.required) &&
+      schema.required.some((key) => {
+        const child = propertySchema(schema, key);
+        return child === null || resolveSchema(child) === false;
+      })
+    ) {
+      return false;
+    }
     if (schema.type === undefined) return true;
     const types = Array.isArray(schema.type) ? schema.type : [schema.type];
     return (
@@ -1351,6 +1383,7 @@ export function createJsonMatcher(input: JsonSchema) {
 
   return {
     initial: { mode: 'value', schema: input, stack: [] } as JsonState,
+    hasPossibleValueKind,
     transition,
     viable: (state: JsonState) => state !== DEAD,
     accepting: isAccepting,
@@ -1534,4 +1567,7 @@ export function validateJsonSchema(input: JsonSchema): void {
   }
 
   checkSchema(input, '$');
+  if (isRecord(input) && !createJsonMatcher(input).hasPossibleValueKind(input)) {
+    throw new TypeError('The JSON Schema has no possible value type.');
+  }
 }
