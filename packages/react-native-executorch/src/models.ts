@@ -210,8 +210,7 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
 // Every model currently resolves through VERSION_TAG, the latest published
-// stable tag, except models first published for 1.0 (LFM3), which resolve
-// through NEXT_VERSION_TAG. Re-exported models move over to it as well.
+// stable tag, except models first published under NEXT_VERSION_TAG.
 const VERSION_TAG = 'resolve/v0.11.1';
 const NEXT_VERSION_TAG = 'resolve/v1.0.0';
 
@@ -2416,7 +2415,7 @@ const LFM2_5_VL_1_6B_MLX_INT8: LLMModel = {
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 
-const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${NEXT_VERSION_TAG}`;
+const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}`;
 
 const LFM3_1_7B_XNNPACK_8DA4W: LLMModel = {
   modelPath: `${LFM3_BASE_URL}/1_7b/xnnpack/lfm_3_1_7b_xnnpack_8da4w.pte`,
@@ -2424,12 +2423,12 @@ const LFM3_1_7B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${LFM3_BASE_URL}/1_7b/tokenizer_config.json`,
 };
 const LFM3_1_7B_MLX_INT4: LLMModel = {
-  modelPath: `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}/1_7b/mlx/lfm_3_1_7b_mlx_int4.pte`,
+  modelPath: `${LFM3_BASE_URL}/1_7b/mlx/lfm_3_1_7b_mlx_int4.pte`,
   tokenizerPath: `${LFM3_BASE_URL}/1_7b/tokenizer.json`,
   tokenizerConfigPath: `${LFM3_BASE_URL}/1_7b/tokenizer_config.json`,
 };
 const LFM3_1_7B_MLX_INT8: LLMModel = {
-  modelPath: `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}/1_7b/mlx/lfm_3_1_7b_mlx_int8.pte`,
+  modelPath: `${LFM3_BASE_URL}/1_7b/mlx/lfm_3_1_7b_mlx_int8.pte`,
   tokenizerPath: `${LFM3_BASE_URL}/1_7b/tokenizer.json`,
   tokenizerConfigPath: `${LFM3_BASE_URL}/1_7b/tokenizer_config.json`,
 };
@@ -2453,14 +2452,14 @@ const LFM3_VL_2B_XNNPACK_8DA4W: LLMModel = {
   preprocessorConfig: LFM3_VL_PREPROCESSOR_CONFIG,
 };
 const LFM3_VL_2B_MLX_INT4: LLMModel = {
-  modelPath: `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}/vl_2b/mlx/lfm_3_vl_2b_mlx_int4.pte`,
+  modelPath: `${LFM3_BASE_URL}/vl_2b/mlx/lfm_3_vl_2b_mlx_int4.pte`,
   tokenizerPath: `${LFM3_BASE_URL}/vl_2b/tokenizer.json`,
   tokenizerConfigPath: `${LFM3_BASE_URL}/vl_2b/tokenizer_config.json`,
   modalities: ['image'],
   preprocessorConfig: LFM3_VL_PREPROCESSOR_CONFIG,
 };
 const LFM3_VL_2B_MLX_INT8: LLMModel = {
-  modelPath: `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}/vl_2b/mlx/lfm_3_vl_2b_mlx_int8.pte`,
+  modelPath: `${LFM3_BASE_URL}/vl_2b/mlx/lfm_3_vl_2b_mlx_int8.pte`,
   tokenizerPath: `${LFM3_BASE_URL}/vl_2b/tokenizer.json`,
   tokenizerConfigPath: `${LFM3_BASE_URL}/vl_2b/tokenizer_config.json`,
   modalities: ['image'],
@@ -2482,14 +2481,14 @@ const LFM3_AUDIO_2B_XNNPACK_8DA4W: LLMModel = {
   preprocessorConfig: LFM3_AUDIO_PREPROCESSOR_CONFIG,
 };
 const LFM3_AUDIO_2B_MLX_INT4: LLMModel = {
-  modelPath: `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}/audio_2b/mlx/lfm_3_audio_2b_mlx_int4.pte`,
+  modelPath: `${LFM3_BASE_URL}/audio_2b/mlx/lfm_3_audio_2b_mlx_int4.pte`,
   tokenizerPath: `${LFM3_BASE_URL}/audio_2b/tokenizer.json`,
   tokenizerConfigPath: `${LFM3_BASE_URL}/audio_2b/tokenizer_config.json`,
   modalities: ['audio'],
   preprocessorConfig: LFM3_AUDIO_PREPROCESSOR_CONFIG,
 };
 const LFM3_AUDIO_2B_MLX_INT8: LLMModel = {
-  modelPath: `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}/audio_2b/mlx/lfm_3_audio_2b_mlx_int8.pte`,
+  modelPath: `${LFM3_BASE_URL}/audio_2b/mlx/lfm_3_audio_2b_mlx_int8.pte`,
   tokenizerPath: `${LFM3_BASE_URL}/audio_2b/tokenizer.json`,
   tokenizerConfigPath: `${LFM3_BASE_URL}/audio_2b/tokenizer_config.json`,
   modalities: ['audio'],
