@@ -69,11 +69,11 @@ it('retains the cursor between samples and starts fresh for the next generation'
   const afterQuote = first(prefix)!.allowedTokens!;
   expect(Array.from(afterQuote)).toEqual([1]);
   expect(Array.from(second(initial)!.allowedTokens!)).toEqual([0]);
-  expect(first(prefix)!.allowedTokens).toBe(afterQuote);
+  expect(first(prefix)!.allowedTokens).toEqual(afterQuote);
   expect(first({ generatedTokens: Int32Array.of(0, 1, 0) })!.allowedTokens).toContain(eos);
   const reset = first(initial)!.allowedTokens!;
   expect(Array.from(reset)).toEqual([0]);
-  expect(first(initial)!.allowedTokens).toBe(reset);
+  expect(first(initial)!.allowedTokens).toEqual(reset);
 });
 
 it('reserves runner stop IDs for completion even when their bytes could extend the JSON', async () => {

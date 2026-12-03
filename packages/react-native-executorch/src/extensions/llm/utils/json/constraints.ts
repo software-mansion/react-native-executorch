@@ -68,7 +68,6 @@ function createSamplingCallback(document: string, tokens: TokenTable): SamplingC
 /**
  * The cursor records how many generated tokens it has consumed and the JSON matcher
  * state at that position. Each sampling call advances it through only the new tokens.
- * If the state matches the previous call, the callback reuses its allowed token IDs.
  *
  * To find valid next tokens, the callback walks the tokenizer’s byte trie depth-first,
  * starting at the root with the saved state. Each edge represents one byte. Tokens
@@ -92,9 +91,6 @@ function createSchemaCursor(schema: JsonSchema, tokens: TokenTable): SamplingCon
 
   let state = matcher.initial;
   let consumed = 0;
-  let lastState: typeof state | undefined;
-  let lastMask: Int32Array | undefined;
-  let lastStopTokenIds: readonly number[] | undefined;
 
   return ({ generatedTokens, stopTokenIds = fallbackStopTokenIds }) => {
     if (stopTokenIds.length === 0) {
@@ -123,10 +119,6 @@ function createSchemaCursor(schema: JsonSchema, tokens: TokenTable): SamplingCon
       if (!matcher.viable(state)) {
         throw RnExecuTorchError('EXECUTION_FAILED', 'Token violates the JSON schema.');
       }
-    }
-
-    if (lastState === state && lastStopTokenIds === stopTokenIds && lastMask) {
-      return { allowedTokens: lastMask };
     }
 
     const stopIds = new Set(stopTokenIds);
@@ -171,11 +163,6 @@ function createSchemaCursor(schema: JsonSchema, tokens: TokenTable): SamplingCon
       throw RnExecuTorchError('EXECUTION_FAILED', 'No token can continue this JSON document.');
     }
 
-    const allowedTokens = Int32Array.from(allowed);
-    lastState = state;
-    lastStopTokenIds = stopTokenIds;
-    lastMask = allowedTokens;
-
-    return { allowedTokens };
+    return { allowedTokens: Int32Array.from(allowed) };
   };
 }
