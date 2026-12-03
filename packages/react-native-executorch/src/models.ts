@@ -2053,7 +2053,7 @@ const KOKORO_ZH_COREML_FP32: KokoroTtsModel<KokoroZhVoice> = {
 
 // The backbone, tokenizer and voices live in the model's own repo, the one
 // registry repo without an -ExecuTorch name; the codec in the Higgs tokenizer's.
-const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${NEXT_VERSION_TAG}`;
+const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${VERSION_TAG}`;
 const REVERB_CODEC_ROOT = `${BASE_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${NEXT_VERSION_TAG}`;
 const REVERB_TOKENIZER = `${REVERB_ROOT}/model/tokenizer.json`;
 const REVERB_DEFAULT_VOICES = REVERB_DEFAULT_VOICE_NAMES.reduce(
