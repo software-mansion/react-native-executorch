@@ -13,6 +13,8 @@ import type { Tensor } from '../../core/tensor';
 export type SamplingContext = {
   /** All token ids emitted so far in the current generation call. */
   readonly generatedTokens: Int32Array;
+  /** Token IDs that stop this generation. An empty list means no automatic token stop. */
+  readonly stopTokenIds?: readonly number[];
 };
 
 /**
