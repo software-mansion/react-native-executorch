@@ -10,7 +10,8 @@
  *
  * Every driver feeds an input from `src/inputs.ts`, never a device photo or a
  * recorded clip, so a run on a Pixel and a run on an iPhone measure the same
- * work. See `BENCHMARK_SPEC.md`.
+ * work. See `BENCHMARK_SPEC.md`. The optional `quality` hook is the exception:
+ * it runs once, untimed, on the real inputs in `src/quality.ts`.
  */
 
 import {
@@ -28,6 +29,7 @@ import {
   createObjectDetector,
   createPaddleOcr,
   createPrivacyFilter,
+  createReverbTextToSpeech,
   createSdxsTextToImage,
   createSemanticSegmenter,
   createStyleTransfer,
@@ -66,6 +68,21 @@ import {
   TTS_TEXT,
 } from './inputs';
 import type { SuiteName } from './config';
+import {
+  audioSummary,
+  COLBERT_TEXTS,
+  cosine,
+  EMBEDDING_TEXTS,
+  labelMap,
+  poolMap,
+  SPEECH_REFERENCE,
+  thumbnail,
+  top,
+  vector,
+  xyxy,
+  type QualityInputs,
+  type QualitySummary,
+} from './quality';
 import type { RegistryVariant } from './registry';
 
 const VAD_WAVEFORM = syntheticWaveform(10, FSMN_VAD_SAMPLE_RATE_HZ);
@@ -91,9 +108,21 @@ export interface Driver<TInstance extends Disposable = any> {
    * wall-clock figure cannot express.
    */
   readonly detail?: (instance: TInstance) => Record<string, number> | undefined;
+  /**
+   * Describes the output on real inputs, once per case and outside the timed
+   * passes. See `src/quality.ts`.
+   */
+  readonly quality?: (instance: TInstance, inputs: QualityInputs) => Promise<QualitySummary>;
   /** Free-text caveat recorded with every result this driver produces. */
   readonly note?: string;
 }
+
+const detections = (results: readonly any[]) =>
+  top(results).map((result) => ({
+    label: String(result.label),
+    confidence: Math.round(result.confidence * 1000) / 1000,
+    box: xyxy(result.box),
+  }));
 
 const classification: Driver = {
   create: createClassifier,
@@ -101,6 +130,13 @@ const classification: Driver = {
     'worklet';
     return instance.classifyWorklet(IMAGE_512, { topk: 5 }).length;
   },
+  quality: async (instance, { photo512 }) => ({
+    kind: 'labels',
+    top: (await instance.classify(photo512, { topk: 5 })).map((result: any) => ({
+      label: String(result.label),
+      confidence: Math.round(result.confidence * 1000) / 1000,
+    })),
+  }),
 };
 
 const styleTransfer: Driver = {
@@ -109,6 +145,10 @@ const styleTransfer: Driver = {
     'worklet';
     return instance.transferStyleWorklet(IMAGE_512).width;
   },
+  quality: async (instance, { photo512 }) => ({
+    kind: 'image',
+    thumbnail: thumbnail(await instance.transferStyle(photo512)),
+  }),
 };
 
 const semanticSegmentation: Driver = {
@@ -116,6 +156,10 @@ const semanticSegmentation: Driver = {
   run: (instance) => () => {
     'worklet';
     return instance.segmentWorklet(IMAGE_512).buffer.width;
+  },
+  quality: async (instance, { photo512 }) => {
+    const { buffer, colormap } = await instance.segment(photo512);
+    return { kind: 'segmentation', ...labelMap(buffer, colormap) };
   },
 };
 
@@ -125,6 +169,10 @@ const objectDetection: Driver = {
     'worklet';
     return instance.detectObjectsWorklet(IMAGE_640).length;
   },
+  quality: async (instance, { photo640 }) => ({
+    kind: 'detections',
+    detections: detections(await instance.detectObjects(photo640)),
+  }),
 };
 
 const keypointDetection: Driver = {
@@ -133,6 +181,20 @@ const keypointDetection: Driver = {
     'worklet';
     return instance.detectKeypointsWorklet(IMAGE_512).length;
   },
+  quality: async (instance, { photo512 }) => ({
+    kind: 'detections',
+    detections: top(await instance.detectKeypoints(photo512), 5).map((result: any) => ({
+      label: 'keypoints',
+      confidence: Math.round(result.confidence * 1000) / 1000,
+      box: xyxy(result.box),
+      landmarks: Object.fromEntries(
+        Object.entries(result.landmarks).map(([name, point]: [string, any]) => [
+          name,
+          [Math.round(point.x * 10) / 10, Math.round(point.y * 10) / 10],
+        ])
+      ),
+    })),
+  }),
 };
 
 const instanceSegmentation: Driver = {
@@ -140,6 +202,19 @@ const instanceSegmentation: Driver = {
   run: (instance) => () => {
     'worklet';
     return instance.segmentInstancesWorklet(IMAGE_640).length;
+  },
+  quality: async (instance, { photo640 }) => {
+    const results: any[] = top(await instance.segmentInstances(photo640));
+    return {
+      kind: 'detections',
+      detections: detections(results).map((entry, index) => ({
+        ...entry,
+        maskArea: results[index].mask.data.reduce(
+          (sum: number, value: number) => sum + (value > 0 ? 1 : 0),
+          0
+        ),
+      })),
+    };
   },
   // FastSAM pairs a 0.5 confidence threshold with an IoU of 0.9, which
   // suppresses almost nothing: on a textured synthetic image nearly every
@@ -155,6 +230,10 @@ const imageEmbeddings: Driver = {
     'worklet';
     return instance.embedWorklet(IMAGE_512).length;
   },
+  quality: async (instance, { photo512 }) => ({
+    kind: 'embedding',
+    vector: vector(await instance.embed(photo512)),
+  }),
 };
 
 const textEmbeddings: Driver = {
@@ -162,6 +241,15 @@ const textEmbeddings: Driver = {
   run: (instance) => () => {
     'worklet';
     return instance.embedWorklet(SAMPLE_TEXT).length;
+  },
+  quality: async (instance) => {
+    const anchor = await instance.embed(EMBEDDING_TEXTS.anchor);
+    return {
+      kind: 'embedding',
+      vector: vector(anchor),
+      paraphrase: cosine(anchor, await instance.embed(EMBEDDING_TEXTS.paraphrase)),
+      unrelated: cosine(anchor, await instance.embed(EMBEDDING_TEXTS.unrelated)),
+    };
   },
 };
 
@@ -171,6 +259,10 @@ const depthEstimation: Driver = {
     'worklet';
     return instance.estimateDepthWorklet(IMAGE_512).data.length;
   },
+  quality: async (instance, { photo512 }) => {
+    const depth = await instance.estimateDepth(photo512);
+    return { kind: 'map', map: poolMap(depth.data, depth.width, depth.height) };
+  },
 };
 
 const inpainting: Driver = {
@@ -179,6 +271,10 @@ const inpainting: Driver = {
     'worklet';
     return instance.inpaintWorklet(IMAGE_512, INPAINTING_MASK).data.length;
   },
+  quality: async (instance, { photo512 }) => ({
+    kind: 'image',
+    thumbnail: thumbnail(await instance.inpaint(photo512, INPAINTING_MASK)),
+  }),
 };
 
 const colbertEmbeddings: Driver = {
@@ -186,6 +282,16 @@ const colbertEmbeddings: Driver = {
   run: (instance) => () => {
     'worklet';
     return instance.embedWorklet(SAMPLE_TEXT, 'document').numTokens;
+  },
+  quality: async (instance) => {
+    const query = await instance.embed(COLBERT_TEXTS.query, 'query');
+    const score = async (text: string) =>
+      Math.round(instance.maxSim(query, await instance.embed(text, 'document')) * 1e4) / 1e4;
+    return {
+      kind: 'scores',
+      relevant: await score(COLBERT_TEXTS.relevant),
+      unrelated: await score(COLBERT_TEXTS.unrelated),
+    };
   },
 };
 
@@ -195,6 +301,13 @@ const privacyFilter: Driver = {
     'worklet';
     return instance.detectPiiWorklet(SAMPLE_PII_TEXT).length;
   },
+  quality: async (instance) => ({
+    kind: 'spans',
+    spans: (await instance.detectPii(SAMPLE_PII_TEXT)).map((entity: any) => ({
+      label: String(entity.label),
+      text: entity.text,
+    })),
+  }),
 };
 
 const voiceActivityDetection: Driver = {
@@ -203,7 +316,21 @@ const voiceActivityDetection: Driver = {
     'worklet';
     return instance.detectVoiceWorklet(VAD_WAVEFORM).length;
   },
+  quality: async (instance, { speech }) => ({
+    kind: 'segments',
+    durationS: speech.length / FSMN_VAD_SAMPLE_RATE_HZ,
+    segments: (await instance.detectVoice(speech)).map((segment: any) => [
+      Math.round(segment.start * 100) / 100,
+      Math.round(segment.end * 100) / 100,
+    ]),
+  }),
 };
+
+const transcriptQuality = async (instance: any, { speech }: QualityInputs) => ({
+  kind: 'transcript',
+  text: await instance.transcribe(speech, { language: 'en' }),
+  reference: SPEECH_REFERENCE,
+});
 
 const speechToText: Driver = {
   create: createWhisperSpeechToText,
@@ -211,6 +338,7 @@ const speechToText: Driver = {
     'worklet';
     return instance.transcribeWorklet(WHISPER_WAVEFORM, { language: 'en' }).length;
   },
+  quality: transcriptQuality,
   // The synthetic waveform is voice-shaped but is not speech, so the decoder
   // emits far fewer tokens than a real clip would and the pipeline figure is
   // dominated by the encoder. The comparator invalidates the pipeline number
@@ -224,6 +352,7 @@ const qwen3AsrSpeechToText: Driver = {
     'worklet';
     return instance.transcribeWorklet(WHISPER_WAVEFORM, { language: 'en' }).length;
   },
+  quality: transcriptQuality,
   note: speechToText.note,
 };
 
@@ -233,6 +362,10 @@ const ocr: Driver = {
     'worklet';
     return instance.recognizeCharactersWorklet(IMAGE_640).length;
   },
+  quality: async (instance, { photo640 }) => ({
+    kind: 'texts',
+    texts: (await instance.recognizeCharacters(photo640)).map((entry: any) => entry.text),
+  }),
   note: 'recognizer cost scales with the regions the detector finds',
 };
 
@@ -242,6 +375,10 @@ const textToImage: Driver = {
     'worklet';
     return instance.generateWorklet(SDXS_PROMPT, SDXS_SEED).width;
   },
+  quality: async (instance) => ({
+    kind: 'image',
+    thumbnail: thumbnail(await instance.generate(SDXS_PROMPT, SDXS_SEED)),
+  }),
 };
 
 /**
@@ -261,6 +398,12 @@ function firstVoice(voices: Record<string, string> | undefined): string {
   return names[0]!;
 }
 
+const ttsQuality = async (instance: any): Promise<QualitySummary> => {
+  const chunks = [];
+  for await (const chunk of instance.synthesize()) chunks.push(chunk);
+  return { kind: 'audio', ...audioSummary(chunks) };
+};
+
 const supertonicTts: Driver = {
   create: async (config) => {
     const tts = await createSupertonicTextToSpeech(config);
@@ -277,6 +420,7 @@ const supertonicTts: Driver = {
     for await (const chunk of instance.synthesize()) samples += chunk.audio.length;
     return samples;
   },
+  quality: ttsQuality,
   // Four sub-models with JS-thread orchestration between chunks: no synchronous
   // entry point to time.
   note: 'timed on the RN thread; includes per-chunk thread hops',
@@ -298,6 +442,27 @@ const kokoroTts: Driver = {
     for await (const chunk of instance.synthesize()) samples += chunk.audio.length;
     return samples;
   },
+  quality: ttsQuality,
+  note: 'timed on the RN thread; includes per-chunk thread hops',
+};
+
+const reverbTts: Driver = {
+  create: async (config) => {
+    const tts = await createReverbTextToSpeech<string>(config);
+    const voice = firstVoice(config.voices);
+    return {
+      dispose: tts.dispose,
+      synthesize: () => tts.synthesize(TTS_TEXT, { voice, language: 'en' }),
+      voice,
+    };
+  },
+  mode: 'async',
+  runAsync: (instance) => async () => {
+    let samples = 0;
+    for await (const chunk of instance.synthesize()) samples += chunk.audio.length;
+    return samples;
+  },
+  quality: ttsQuality,
   note: 'timed on the RN thread; includes per-chunk thread hops',
 };
 
@@ -318,6 +483,7 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
   let lastTtftMs = 0;
   let lastPrefillMs = 0;
   let lastPromptTokens = 0;
+  let lastText = '';
 
   return {
     create: async (config: LLMModel) => {
@@ -354,6 +520,7 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
             runner.reset();
             const started = performance.now();
             let timeToFirstTokenMs = -1;
+            let text = '';
             const generation = runner.generate(
               input,
               {
@@ -361,11 +528,12 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
                 temperature: 0,
                 ignoreEos: true,
               },
-              () => {
+              (token: string) => {
                 if (timeToFirstTokenMs < 0) timeToFirstTokenMs = performance.now() - started;
+                text += token;
               }
             );
-            return { ...generation, timeToFirstTokenMs };
+            return { ...generation, timeToFirstTokenMs, text };
           }, defaultWorkletRuntime)(prompt);
           if (
             stats.numTokens !== LLM_MAX_NEW_TOKENS ||
@@ -379,6 +547,7 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
           lastTtftMs = stats.timeToFirstTokenMs;
           lastPrefillMs = stats.prefill.durationMs;
           lastPromptTokens = stats.prefill.numTokens;
+          lastText = stats.text;
           return stats.numTokens;
         } finally {
           preprocessor.clear();
@@ -390,6 +559,8 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
       prefillMs: lastPrefillMs,
       promptTokens: lastPromptTokens,
     }),
+    // Greedy and fixed-length, so the last timed generation is the output.
+    quality: async () => ({ kind: 'generation', prompt: LLM_PROMPT, text: lastText }),
     note: `independent single-user chat prompt; KV cache reset each iteration; ${LLM_MAX_NEW_TOKENS} generated tokens with EOS ignored; multimodal models are driven text-only`,
   };
 }
@@ -554,6 +725,11 @@ const marianTranslation: Driver<MarianInstance> = {
       return translateWorklet(text, languages).length;
     };
   },
+  quality: async ({ translate, languages }) => ({
+    kind: 'translation',
+    text: await translate(TRANSLATION_TEXT[languages.sourceLanguage]!, languages),
+    reference: TRANSLATION_TEXT[languages.targetLanguage],
+  }),
 };
 
 /** EuroLLM and Hy-MT2: one model for many pairs, timed on English to German. */
@@ -563,6 +739,14 @@ const llmTranslation: Driver<LLMTranslator> = {
   runAsync: (instance) => async () =>
     (await instance.translate(TRANSLATION_TEXT.en!, { sourceLanguage: 'en', targetLanguage: 'de' }))
       .length,
+  quality: async (instance) => ({
+    kind: 'translation',
+    text: await instance.translate(TRANSLATION_TEXT.en!, {
+      sourceLanguage: 'en',
+      targetLanguage: 'de',
+    }),
+    reference: TRANSLATION_TEXT.de,
+  }),
   note: 'English to German; the output length decides the decode count.',
 };
 
@@ -594,7 +778,7 @@ const BY_TASK: Readonly<Record<string, Driver>> = {
  * (translation), share a registry category but not an API.
  */
 const BY_TASK_AND_MODEL: Readonly<Record<string, Readonly<Record<string, Driver>>>> = {
-  textToSpeech: { SUPERTONIC: supertonicTts, KOKORO: kokoroTts },
+  textToSpeech: { SUPERTONIC: supertonicTts, KOKORO: kokoroTts, REVERB: reverbTts },
   speechToText: { WHISPER: speechToText, QWEN3_ASR: qwen3AsrSpeechToText },
   translation: {
     OPUS_MT_EN_DE: marianTranslation,

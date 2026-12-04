@@ -308,3 +308,8 @@ jobs:
       # action's TypeScript-only install is all this job needs.
       - name: Run TypeScript API tests
         run: yarn workspace react-native-executorch test --ci
+
+      # Fails, listing each one, when a published model has no benchmark
+      # driver or sits under a backend key the harness does not know.
+      - name: Run benchmark harness tests
+        run: yarn workspace benchmarks test --ci

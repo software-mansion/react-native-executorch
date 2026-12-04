@@ -23,6 +23,7 @@
  */
 
 import { Platform } from 'react-native';
+import { getRegisteredBackends } from 'react-native-executorch';
 
 import type { CaseOrder, SuiteName } from './config';
 import { driverFor, type Driver } from './drivers';
@@ -107,12 +108,28 @@ export interface SelectOptions {
 }
 
 /**
+ * The backends this binary links, lowercased, or null when the runtime cannot
+ * say. QNN is opt-in at build time, so a build without it reports its variants
+ * as skipped rather than failing them.
+ * @returns The linked backend names, or null.
+ */
+function linkedBackends(): string[] | null {
+  try {
+    const names = getRegisteredBackends().map((name) => name.toLowerCase());
+    return names.length > 0 ? names : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Selects the cases to run and the variants deliberately left out.
  * @param options The run's filters.
  * @returns The runnable cases in registry order, plus the skipped variants.
  */
 export function selectCases(options: SelectOptions): Selection {
   const platform = currentPlatform();
+  const linked = linkedBackends();
   const cases: BenchCase[] = [];
   const skipped: SkippedCase[] = [];
 
@@ -139,6 +156,14 @@ export function selectCases(options: SelectOptions): Selection {
     const driver = driverFor(variant, options.suite);
     if (!driver) {
       skipped.push({ id: variant.id, variant, reason: `no driver for task ${variant.task}` });
+      continue;
+    }
+    if (linked && !linked.some((name) => name.startsWith(variant.backend))) {
+      skipped.push({
+        id: variant.id,
+        variant,
+        reason: `${variant.backend} is not linked in this build`,
+      });
       continue;
     }
     if (options.maxBytes > 0 && variant.bytes > options.maxBytes) {

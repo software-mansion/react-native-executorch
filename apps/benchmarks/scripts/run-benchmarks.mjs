@@ -41,6 +41,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { qualityInputs } from './quality-inputs.mjs';
 import { headerMismatches, parseJsonl } from './results.mjs';
 
 const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,6 +79,7 @@ function parseArgs(argv) {
     ...DEFAULTS,
     launch: true,
     memory: true,
+    quality: true,
     resume: false,
     keepModels: false,
     order: 'registry',
@@ -88,6 +90,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--no-launch') options.launch = false;
     else if (arg === '--no-memory') options.memory = false;
+    else if (arg === '--no-quality') options.quality = false;
     else if (arg === '--resume') options.resume = true;
     else if (arg === '--keep-models') options.keepModels = true;
     else if (arg === '--order') options.order = argv[++i];
@@ -535,6 +538,18 @@ async function main() {
       return;
     }
 
+    if (request.url?.startsWith('/quality/')) {
+      // Real inputs for the untimed quality check; see scripts/quality-inputs.mjs.
+      const bytes = qualityInputs().get(request.url.slice('/quality/'.length));
+      if (!bytes) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      response.end(bytes);
+      return;
+    }
+
     if (request.url === '/completed') {
       // Successes on disk (from a resume or earlier in this run, before a
       // relaunch) plus whatever the app crashed on in this run.
@@ -814,6 +829,7 @@ async function main() {
     EXPO_PUBLIC_BENCH_KEEP_MODELS: options.keepModels ? '1' : '0',
     EXPO_PUBLIC_BENCH_ORDER: options.order,
     EXPO_PUBLIC_BENCH_MEMORY: options.memory ? '1' : '0',
+    EXPO_PUBLIC_BENCH_QUALITY: options.quality ? '1' : '0',
     EXPO_PUBLIC_BENCH_SINK: sink,
     EXPO_PUBLIC_BENCH_AUTOSTART: '1',
   };

@@ -40,7 +40,16 @@
         {
           "android": {
             "minSdkVersion": 26,
-            "usesCleartextTraffic": true
+            "usesCleartextTraffic": true,
+            "useLegacyPackaging": true,
+            "packagingOptions": {
+              "exclude": [
+                "**/libQnnHtpPrepare.so",
+                "**/libQnnGpu.so",
+                "**/libQnnDsp*.so",
+                "**/libQnnHtpV68*.so"
+              ]
+            }
           },
           "ios": {
             "deploymentTarget": "17.0"

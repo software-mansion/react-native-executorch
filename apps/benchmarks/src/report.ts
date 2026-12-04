@@ -82,6 +82,11 @@ export interface CaseResult {
   readonly units?: number;
   /** Per-task extras, e.g. an LLM's time to first token. */
   readonly detail?: Record<string, number>;
+  /**
+   * The output on real inputs, first repeat only. `kind` says how
+   * `scripts/compare-quality.mjs` scores it; see `src/quality.ts`.
+   */
+  readonly quality?: { readonly v: number; readonly kind: string } & Record<string, unknown>;
   /** What the thermal gate did before this measurement. */
   readonly gate?: GateResult;
   /**

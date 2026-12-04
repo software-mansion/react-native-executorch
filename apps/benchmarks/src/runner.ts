@@ -17,7 +17,10 @@
  *    tallied in-band over the same iterations (`profiler`).
  * 3. **Memory.** A few more iterations with the sampler on, for the peak. Split
  *    from pass 2 because reading total PSS on Android is milliseconds of work.
- * 4. **Dispose.** Footprint is read once more, so a leak shows up as a case that
+ * 4. **Quality.** On the first repeat only, one untimed call on real inputs
+ *    describes the output (`src/quality.ts`). After the memory pass, so its
+ *    allocations stay out of the peak.
+ * 5. **Dispose.** Footprint is read once more, so a leak shows up as a case that
  *    never returns to its baseline.
  */
 
@@ -30,6 +33,7 @@ import { waitUntilCool, type GateResult } from './gate';
 import { watchThermal } from './thermalWatch';
 import { INPUT_SPEC_VERSION } from './inputs';
 import { footprintMb, sampleDuring } from './memory';
+import { QUALITY_SPEC_VERSION, qualityInputs, type QualitySummary } from './quality';
 import {
   fetchCompleted,
   reportCase,
@@ -63,6 +67,28 @@ const round = (value: number): number => Math.round(value * 1000) / 1000;
  * @returns A promise resolving once the pause has elapsed.
  */
 const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 250));
+
+/**
+ * Describes a case's output on real inputs, if its driver can.
+ * @param benchCase The case being measured.
+ * @param instance Its loaded pipeline.
+ * @param progress Where the measurement sits in the run. Only repeat 1 checks.
+ * @returns The summary, an error marker, or undefined when not checked.
+ */
+async function checkQuality(
+  benchCase: BenchCase,
+  instance: any,
+  progress: Progress
+): Promise<CaseResult['quality']> {
+  const { quality } = benchCase.driver;
+  if (!quality || !config.measureQuality || progress.repeat !== 1) return undefined;
+  try {
+    const summary: QualitySummary = await quality(instance, await qualityInputs());
+    return { v: QUALITY_SPEC_VERSION, ...summary };
+  } catch (error) {
+    return { v: QUALITY_SPEC_VERSION, kind: 'error', error: String(error) };
+  }
+}
 
 /**
  * The identity fields every result for a case carries, whatever its outcome.
@@ -231,6 +257,7 @@ async function measureOnce(
     // Read before dispose: an LLM's stats live on the session.
     const detail = driver.detail?.(loaded);
 
+    let quality: CaseResult['quality'];
     let memory: CaseResult['memory'];
     if (config.measureMemory) {
       events.onPhase?.(benchCase.id, 'memory', progress);
@@ -246,6 +273,7 @@ async function measureOnce(
         );
       });
 
+      quality = await checkQuality(benchCase, loaded, progress);
       dispose();
       await settle();
       memory = {
@@ -255,6 +283,7 @@ async function measureOnce(
         disposedMb: footprintMb(),
       };
     } else {
+      quality = await checkQuality(benchCase, loaded, progress);
       dispose();
     }
 
@@ -268,6 +297,7 @@ async function measureOnce(
       execution,
       units: timed.units,
       detail,
+      quality,
       gate,
       thermal: BenchProbe.thermalState(),
       thermalPeak,
