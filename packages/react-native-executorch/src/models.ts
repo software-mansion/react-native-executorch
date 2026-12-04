@@ -210,9 +210,8 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
 // Every model currently resolves through VERSION_TAG, the latest published
-// stable tag, except models first published for 1.0 (LFM3), which resolve
-// through NEXT_VERSION_TAG. Re-exported models move over to it as well.
-const VERSION_TAG = 'resolve/v0.11.0';
+// stable tag, except models first published under NEXT_VERSION_TAG.
+const VERSION_TAG = 'resolve/v0.11.1';
 const NEXT_VERSION_TAG = 'resolve/v1.0.0';
 
 // =============================================================================
@@ -2055,7 +2054,7 @@ const KOKORO_ZH_COREML_FP32: KokoroTtsModel<KokoroZhVoice> = {
 
 // The backbone, tokenizer and voices live in the model's own repo, the one
 // registry repo without an -ExecuTorch name; the codec in the Higgs tokenizer's.
-const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${NEXT_VERSION_TAG}`;
+const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${VERSION_TAG}`;
 const REVERB_CODEC_ROOT = `${BASE_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${NEXT_VERSION_TAG}`;
 const REVERB_TOKENIZER = `${REVERB_ROOT}/model/tokenizer.json`;
 const REVERB_DEFAULT_VOICES = REVERB_DEFAULT_VOICE_NAMES.reduce(
@@ -2267,7 +2266,7 @@ const EUROLLM_1_7B_XNNPACK_8DA8W: LLMTranslatorModel = {
 };
 const EUROLLM_1_7B_MLX_INT8: LLMTranslatorModel = {
   name: 'llm',
-  modelPath: `${EUROLLM_BASE_URL}/mlx/eurollm_1_7b_mlx_int8.pte`,
+  modelPath: `${BASE_URL}/EuroLLM-1.7B-Instruct-ExecuTorch/${VERSION_TAG}/1_7b/mlx/eurollm_1_7b_mlx_int8.pte`,
   tokenizerPath: `${EUROLLM_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${EUROLLM_BASE_URL}/tokenizer_config.json`,
   prompt: EUROLLM_PROMPT,
@@ -2300,7 +2299,7 @@ const HY_MT2_1_8B_XNNPACK_8DA4W: LLMTranslatorModel = {
 };
 const HY_MT2_1_8B_MLX_INT8: LLMTranslatorModel = {
   name: 'llm',
-  modelPath: `${HY_MT2_BASE_URL}/mlx/hy_mt2_1_8b_mlx_int8.pte`,
+  modelPath: `${BASE_URL}/Hy-MT2-1.8B-ExecuTorch/${VERSION_TAG}/1_8b/mlx/hy_mt2_1_8b_mlx_int8.pte`,
   tokenizerPath: `${HY_MT2_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${HY_MT2_BASE_URL}/tokenizer_config.json`,
   ...HY_MT2_PROMPTS,
@@ -2317,7 +2316,7 @@ const MINICPM5_2B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${MINICPM5_BASE_URL}/tokenizer_config.json`,
 };
 const MINICPM5_2B_MLX_INT4: LLMModel = {
-  modelPath: `${MINICPM5_BASE_URL}/mlx/minicpm_5_2b_mlx_4w.pte`,
+  modelPath: `${BASE_URL}/MiniCPM5-2B-ExecuTorch/${VERSION_TAG}/mlx/minicpm_5_2b_mlx_4w.pte`,
   tokenizerPath: `${MINICPM5_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${MINICPM5_BASE_URL}/tokenizer_config.json`,
 };
@@ -2330,7 +2329,7 @@ const LFM2_5_1_2B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/1_2b/tokenizer_config.json`,
 };
 const LFM2_5_1_2B_MLX_INT4: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/1_2b/mlx/lfm_2_5_1_2b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/1_2b/mlx/lfm_2_5_1_2b_mlx_int4.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/1_2b/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/1_2b/tokenizer_config.json`,
 };
@@ -2340,7 +2339,7 @@ const LFM2_5_350M_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/350m/tokenizer_config.json`,
 };
 const LFM2_5_350M_MLX_INT4: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/350m/mlx/lfm_2_5_350m_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/350m/mlx/lfm_2_5_350m_mlx_int4.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/350m/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/350m/tokenizer_config.json`,
 };
@@ -2351,7 +2350,7 @@ const LFM2_5_2_6B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/2_6b/tokenizer_config.json`,
 };
 const LFM2_5_2_6B_MLX_INT4: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/2_6b/mlx/lfm_2_5_2_6b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/2_6b/mlx/lfm_2_5_2_6b_mlx_int4.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/2_6b/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/2_6b/tokenizer_config.json`,
 };
@@ -2375,7 +2374,7 @@ const LFM2_5_VL_450M_XNNPACK_8DA4W: LLMModel = {
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 const LFM2_5_VL_450M_MLX_INT4: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/vl_450m/mlx/lfm_2_5_vl_450m_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/vl_450m/mlx/lfm_2_5_vl_450m_mlx_int4.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/vl_450m/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/vl_450m/tokenizer_config.json`,
   modalities: ['image'],
@@ -2389,35 +2388,35 @@ const LFM2_5_VL_1_6B_XNNPACK_8DA4W: LLMModel = {
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 const LFM2_5_VL_450M_VULKAN_8DA4W: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/vl_450m/vulkan/lfm_2_5_vl_450m_vulkan_8da4w.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/vl_450m/vulkan/lfm_2_5_vl_450m_vulkan_8da4w.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/vl_450m/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/vl_450m/tokenizer_config.json`,
   modalities: ['image'],
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 const LFM2_5_VL_1_6B_VULKAN_8DA4W: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/vl_1_6b/vulkan/lfm_2_5_vl_1_6b_vulkan_8da4w.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/vl_1_6b/vulkan/lfm_2_5_vl_1_6b_vulkan_8da4w.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/vl_1_6b/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/vl_1_6b/tokenizer_config.json`,
   modalities: ['image'],
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 const LFM2_5_VL_1_6B_MLX_INT4: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/vl_1_6b/mlx/lfm_2_5_vl_1_6b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/vl_1_6b/mlx/lfm_2_5_vl_1_6b_mlx_int4.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/vl_1_6b/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/vl_1_6b/tokenizer_config.json`,
   modalities: ['image'],
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 const LFM2_5_VL_1_6B_MLX_INT8: LLMModel = {
-  modelPath: `${LFM2_5_BASE_URL}/vl_1_6b/mlx/lfm_2_5_vl_1_6b_mlx_int8.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ExecuTorch/${VERSION_TAG}/vl_1_6b/mlx/lfm_2_5_vl_1_6b_mlx_int8.pte`,
   tokenizerPath: `${LFM2_5_BASE_URL}/vl_1_6b/tokenizer.json`,
   tokenizerConfigPath: `${LFM2_5_BASE_URL}/vl_1_6b/tokenizer_config.json`,
   modalities: ['image'],
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 
-const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${NEXT_VERSION_TAG}`;
+const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}`;
 
 const LFM3_1_7B_XNNPACK_8DA4W: LLMModel = {
   modelPath: `${LFM3_BASE_URL}/1_7b/xnnpack/lfm_3_1_7b_xnnpack_8da4w.pte`,
@@ -2518,12 +2517,12 @@ const LLAMA3_2_1B_SPINQUANT: LLMModel = {
   tokenizerConfigPath: `${LLAMA3_2_BASE_URL}/tokenizer_config.json`,
 };
 const LLAMA3_2_1B_MLX_INT4: LLMModel = {
-  modelPath: `${LLAMA3_2_BASE_URL}/1b/mlx/llama_3_2_1b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Llama-3.2-ExecuTorch/${VERSION_TAG}/1b/mlx/llama_3_2_1b_mlx_int4.pte`,
   tokenizerPath: `${LLAMA3_2_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${LLAMA3_2_BASE_URL}/tokenizer_config.json`,
 };
 const LLAMA3_2_3B_MLX_INT4: LLMModel = {
-  modelPath: `${LLAMA3_2_BASE_URL}/3b/mlx/llama_3_2_3b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Llama-3.2-ExecuTorch/${VERSION_TAG}/3b/mlx/llama_3_2_3b_mlx_int4.pte`,
   tokenizerPath: `${LLAMA3_2_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${LLAMA3_2_BASE_URL}/tokenizer_config.json`,
 };
@@ -2546,17 +2545,17 @@ const SMOLLM2_1_7B_8DA8W: LLMModel = {
   tokenizerConfigPath: `${SMOLLM2_BASE_URL}/tokenizer_config.json`,
 };
 const SMOLLM2_135M_MLX_INT8: LLMModel = {
-  modelPath: `${SMOLLM2_BASE_URL}/135m/mlx/smollm2_135m_mlx_int8.pte`,
+  modelPath: `${BASE_URL}/SmolLM2-ExecuTorch/${VERSION_TAG}/135m/mlx/smollm2_135m_mlx_int8.pte`,
   tokenizerPath: `${SMOLLM2_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${SMOLLM2_BASE_URL}/tokenizer_config.json`,
 };
 const SMOLLM2_360M_MLX_INT8: LLMModel = {
-  modelPath: `${SMOLLM2_BASE_URL}/360m/mlx/smollm2_360m_mlx_int8.pte`,
+  modelPath: `${BASE_URL}/SmolLM2-ExecuTorch/${VERSION_TAG}/360m/mlx/smollm2_360m_mlx_int8.pte`,
   tokenizerPath: `${SMOLLM2_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${SMOLLM2_BASE_URL}/tokenizer_config.json`,
 };
 const SMOLLM2_1_7B_MLX_INT8: LLMModel = {
-  modelPath: `${SMOLLM2_BASE_URL}/1_7b/mlx/smollm2_1_7b_mlx_int8.pte`,
+  modelPath: `${BASE_URL}/SmolLM2-ExecuTorch/${VERSION_TAG}/1_7b/mlx/smollm2_1_7b_mlx_int8.pte`,
   tokenizerPath: `${SMOLLM2_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${SMOLLM2_BASE_URL}/tokenizer_config.json`,
 };
@@ -2579,17 +2578,17 @@ const HAMMER2_1_3B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${HAMMER2_1_BASE_URL}/tokenizer_config.json`,
 };
 const HAMMER2_1_0_5B_MLX_INT4: LLMModel = {
-  modelPath: `${HAMMER2_1_BASE_URL}/0_5b/mlx/hammer_2_1_0_5b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Hammer2.1-ExecuTorch/${VERSION_TAG}/0_5b/mlx/hammer_2_1_0_5b_mlx_int4.pte`,
   tokenizerPath: `${HAMMER2_1_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${HAMMER2_1_BASE_URL}/tokenizer_config.json`,
 };
 const HAMMER2_1_1_5B_MLX_INT4: LLMModel = {
-  modelPath: `${HAMMER2_1_BASE_URL}/1_5b/mlx/hammer_2_1_1_5b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Hammer2.1-ExecuTorch/${VERSION_TAG}/1_5b/mlx/hammer_2_1_1_5b_mlx_int4.pte`,
   tokenizerPath: `${HAMMER2_1_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${HAMMER2_1_BASE_URL}/tokenizer_config.json`,
 };
 const HAMMER2_1_3B_MLX_INT4: LLMModel = {
-  modelPath: `${HAMMER2_1_BASE_URL}/3b/mlx/hammer_2_1_3b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Hammer2.1-ExecuTorch/${VERSION_TAG}/3b/mlx/hammer_2_1_3b_mlx_int4.pte`,
   tokenizerPath: `${HAMMER2_1_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${HAMMER2_1_BASE_URL}/tokenizer_config.json`,
 };
@@ -2602,7 +2601,7 @@ const PHI4_MINI_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${PHI4_MINI_BASE_URL}/tokenizer_config.json`,
 };
 const PHI4_MINI_MLX_INT4: LLMModel = {
-  modelPath: `${PHI4_MINI_BASE_URL}/mlx/phi_4_mini_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Phi-4-mini-instruct-ExecuTorch/${VERSION_TAG}/mlx/phi_4_mini_mlx_int4.pte`,
   tokenizerPath: `${PHI4_MINI_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${PHI4_MINI_BASE_URL}/tokenizer_config.json`,
 };
@@ -2625,17 +2624,17 @@ const QWEN2_5_3B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${QWEN2_5_BASE_URL}/tokenizer_config.json`,
 };
 const QWEN2_5_0_5B_MLX_INT4: LLMModel = {
-  modelPath: `${QWEN2_5_BASE_URL}/0_5b/mlx/qwen_2_5_0_5b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Qwen2.5-ExecuTorch/${VERSION_TAG}/0_5b/mlx/qwen_2_5_0_5b_mlx_int4.pte`,
   tokenizerPath: `${QWEN2_5_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${QWEN2_5_BASE_URL}/tokenizer_config.json`,
 };
 const QWEN2_5_1_5B_MLX_INT4: LLMModel = {
-  modelPath: `${QWEN2_5_BASE_URL}/1_5b/mlx/qwen_2_5_1_5b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Qwen2.5-ExecuTorch/${VERSION_TAG}/1_5b/mlx/qwen_2_5_1_5b_mlx_int4.pte`,
   tokenizerPath: `${QWEN2_5_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${QWEN2_5_BASE_URL}/tokenizer_config.json`,
 };
 const QWEN2_5_3B_MLX_INT4: LLMModel = {
-  modelPath: `${QWEN2_5_BASE_URL}/3b/mlx/qwen_2_5_3b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Qwen2.5-ExecuTorch/${VERSION_TAG}/3b/mlx/qwen_2_5_3b_mlx_int4.pte`,
   tokenizerPath: `${QWEN2_5_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${QWEN2_5_BASE_URL}/tokenizer_config.json`,
 };
@@ -2664,12 +2663,12 @@ const GEMMA4_E2B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
 };
 const GEMMA4_E2B_VULKAN_8DA4W: LLMModel = {
-  modelPath: `${GEMMA4_BASE_URL}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-text-ExecuTorch/${VERSION_TAG}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
 };
 const GEMMA4_E2B_MLX_INT4: LLMModel = {
-  modelPath: `${GEMMA4_BASE_URL}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-text-ExecuTorch/${VERSION_TAG}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
 };
@@ -2681,14 +2680,14 @@ const GEMMA4_OMNI_E2B_XNNPACK_8DA4W: LLMModel = {
   preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
 };
 const GEMMA4_OMNI_E2B_VULKAN_8DA4W: LLMModel = {
-  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${NEXT_VERSION_TAG}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
   preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
 };
 const GEMMA4_OMNI_E2B_MLX_INT4: LLMModel = {
-  modelPath: `${GEMMA4_OMNI_BASE_URL}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
@@ -2713,17 +2712,17 @@ const QWEN3_4B_XNNPACK_8DA4W: LLMModel = {
   tokenizerConfigPath: `${QWEN3_BASE_URL}/tokenizer_config.json`,
 };
 const QWEN3_0_6B_MLX_INT8: LLMModel = {
-  modelPath: `${QWEN3_BASE_URL}/0_6b/mlx/qwen_3_0_6b_mlx_int8.pte`,
+  modelPath: `${BASE_URL}/Qwen3-ExecuTorch/${VERSION_TAG}/0_6b/mlx/qwen_3_0_6b_mlx_int8.pte`,
   tokenizerPath: `${QWEN3_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${QWEN3_BASE_URL}/tokenizer_config.json`,
 };
 const QWEN3_1_7B_MLX_INT4: LLMModel = {
-  modelPath: `${QWEN3_BASE_URL}/1_7b/mlx/qwen_3_1_7b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Qwen3-ExecuTorch/${VERSION_TAG}/1_7b/mlx/qwen_3_1_7b_mlx_int4.pte`,
   tokenizerPath: `${QWEN3_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${QWEN3_BASE_URL}/tokenizer_config.json`,
 };
 const QWEN3_4B_MLX_INT4: LLMModel = {
-  modelPath: `${QWEN3_BASE_URL}/4b/mlx/qwen_3_4b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/Qwen3-ExecuTorch/${VERSION_TAG}/4b/mlx/qwen_3_4b_mlx_int4.pte`,
   tokenizerPath: `${QWEN3_BASE_URL}/tokenizer.json`,
   tokenizerConfigPath: `${QWEN3_BASE_URL}/tokenizer_config.json`,
 };
