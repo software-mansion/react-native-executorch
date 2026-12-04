@@ -123,6 +123,14 @@ jobs:
         if: ${{ env.TAG == 'PLACEHOLDER' }}
         run: exit 1 # this should never happen
 
+      # A prerelease (e.g. 1.0.0-rc.1) under `latest` or `legacy` would become
+      # the default install for everyone. Publish it with dist-tag `next`.
+      - name: Keep prereleases off latest and legacy
+        if: ${{ contains(env.EXECUTORCH_VERSION, '-') && (env.TAG == 'latest' || env.TAG == 'legacy') }}
+        run: |
+          echo "$EXECUTORCH_VERSION is a prerelease: set dist-tag (e.g. next) instead of publishing under $TAG." >&2
+          exit 1
+
       - name: Build package
         id: build
         working-directory: ${{ env.EXECUTORCH_DIR }}
