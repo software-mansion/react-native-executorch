@@ -1,7 +1,7 @@
 ---
 title: Translation
 slug: /extensions/translation
-description: 'Translate text between languages fully on-device in React Native with Opus-MT, EuroLLM and Hy-MT2 models.'
+description: 'Translate text between languages fully on-device in React Native with Opus-MT, versorMT, EuroLLM and Hy-MT2 models.'
 keywords:
   [
     react native,
@@ -9,6 +9,7 @@ keywords:
     machine translation,
     opus-mt,
     marian,
+    versormt,
     eurollm,
     hy-mt2,
     mobile ml,
@@ -20,9 +21,10 @@ import TaskShowcase from '@site/src/components/TaskShowcase';
 
 # Translation
 
-Translation models turn text in one language into another without sending it off the device. Two kinds are available behind the same API:
+Translation models turn text in one language into another without sending it off the device. Several kinds are available behind the same API:
 
 - [Opus-MT](https://github.com/Helsinki-NLP/Opus-MT): small (~110 MB) and fast, one model per language pair, such as English to German.
+- [versorMT-EU10](https://huggingface.co/software-mansion/versorMT-EU10-ExecuTorch): one small (~120 MB) model that translates between any two of 10 European languages.
 - [EuroLLM-1.7B-Instruct](https://huggingface.co/utter-project/EuroLLM-1.7B-Instruct): one 1.7 GB model that translates between any two of its 35 languages.
 - [Hy-MT2-1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B): one 1.2 GB model that translates between any two of its 38 languages and dialects, and is stronger than EuroLLM on Chinese.
 
@@ -52,7 +54,7 @@ function MyComponent() {
 }
 ```
 
-An Opus-MT model accepts only its own pair. With `models.translation.EUROLLM_1_7B.DEFAULT` or `models.translation.HY_MT2_1_8B.DEFAULT`, the pair can change on every call without reloading the model.
+An Opus-MT model accepts only its own pair. With `models.translation.VERSORMT_EU10.DEFAULT`, `models.translation.EUROLLM_1_7B.DEFAULT` or `models.translation.HY_MT2_1_8B.DEFAULT`, the pair can change on every call without reloading the model.
 
 :::tip Full Interactive Example in Gallery App
 See [`src/app/(screens)/translation.tsx`](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/main/src/app/(screens)/translation.tsx>) in the [React Native ExecuTorch Gallery](https://github.com/software-mansion-labs/react-native-executorch-gallery) for a complete, runnable screen for English-to-German translation with Opus-MT.
@@ -77,7 +79,10 @@ Call [`translateStop()`](../../06-api-reference/react-native-executorch/namespac
 Line breaks are kept in the output for both kinds of model.
 
 - **Opus-MT** models are trained on single sentences, so the input is split after sentence-ending punctuation (`.`, `!`, `?`) and at line breaks, and each sentence is translated on its own. A single sentence longer than the model's maximum source length (256 tokens) is truncated, and one sentence translates to at most 256 tokens.
+- **versorMT** translates each line as one passage of up to 256 tokens, decoding greedily without repeating a 3-gram; a longer line is split between sentences. A passage longer than 512 tokens is truncated, and one passage translates to at most 512 tokens.
 - **EuroLLM** and **Hy-MT2** translate each line on their own with the model card's prompt, decoding greedily. A line and its translation together must fit the 1024-token context.
+
+versorMT-EU10 supports Dutch (`nl`), English (`en`), French (`fr`), German (`de`), Greek (`el`), Italian (`it`), Polish (`pl`), Portuguese (`pt`), Romanian (`ro`) and Spanish (`es`).
 
 EuroLLM supports Arabic (`ar`), Bulgarian (`bg`), Catalan (`ca`), Chinese (`zh`), Croatian (`hr`), Czech (`cs`), Danish (`da`), Dutch (`nl`), English (`en`), Estonian (`et`), Finnish (`fi`), French (`fr`), Galician (`gl`), German (`de`), Greek (`el`), Hindi (`hi`), Hungarian (`hu`), Irish (`ga`), Italian (`it`), Japanese (`ja`), Korean (`ko`), Latvian (`lv`), Lithuanian (`lt`), Maltese (`mt`), Norwegian (`no`), Polish (`pl`), Portuguese (`pt`), Romanian (`ro`), Russian (`ru`), Slovak (`sk`), Slovenian (`sl`), Spanish (`es`), Swedish (`sv`), Turkish (`tr`) and Ukrainian (`uk`).
 
@@ -85,7 +90,7 @@ Hy-MT2 supports Arabic (`ar`), Bengali (`bn`), Burmese (`my`), Cantonese (`yue`)
 
 ## Imperative API
 
-For use outside React components, create the pipeline with [`createMarianTranslator`](../../06-api-reference/functions/createMarianTranslator.md) or [`createLLMTranslator`](../../06-api-reference/functions/createLLMTranslator.md):
+For use outside React components, create the pipeline with [`createMarianTranslator`](../../06-api-reference/functions/createMarianTranslator.md), [`createVersorTranslator`](../../06-api-reference/functions/createVersorTranslator.md) or [`createLLMTranslator`](../../06-api-reference/functions/createLLMTranslator.md):
 
 ```typescript
 import { createLLMTranslator, download, models } from 'react-native-executorch';
@@ -105,7 +110,7 @@ try {
 }
 ```
 
-[`translateWorklet`](../../06-api-reference/type-aliases/MarianTranslator.md#translateworklet) runs the Opus-MT pipeline synchronously on a worklet runtime. See [Worklets & Threading](../../03-core-and-advanced/06-worklets-and-threading.md).
+[`translateWorklet`](../../06-api-reference/type-aliases/MarianTranslator.md#translateworklet) runs the Opus-MT and versorMT pipelines synchronously on a worklet runtime. See [Worklets & Threading](../../03-core-and-advanced/06-worklets-and-threading.md).
 
 ## Available Models
 
@@ -119,6 +124,7 @@ The models are available in [`models.translation`](../../06-api-reference/variab
 | `OPUS_MT_ES_EN` | Spanish → English       | 114 MB              | XNNPACK (CPU)                 |
 | `OPUS_MT_EN_FR` | English → French        | 108 MB              | XNNPACK (CPU)                 |
 | `OPUS_MT_FR_EN` | French → English        | 108 MB              | XNNPACK (CPU)                 |
+| `VERSORMT_EU10` | Any of its 10 languages | 121 MB (MLX 156 MB) | XNNPACK (CPU), MLX (iOS, GPU) |
 | `EUROLLM_1_7B`  | Any of its 35 languages | 1.7 GB              | XNNPACK (CPU), MLX (iOS, GPU) |
 | `HY_MT2_1_8B`   | Any of its 38 languages | 1.2 GB (MLX 1.8 GB) | XNNPACK (CPU), MLX (iOS, GPU) |
 
@@ -132,6 +138,7 @@ The models are available in [`models.translation`](../../06-api-reference/variab
 
 - [`useTranslator()`](../../06-api-reference/functions/useTranslator.md) — React hook for translation model downloading, state, and lifecycle.
 - [`createMarianTranslator()`](../../06-api-reference/functions/createMarianTranslator.md) — Imperative factory for Opus-MT translation pipelines.
+- [`createVersorTranslator()`](../../06-api-reference/functions/createVersorTranslator.md) — Imperative factory for versorMT translation pipelines.
 - [`createLLMTranslator()`](../../06-api-reference/functions/createLLMTranslator.md) — Imperative factory for EuroLLM and Hy-MT2 translation pipelines.
 
 ### Types
@@ -140,6 +147,8 @@ The models are available in [`models.translation`](../../06-api-reference/variab
 - [`TranslatorModel`](../../06-api-reference/type-aliases/TranslatorModel.md) — Any translation model configuration.
 - [`MarianTranslator`](../../06-api-reference/type-aliases/MarianTranslator.md) — Opus-MT runner, which adds [`translateWorklet`](../../06-api-reference/type-aliases/MarianTranslator.md#translateworklet).
 - [`MarianTranslatorModel`](../../06-api-reference/type-aliases/MarianTranslatorModel.md) — Opus-MT configuration with model path, tokenizer path, and language pair.
+- [`VersorTranslator`](../../06-api-reference/type-aliases/VersorTranslator.md) — versorMT runner, which adds [`translateWorklet`](../../06-api-reference/type-aliases/VersorTranslator.md#translateworklet).
+- [`VersorTranslatorModel`](../../06-api-reference/type-aliases/VersorTranslatorModel.md) — versorMT configuration with model path, tokenizer path, and the model's languages.
 - [`LLMTranslator`](../../06-api-reference/type-aliases/LLMTranslator.md) — EuroLLM and Hy-MT2 runner.
 - [`LLMTranslatorModel`](../../06-api-reference/type-aliases/LLMTranslatorModel.md) — EuroLLM or Hy-MT2 configuration with model, tokenizer, and tokenizer config paths and the translation prompt.
 
@@ -151,5 +160,6 @@ The models are available in [`models.translation`](../../06-api-reference/variab
 View the implementation on GitHub:
 
 - [`src/extensions/nlp/tasks/marianTranslation.ts` ↗](https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/nlp/tasks/marianTranslation.ts)
+- [`src/extensions/nlp/tasks/versorTranslation.ts` ↗](https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/nlp/tasks/versorTranslation.ts)
 - [`src/extensions/llm/tasks/llmTranslation.ts` ↗](https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/llm/tasks/llmTranslation.ts)
   :::

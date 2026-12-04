@@ -1599,3 +1599,21 @@ export const HY_MT2_LANGUAGES_ZH: Readonly<Record<string, string>> = {
   'zh': '中文',
   'zh-Hant': '繁体中文',
 };
+
+/**
+ * Languages versorMT-EU10 translates between, as ISO 639-1 codes, in the order
+ * the model indexes them.
+ * @category NLP / Constants
+ */
+export const VERSORMT_EU10_LANGUAGES = [
+  'de',
+  'el',
+  'en',
+  'es',
+  'fr',
+  'it',
+  'nl',
+  'pl',
+  'pt',
+  'ro',
+] as const;
