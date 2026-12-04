@@ -125,8 +125,8 @@ function parseArgs(argv) {
   if (!['registry', 'size'].includes(options.order)) {
     throw new Error(`--order must be registry or size, got ${options.order}`);
   }
-  if (!['quick', 'full', 'everything'].includes(options.suite)) {
-    throw new Error(`--suite must be quick, full or everything, got ${options.suite}`);
+  if (!['quick', 'full', 'everything', 'llm-rewind'].includes(options.suite)) {
+    throw new Error(`--suite must be quick, full, everything or llm-rewind, got ${options.suite}`);
   }
   return options;
 }
@@ -600,6 +600,12 @@ async function main() {
       // would be labelled with settings that were not the ones requested.
       const stale = [];
       if (body.label !== options.label) stale.push(`label ${body.label} != ${options.label}`);
+      const workload = options.suite === 'llm-rewind' ? 'llm-rewind' : undefined;
+      if (body.settings?.workload !== workload) {
+        stale.push(
+          `workload ${body.settings?.workload ?? 'standard'} != ${workload ?? 'standard'}`
+        );
+      }
       if (body.repeats !== Number(options.repeats)) {
         stale.push(`repeats ${body.repeats} != ${options.repeats}`);
       }

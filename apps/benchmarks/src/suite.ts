@@ -137,6 +137,7 @@ export function selectCases(options: SelectOptions): Selection {
     // Not a failure and not a skip: this platform's binary cannot link the
     // backend, so the variant is not part of this device's estate at all.
     if (!variant.platforms.includes(platform)) continue;
+    if (options.suite === 'llm-rewind' && !LLM_TASKS.has(variant.task)) continue;
     if (options.backends.length > 0 && !options.backends.includes(variant.backend)) continue;
 
     if (options.only.length > 0) {
@@ -152,7 +153,7 @@ export function selectCases(options: SelectOptions): Selection {
       // `everything` applies no tier filter.
     }
 
-    const driver = driverFor(variant);
+    const driver = driverFor(variant, options.suite);
     if (!driver) {
       skipped.push({ id: variant.id, variant, reason: `no driver for task ${variant.task}` });
       continue;

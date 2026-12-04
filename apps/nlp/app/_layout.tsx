@@ -63,6 +63,10 @@ export default function Layout() {
         }}
       />
       <Drawer.Screen
+        name="structured-output/index"
+        options={{ drawerLabel: 'Structured Output', title: 'Structured Output' }}
+      />
+      <Drawer.Screen
         name="constrained-decoding/index"
         options={{
           drawerLabel: 'Potion Lab',

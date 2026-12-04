@@ -191,6 +191,7 @@ export function createLLMTextRunner(
     const generateStartMs = Date.now();
     const generatedTokens: number[] = [];
     const maxNewTokens = config?.maxNewTokens ?? Infinity;
+    const stopTokenIds = config?.ignoreEos ? [] : eosIds;
 
     const tToken = tensor('int64', [1, 1]);
     const tCurPos = tensor('int64', [1]);
@@ -205,12 +206,12 @@ export function createLLMTextRunner(
       while (numTokens < maxNewTokens && !isCancelled.getBlocking()) {
         if (curPos >= maxContextLen) break;
 
-        const genTokArray = Int32Array.from(generatedTokens);
+        const ctx = { generatedTokens: Int32Array.from(generatedTokens), stopTokenIds };
         const seed = config?.seed === undefined ? undefined : (config.seed + numTokens) % 2 ** 32;
         const samplingConfig = { ...config, seed };
-        const nextToken = sample(tLogits, { generatedTokens: genTokArray }, samplingConfig);
+        const nextToken = sample(tLogits, ctx, samplingConfig);
 
-        if (!config?.ignoreEos && eosIds.includes(nextToken)) break;
+        if (stopTokenIds.includes(nextToken)) break;
 
         generatedTokens.push(nextToken);
 

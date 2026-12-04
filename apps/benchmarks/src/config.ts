@@ -39,13 +39,14 @@ const list = (value: string | undefined): string[] =>
  * - `full` — every published variant except the LLMs.
  * - `everything` — including the LLMs, which are around 90 GB of the estate on
  *   Android and want a dedicated, unattended run.
+ * - `llm-rewind` — deterministic replay checks for every LLM on the platform.
  */
-export type SuiteName = 'quick' | 'full' | 'everything';
+export type SuiteName = 'quick' | 'full' | 'everything' | 'llm-rewind';
 
 /** How `selectCases` orders what it returns. */
 export type CaseOrder = 'registry' | 'size';
 
-const SUITES: readonly SuiteName[] = ['quick', 'full', 'everything'];
+const SUITES: readonly SuiteName[] = ['quick', 'full', 'everything', 'llm-rewind'];
 
 export interface BenchConfig {
   readonly suite: SuiteName;
