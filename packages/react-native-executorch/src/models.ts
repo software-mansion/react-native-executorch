@@ -209,10 +209,10 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 }
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
-// Every model currently resolves through VERSION_TAG, the latest published
-// stable tag, except models first published under NEXT_VERSION_TAG.
-const VERSION_TAG = 'resolve/v0.11.1';
-const NEXT_VERSION_TAG = 'resolve/v1.0.0';
+const VERSION_TAG = 'resolve/v1.0.0';
+// LFM3 and Gemma 4 E2B omni stay on v0.11.1 because their v1.0.0 tag holds
+// older exports (#1682).
+const PREVIOUS_VERSION_TAG = 'resolve/v0.11.1';
 
 // =============================================================================
 // Classification
@@ -468,23 +468,23 @@ const U2NETP_OPTS = {
   outInterpolation: 'linear' as const,
 };
 const U2NETP_XNNPACK_FP32: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/u2netp_xnnpack_fp32.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/xnnpack/u2netp_xnnpack_fp32.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_XNNPACK_INT8: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/u2netp_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/xnnpack/u2netp_xnnpack_int8.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_VULKAN_FP16: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/u2netp_vulkan_fp16.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/vulkan/u2netp_vulkan_fp16.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_COREML_FP16: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/coreml/u2netp_coreml_fp16.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/coreml/u2netp_coreml_fp16.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_COREML_FP32: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/coreml/u2netp_coreml_fp32.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/coreml/u2netp_coreml_fp32.pte`,
   modelOpts: U2NETP_OPTS,
 };
 
@@ -2055,7 +2055,7 @@ const KOKORO_ZH_COREML_FP32: KokoroTtsModel<KokoroZhVoice> = {
 // The backbone, tokenizer and voices live in the model's own repo, the one
 // registry repo without an -ExecuTorch name; the codec in the Higgs tokenizer's.
 const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${VERSION_TAG}`;
-const REVERB_CODEC_ROOT = `${BASE_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${NEXT_VERSION_TAG}`;
+const REVERB_CODEC_ROOT = `${BASE_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${VERSION_TAG}`;
 const REVERB_TOKENIZER = `${REVERB_ROOT}/model/tokenizer.json`;
 const REVERB_DEFAULT_VOICES = REVERB_DEFAULT_VOICE_NAMES.reduce(
   (acc, name) => ({ ...acc, [name]: `${REVERB_ROOT}/voices/${name}.json` }),
@@ -2416,7 +2416,7 @@ const LFM2_5_VL_1_6B_MLX_INT8: LLMModel = {
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 
-const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}`;
+const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${PREVIOUS_VERSION_TAG}`;
 
 const LFM3_1_7B_XNNPACK_8DA4W: LLMModel = {
   modelPath: `${LFM3_BASE_URL}/1_7b/xnnpack/lfm_3_1_7b_xnnpack_8da4w.pte`,
@@ -2640,7 +2640,7 @@ const QWEN2_5_3B_MLX_INT4: LLMModel = {
 };
 
 const GEMMA4_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-text-ExecuTorch/${VERSION_TAG}`;
-const GEMMA4_OMNI_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}`;
+const GEMMA4_OMNI_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}`;
 
 const GEMMA4_OMNI_PREPROCESSOR_CONFIG = {
   image: {
@@ -2680,14 +2680,14 @@ const GEMMA4_OMNI_E2B_XNNPACK_8DA4W: LLMModel = {
   preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
 };
 const GEMMA4_OMNI_E2B_VULKAN_8DA4W: LLMModel = {
-  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
   preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
 };
 const GEMMA4_OMNI_E2B_MLX_INT4: LLMModel = {
-  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
