@@ -1,15 +1,40 @@
 # Exporting Custom Models
 
-React Native ExecuTorch runs any ExecuTorch `.pte` file, not just the models in our [HuggingFace collection](https://huggingface.co/software-mansion/collections). Getting your own model running takes two things:
+React Native ExecuTorch runs compatible ExecuTorch `.pte` files, including models outside our [HuggingFace collection](https://huggingface.co/software-mansion/collections). Getting your own model running takes two things:
 
-1. **Export it to `.pte`** with a hardware backend — the standard ExecuTorch workflow.
+1. **Export it to `.pte`** for your target backend using [ExecuTorch Export Recipes](https://github.com/software-mansion-labs/executorch-export-recipes).
 2. **Integrate it** — either feed it into a built-in pipeline by matching that pipeline's contract, or build your own pipeline around it, where you define the contract. Both come down to the model's schema.
 
-The export step is plain ExecuTorch and is documented thoroughly upstream, so this page links out for it and focuses on the second part — integrating a custom model, into a built-in pipeline or one you build yourself — which is where the library-specific work lives.
+The exporter provides model recipes, pinned environments and agent skills for the PyTorch → ExecuTorch step. This guide connects that workflow to integrating the result in a built-in pipeline or one you build yourself.
+
+## Choose your integration level[​](#choose-your-integration-level "Direct link to Choose your integration level")
+
+| Starting point                                                             | Integration                                                                                                                        |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| A supported task and a model from the catalog fit your goal                | Use a [pre-exported model and task hook](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/supported-models.md) |
+| Your own model matches a built-in task's schema and preprocessing contract | Supply a custom configuration to that task's hook or factory                                                                       |
+| Your model needs different inputs, outputs or orchestration                | Build a custom TypeScript pipeline on the model, tensor and worklet primitives                                                     |
+
+You can mix these approaches in one application. A custom model does not have to be contributed to the library registry, and a custom pipeline generally does not require app-specific C++.
+
+## Keep export and mobile integration in agreement[​](#keep-export-and-mobile-integration-in-agreement "Direct link to Keep export and mobile integration in agreement")
+
+Carry these artifacts from PyTorch through export to the app:
+
+* The `.pte` and every required tokenizer, vocabulary, label map or other auxiliary asset.
+* Exported method names, ordered inputs/outputs, data types, layouts, shapes and dynamic bounds.
+* Preprocessing and output-decoding rules, such as normalization, image resize/padding or sample rate.
+* The export/runtime version, backend requirements, and representative inputs with reference outputs.
+
+Use an ExecuTorch export version and operators compatible with the native runtime shipped by the installed React Native ExecuTorch package. Match its enabled backends and target hardware; a `.pte` extension or successful schema inspection alone does not establish execution compatibility. See [Native Libraries](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/native-libraries.md) for app backend selection.
+
+Preserve that contract when exporting. Compare exported outputs against the PyTorch reference before moving to mobile, with tolerances appropriate to the selected precision/backend.
 
 ## Exporting to `.pte`[​](#exporting-to-pte "Direct link to exporting-to-pte")
 
-Producing the `.pte` is the standard PyTorch → ExecuTorch path: [`torch.export`](https://docs.pytorch.org/docs/2.14/user_guide/torch_compiler/export.html), then lowering to a backend (XNNPACK, Core ML, Vulkan, …) with [`to_edge_transform_and_lower`](https://docs.pytorch.org/executorch/stable/export-to-executorch-api-reference.html#executorch.exir.to_edge_transform_and_lower). It is not specific to this library, so follow the official [ExecuTorch documentation](https://docs.pytorch.org/executorch/stable/index.html) for the details, including which backend to target for your model and platform.
+Use [ExecuTorch Export Recipes](https://github.com/software-mansion-labs/executorch-export-recipes), our export harness, model recipes and agent skills. Its [README](https://github.com/software-mansion-labs/executorch-export-recipes/blob/docs/public-repo-foundations/README.md) covers setup and exporting; its repository instructions and skills guide agents through adding recipes, choosing a backend and validating outputs. Follow those instructions for your model and target device, and check compatibility with the native runtime shipped by your installed React Native ExecuTorch package.
+
+For the underlying PyTorch → ExecuTorch APIs, see the official [ExecuTorch documentation](https://docs.pytorch.org/executorch/stable/index.html). Once validated, bring the `.pte` and the assets listed above into your React Native app.
 
 What matters here is the **contract** the resulting `.pte` exposes: the input and output shapes, data types, and any dynamic dimensions or dimension relationships. That contract is what a pipeline validates against.
 
@@ -271,6 +296,8 @@ Before wiring a custom model into a screen, confirm two things on the device:
 * **The backend is registered** — [`getRegisteredBackends`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/functions/getRegisteredBackends) lists the backends compiled into the app. If the backend your model was lowered to is missing, execution fails with [`EXECUTION_FAILED`](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/error-handling.md#error-codes-reference); enable it via the [native library configuration](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/native-libraries.md).
 
 Once both check out, load the model into the target pipeline and run it.
+
+Compare a known inference result with the PyTorch/exported reference on the actual target backend. Also verify preprocessing, repeated calls, cancellation where supported, and resource cleanup. Export, inspection, a TypeScript build and device inference establish different parts of the workflow.
 
 ## Where to go next[​](#where-to-go-next "Direct link to Where to go next")
 

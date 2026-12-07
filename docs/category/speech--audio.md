@@ -2,4 +2,4 @@
 
 ## [Text-to-Speech (TTS)](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-speech.md)
 
-[Synthesize natural, streaming speech waveforms directly on-device in React Native using multi-stage neural pipelines (Supertonic and Kokoro).](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-speech.md)
+[Synthesize natural, streaming speech waveforms directly on-device in React Native using multi-stage neural pipelines (Supertonic, Kokoro and Reverb, with voice cloning).](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-speech.md)

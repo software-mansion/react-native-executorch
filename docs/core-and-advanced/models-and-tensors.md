@@ -44,6 +44,7 @@ A [`Tensor`](https://docs.swmansion.com/react-native-executorch/docs/api-referen
 | `DType`     | Element type       | TypedArray for transfers | Bytes / element |
 | ----------- | ------------------ | ------------------------ | --------------- |
 | `'float32'` | 32-bit float       | `Float32Array`           | 4               |
+| `'float16'` | 16-bit float       | `Uint16Array` (raw bits) | 2               |
 | `'int32'`   | 32-bit signed int  | `Int32Array`             | 4               |
 | `'int64'`   | 64-bit signed int  | `BigInt64Array`          | 8               |
 | `'uint8'`   | 8-bit unsigned int | `Uint8Array`             | 1               |
@@ -167,6 +168,82 @@ const model = await wrapAsync(loadModel)('/path/to/model.pte', {
 ```
 
 See [Worklets & Threading](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/worklets-and-threading.md) for how [`wrapAsync`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/functions/wrapAsync) and worklet runtimes fit together.
+
+### Split weights and callback readers[​](#split-weights-and-callback-readers "Direct link to Split weights and callback readers")
+
+Besides a single `.pte` path, [`loadModel()`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/functions/loadModel) accepts the other forms of [`ModelSource`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/type-aliases/ModelSource).
+
+When a model is exported with its weights in separate `.ptd` files, pass the program path together with the weight file paths:
+
+```typescript
+const model = await wrapAsync(loadModel)({
+  programPath: '/path/to/model.pte',
+  dataMapPath: '/path/to/model.ptd', // or an array of paths
+});
+
+```
+
+When the model is not a plain file on disk, for example an encrypted file or a custom container, pass callback readers instead. A [`DataLoader`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/type-aliases/DataLoader) has two synchronous methods: `size()` returns the byte length, and `load(byteOffset, byteLength)` returns exactly `byteLength` bytes as an `ArrayBuffer`. Pass one reader for the program and, if the weights are in a separate archive, one for the weights:
+
+```typescript
+const model = await wrapAsync(loadModel)({ programLoader, dataMapLoader });
+
+```
+
+Readers follow a few rules:
+
+* They are only used while the model loads. Native code copies each range it reads and releases the readers before `loadModel()` returns, even when loading fails. For the same reason they require eager loading: `eagerLoadMethods: false` throws `INVALID_ARGUMENT`.
+* Backends that read the model after loading, or from worker threads, cannot use readers. XNNPACK works with them.
+* `load()` runs on the thread that calls `loadModel()`. Through [`wrapAsync()`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/functions/wrapAsync) that is a worklet runtime, so mark both methods with `'worklet'`. Everything they call must be available on that runtime. Avoid capturing a whole weight archive in a reader when the goal is to save memory.
+* A buffer of the wrong length throws `INVALID_ARGUMENT`. An exception thrown by a reader fails the load and reaches the caller.
+* A source uses either paths or readers. To pair a `.pte` file on disk with an encrypted `.ptd`, read the `.pte` through a reader too.
+* A model loaded from readers has no file path: `model.path` is `undefined`, and the [profiler](#profiling-execution) records it under `'callback source'`.
+
+The example below reads a model stored as fixed-size chunks. `readChunk(index)` returns one chunk, decrypted if needed, and must itself be a synchronous worklet. Because `load()` asks for arbitrary ranges, each chunk must decrypt on its own.
+
+```typescript
+import { loadModel, wrapAsync, type DataLoader } from 'react-native-executorch';
+
+function chunkedReader(
+  byteLength: number,
+  chunkSize: number,
+  readChunk: (index: number) => ArrayBuffer
+): DataLoader {
+  return {
+    size() {
+      'worklet';
+      return byteLength;
+    },
+    load(byteOffset, length) {
+      'worklet';
+      const bytes = new Uint8Array(length);
+      let written = 0;
+      while (written < length) {
+        const position = byteOffset + written;
+        const index = Math.floor(position / chunkSize);
+        const start = position - index * chunkSize;
+        const chunk = new Uint8Array(readChunk(index));
+        const part = chunk.subarray(start, start + length - written);
+        if (part.length === 0) throw new Error(`Chunk ${index} is too short`);
+        bytes.set(part, written);
+        written += part.length;
+      }
+      return bytes.buffer;
+    },
+  };
+}
+
+// The sizes, CHUNK_SIZE and the two readChunk worklets come from your container.
+const model = await wrapAsync(loadModel)({
+  programLoader: chunkedReader(programSize, CHUNK_SIZE, readProgramChunk),
+  dataMapLoader: chunkedReader(weightsSize, CHUNK_SIZE, readWeightsChunk),
+});
+
+```
+
+### Callback readers in task hooks[​](#callback-readers-in-task-hooks "Direct link to Callback readers in task hooks")
+
+Task hooks compare configurations by their JSON-serializable contents. Reader methods such as `size()` and `load()` are omitted from that comparison. Replacing a reader whose serializable fields are unchanged keeps the currently loaded model. To load a different model through a callback reader, change the React `key` of the component that calls the hook when the source changes. React will remount the component, and the hook will dispose of the previous model and load the new source.
 
 ### Inspecting metadata[​](#inspecting-metadata "Direct link to Inspecting metadata")
 

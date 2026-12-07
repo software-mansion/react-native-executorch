@@ -4,9 +4,13 @@ Text embedding models convert sentences, paragraphs, or documents into dense num
 
 This enables on-device semantic search, offline Retrieval-Augmented Generation (RAG) against local SQLite vector stores, intent classification, and cross-modal text-to-image queries when paired with [Image Embeddings](https://docs.swmansion.com/react-native-executorch/docs/extensions/image-embeddings.md) — entirely on the client without sending private text to cloud APIs.
 
-| iOS                                                         | Android                                                         |
-| ----------------------------------------------------------- | --------------------------------------------------------------- |
-| [](/react-native-executorch/media/image-embeddings-ios.mp4) | [](/react-native-executorch/media/image-embeddings-android.mp4) |
+iOS
+
+[]()
+
+Android
+
+[]()
 
 ## Quick Start[​](#quick-start "Direct link to Quick Start")
 
@@ -39,7 +43,7 @@ function MyComponent() {
 
 ![](data:image/svg+xml,%3csvg%20width='21'%20height='20'%20viewBox='0%200%2021%2020'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20d='M10.5%2014.99V15'%20stroke='%23001A72'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10.5%205V12'%20stroke='%23001A72'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10.5%2019C15.4706%2019%2019.5%2014.9706%2019.5%2010C19.5%205.02944%2015.4706%201%2010.5%201C5.52944%201%201.5%205.02944%201.5%2010C1.5%2014.9706%205.52944%2019%2010.5%2019Z'%20stroke='%23001A72'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3c/svg%3e)![](data:image/svg+xml,%3csvg%20width='20'%20height='20'%20viewBox='0%200%2020%2020'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20d='M10%2014.99V15'%20stroke='%23F8F9FF'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10%205V12'%20stroke='%23F8F9FF'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10%2019C14.9706%2019%2019%2014.9706%2019%2010C19%205.02944%2014.9706%201%2010%201C5.02944%201%201%205.02944%201%2010C1%2014.9706%205.02944%2019%2010%2019Z'%20stroke='%23F8F9FF'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3c/svg%3e)Full Interactive Example in Gallery App
 
-See [`src/app/(screens)/image-embeddings.tsx`](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/v0.1.0/src/app/\(screens\)/image-embeddings.tsx) in the [React Native ExecuTorch Gallery](https://github.com/software-mansion-labs/react-native-executorch-gallery/tree/v0.1.0) for a complete, runnable screen combining text and image embeddings for real-time cross-modal search.
+See [`src/app/(screens)/image-embeddings.tsx`](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/102ef3afeb99c36337dd8e7bc0f0d87e8908edad/src/app/\(screens\)/image-embeddings.tsx) in the [React Native ExecuTorch Gallery](https://github.com/software-mansion-labs/react-native-executorch-gallery) for a complete, runnable screen combining text and image embeddings for interactive on-device photo search.
 
 ## Output Format[​](#output-format "Direct link to Output Format")
 
@@ -90,7 +94,7 @@ const matches = store.query(await embedder.embed('How do I change my password?')
 
 ```
 
-The store is in memory and searches exhaustively, which takes a few milliseconds for tens of thousands of vectors. `remove`, `get`, `has` and per-query `filter`/`minScore` are also available. Nothing is persisted.
+The store is in memory and searches exhaustively, which takes a few milliseconds for tens of thousands of vectors. `remove`, `get`, `has` and per-query `filter`/`minScore` are also available. Nothing is persisted. For a persistent store, document splitting and retrieval-augmented generation with an [LLM](https://docs.swmansion.com/react-native-executorch/docs/extensions/llm-chat-and-generation.md), see [React Native RAG](https://github.com/software-mansion-labs/react-native-rag).
 
 ## Asymmetric Retrieval & Prompt Prefixes[​](#asymmetric-retrieval--prompt-prefixes "Direct link to Asymmetric Retrieval & Prompt Prefixes")
 
@@ -186,4 +190,4 @@ The pipeline automatically verifies that the model's exported input and output s
 
 View the implementation on GitHub:
 
-* [`src/extensions/nlp/tasks/textEmbedding.ts` ↗](https://github.com/software-mansion/react-native-executorch/blob/182f231651acee34a84d33d6f9965acdd10c0767/packages/react-native-executorch/src/extensions/nlp/tasks/textEmbedding.ts)
+* [`src/extensions/nlp/tasks/textEmbedding.ts` ↗](https://github.com/software-mansion/react-native-executorch/blob/102ef3afeb99c36337dd8e7bc0f0d87e8908edad/packages/react-native-executorch/src/extensions/nlp/tasks/textEmbedding.ts)

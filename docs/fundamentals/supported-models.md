@@ -1,6 +1,6 @@
 # Supported Models
 
-Every model below ships pre-exported in the [`models`](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/downloading-models.md) registry and downloads on first use. Backends: XNNPACK (CPU, iOS and Android), Core ML and MLX (iOS), Vulkan (Android GPU); `DEFAULT` picks the fastest one the device can run. Any other ExecuTorch `.pte` can be loaded too, see [Exporting Custom Models](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/exporting-custom-models.md).
+Every model below ships pre-exported in the [`models`](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/downloading-models.md) registry and downloads on first use. The backends are XNNPACK (CPU, iOS and Android), Core ML and MLX (iOS), Vulkan (Android GPU), and [QNN](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/native-libraries.md#qnn) (Android NPU, opt-in). `DEFAULT` picks the fastest one the device can run. Any other ExecuTorch `.pte` can be loaded too, see [Exporting Custom Models](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/exporting-custom-models.md).
 
 ## LLMs & VLMs[​](#llms--vlms "Direct link to LLMs & VLMs")
 
@@ -8,32 +8,35 @@ Every model below ships pre-exported in the [`models`](https://docs.swmansion.co
 
 Chat sessions stream tokens and support tool calling, a thinking-mode switch, Jinja chat templates, constrained sampling and image/audio inputs on multimodal models.
 
-| Model                        | Description                                                                                                               | Backends             | Precisions        | Added in |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------------- | -------- |
-| `models.llm.MINICPM5_2B`     | OpenBMB MiniCPM5 2B chat model with an 8K context window.                                                                 | XNNPACK, MLX         | 8da4w, int4       | v0.11.0  |
-| `models.llm.LFM2_5_1_2B`     | Liquid AI LFM 2.5 1.2B general-purpose hybrid language model.                                                             | XNNPACK, MLX         | 8da4w, int4       | v0.8.0   |
-| `models.llm.LFM2_5_2_6B`     | Liquid AI LFM 2.5 2.6B hybrid language model post-trained for instruction following and agentic workloads.                | XNNPACK, MLX         | 8da4w, int4       | v0.11.0  |
-| `models.llm.LFM2_5_350M`     | Liquid AI LFM 2.5 350M ultra-compact hybrid language model.                                                               | XNNPACK, MLX         | 8da4w, int4       | v0.8.1   |
-| `models.llm.LFM2_5_VL_450M`  | Liquid AI LFM 2.5 VL 450M lightweight multimodal vision-language model. Inputs: text, image.                              | XNNPACK, MLX, Vulkan | 8da4w, int4       | v0.8.4   |
-| `models.llm.LFM2_5_VL_1_6B`  | Liquid AI LFM 2.5 VL 1.6B high-capacity vision-language model. Inputs: text, image.                                       | XNNPACK, MLX, Vulkan | int8, 8da4w, int4 | v0.8.4   |
-| `models.llm.BIELIK_V3_1_5B`  | Bielik v3 1.5B bilingual Polish & English language model, developed by SpeakLeash.                                        | XNNPACK              | 8da4w             | v0.9.0   |
-| `models.llm.LLAMA3_2_1B`     | Meta Llama 3.2 1B lightweight instruction-tuned multilingual model.                                                       | XNNPACK, MLX         | int4, spinquant   | v0.1.0   |
-| `models.llm.LLAMA3_2_3B`     | Meta Llama 3.2 3B instruction-tuned multilingual language model.                                                          | XNNPACK, MLX         | int4, spinquant   | v0.1.0   |
-| `models.llm.SMOLLM2_135M`    | Hugging Face SmolLM2 135M ultra-compact language model.                                                                   | XNNPACK, MLX         | int8, 8da8w       | v0.4.1   |
-| `models.llm.SMOLLM2_360M`    | Hugging Face SmolLM2 360M compact instruction-tuned model.                                                                | XNNPACK, MLX         | int8, 8da8w       | v0.4.1   |
-| `models.llm.SMOLLM2_1_7B`    | Hugging Face SmolLM2 1.7B language model trained on curated educational, synthetic, and web data.                         | XNNPACK, MLX         | int8, 8da8w       | v0.4.1   |
-| `models.llm.HAMMER2_1_0_5B`  | Hammer 2.1 0.5B specialized function-calling model.                                                                       | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.HAMMER2_1_1_5B`  | Hammer 2.1 1.5B function-calling language model.                                                                          | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.HAMMER2_1_3B`    | Hammer 2.1 3B high-capacity function-calling model.                                                                       | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.PHI4_MINI`       | Microsoft Phi-4 Mini 3.8B high-density reasoning model.                                                                   | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.QWEN2_5_0_5B`    | Alibaba Qwen 2.5 0.5B ultra-lightweight multilingual model.                                                               | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.QWEN2_5_1_5B`    | Alibaba Qwen 2.5 1.5B multilingual instruction model.                                                                     | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.QWEN2_5_3B`      | Alibaba Qwen 2.5 3B high-capability multilingual model.                                                                   | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.QWEN3_0_6B`      | Alibaba Qwen 3 0.6B next-generation compact language model.                                                               | XNNPACK, MLX         | int8, 8da4w       | v0.4.1   |
-| `models.llm.QWEN3_1_7B`      | Alibaba Qwen 3 1.7B next-generation multilingual language model.                                                          | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.QWEN3_4B`        | Alibaba Qwen 3 4B high-capacity generative model.                                                                         | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
-| `models.llm.GEMMA4_E2B`      | Google Gemma 4 E2B generative language model.                                                                             | XNNPACK, MLX, Vulkan | 8da4w, int4       | v0.9.1   |
-| `models.llm.GEMMA4_OMNI_E2B` | Google Gemma 4 E2B multimodal (omni) language model supporting text, image, and audio inputs. Inputs: text, image, audio. | XNNPACK, MLX, Vulkan | 8da4w, int4       | v0.9.1   |
+| Model                        | Description                                                                                                                                                       | Backends             | Precisions        | Added in |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ----------------- | -------- |
+| `models.llm.MINICPM5_2B`     | OpenBMB MiniCPM5 2B chat model with an 8K context window.                                                                                                         | XNNPACK, MLX         | 8da4w, int4       | v0.11.0  |
+| `models.llm.LFM2_5_1_2B`     | Liquid AI LFM 2.5 1.2B general-purpose hybrid language model.                                                                                                     | XNNPACK, MLX         | 8da4w, int4       | v0.8.0   |
+| `models.llm.LFM2_5_2_6B`     | Liquid AI LFM 2.5 2.6B hybrid language model post-trained for instruction following and agentic workloads.                                                        | XNNPACK, MLX         | 8da4w, int4       | v0.11.0  |
+| `models.llm.LFM2_5_350M`     | Liquid AI LFM 2.5 350M ultra-compact hybrid language model.                                                                                                       | XNNPACK, MLX         | 8da4w, int4       | v0.8.1   |
+| `models.llm.LFM2_5_VL_450M`  | Liquid AI LFM 2.5 VL 450M lightweight multimodal vision-language model. Inputs: text, image.                                                                      | XNNPACK, MLX, Vulkan | 8da4w, int4       | v0.8.4   |
+| `models.llm.LFM2_5_VL_1_6B`  | Liquid AI LFM 2.5 VL 1.6B high-capacity vision-language model. Inputs: text, image.                                                                               | XNNPACK, MLX, Vulkan | int8, 8da4w, int4 | v0.8.4   |
+| `models.llm.LFM3_1_7B`       | Liquid AI LFM 3 1.7B hybrid language model (gated short convolutions, sliding-window and global attention).                                                       | XNNPACK, MLX         | int8, 8da4w, int4 | v1.0.0   |
+| `models.llm.LFM3_VL_2B`      | Liquid AI LFM 3 VL 2B vision-language model on the LFM 3 backbone with a hybrid convolution/attention vision encoder. Inputs: text, image.                        | XNNPACK, MLX         | int8, 8da4w, int4 | v1.0.0   |
+| `models.llm.LFM3_AUDIO_2B`   | Liquid AI LFM 3 Audio 2B speech-understanding model on the LFM 3 backbone with a causal audio encoder (16 kHz, up to 30 s per encoder call). Inputs: text, audio. | XNNPACK, MLX         | int8, 8da4w, int4 | v1.0.0   |
+| `models.llm.BIELIK_V3_1_5B`  | Bielik v3 1.5B bilingual Polish & English language model, developed by SpeakLeash.                                                                                | XNNPACK              | 8da4w             | v0.9.0   |
+| `models.llm.LLAMA3_2_1B`     | Meta Llama 3.2 1B lightweight instruction-tuned multilingual model.                                                                                               | XNNPACK, MLX         | int4, spinquant   | v0.1.0   |
+| `models.llm.LLAMA3_2_3B`     | Meta Llama 3.2 3B instruction-tuned multilingual language model.                                                                                                  | XNNPACK, MLX         | int4, spinquant   | v0.1.0   |
+| `models.llm.SMOLLM2_135M`    | Hugging Face SmolLM2 135M ultra-compact language model.                                                                                                           | XNNPACK, MLX         | int8, 8da8w       | v0.4.1   |
+| `models.llm.SMOLLM2_360M`    | Hugging Face SmolLM2 360M compact instruction-tuned model.                                                                                                        | XNNPACK, MLX         | int8, 8da8w       | v0.4.1   |
+| `models.llm.SMOLLM2_1_7B`    | Hugging Face SmolLM2 1.7B language model trained on curated educational, synthetic, and web data.                                                                 | XNNPACK, MLX         | int8, 8da8w       | v0.4.1   |
+| `models.llm.HAMMER2_1_0_5B`  | Hammer 2.1 0.5B specialized function-calling model.                                                                                                               | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.HAMMER2_1_1_5B`  | Hammer 2.1 1.5B function-calling language model.                                                                                                                  | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.HAMMER2_1_3B`    | Hammer 2.1 3B high-capacity function-calling model.                                                                                                               | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.PHI4_MINI`       | Microsoft Phi-4 Mini 3.8B high-density reasoning model.                                                                                                           | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.QWEN2_5_0_5B`    | Alibaba Qwen 2.5 0.5B ultra-lightweight multilingual model.                                                                                                       | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.QWEN2_5_1_5B`    | Alibaba Qwen 2.5 1.5B multilingual instruction model.                                                                                                             | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.QWEN2_5_3B`      | Alibaba Qwen 2.5 3B high-capability multilingual model.                                                                                                           | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.QWEN3_0_6B`      | Alibaba Qwen 3 0.6B next-generation compact language model.                                                                                                       | XNNPACK, MLX         | int8, 8da4w       | v0.4.1   |
+| `models.llm.QWEN3_1_7B`      | Alibaba Qwen 3 1.7B next-generation multilingual language model.                                                                                                  | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.QWEN3_4B`        | Alibaba Qwen 3 4B high-capacity generative model.                                                                                                                 | XNNPACK, MLX         | 8da4w, int4       | v0.4.1   |
+| `models.llm.GEMMA4_E2B`      | Google Gemma 4 E2B generative language model.                                                                                                                     | XNNPACK, MLX, Vulkan | 8da4w, int4       | v0.9.1   |
+| `models.llm.GEMMA4_OMNI_E2B` | Google Gemma 4 E2B multimodal (omni) language model supporting text, image, and audio inputs. Inputs: text, image, audio.                                         | XNNPACK, MLX, Vulkan | 8da4w, int4       | v0.9.1   |
 
 ## Text Embeddings[​](#text-embeddings "Direct link to Text Embeddings")
 
@@ -67,22 +70,39 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 | `models.privacyFilter.OPENAI`   | OpenAI-style detector covering 8 common PII types (name, email, phone, address, and similar). | XNNPACK, MLX | 8da4w, int4 | v0.9.0   |
 | `models.privacyFilter.NEMOTRON` | Nemotron-based detector covering 55 fine-grained PII types.                                   | XNNPACK, MLX | int8, 8da4w | v0.9.0   |
 
+## Translation[​](#translation "Direct link to Translation")
+
+[Guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/translation.md)
+
+| Model                              | Description                                                           | Backends     | Precisions  | Added in |
+| ---------------------------------- | --------------------------------------------------------------------- | ------------ | ----------- | -------- |
+| `models.translation.OPUS_MT_EN_DE` | Opus-MT English to German.                                            | XNNPACK      | int8        | v1.0.0   |
+| `models.translation.OPUS_MT_DE_EN` | Opus-MT German to English.                                            | XNNPACK      | int8        | v1.0.0   |
+| `models.translation.OPUS_MT_EN_ES` | Opus-MT English to Spanish.                                           | XNNPACK      | int8        | v1.0.0   |
+| `models.translation.OPUS_MT_ES_EN` | Opus-MT Spanish to English.                                           | XNNPACK      | int8        | v1.0.0   |
+| `models.translation.OPUS_MT_EN_FR` | Opus-MT English to French.                                            | XNNPACK      | int8        | v1.0.0   |
+| `models.translation.OPUS_MT_FR_EN` | Opus-MT French to English.                                            | XNNPACK      | int8        | v1.0.0   |
+| `models.translation.EUROLLM_1_7B`  | EuroLLM 1.7B Instruct: any two of its 35 languages with one model.    | XNNPACK, MLX | int8, 8da8w | v1.0.0   |
+| `models.translation.HY_MT2_1_8B`   | Hy-MT2 1.8B: any two of its 38 languages and dialects with one model. | XNNPACK, MLX | int8, 8da4w | v1.0.0   |
+
 ## Speech to Text[​](#speech-to-text "Direct link to Speech to Text")
 
 [Guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/speech-to-text.md) · [Benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks.md#speech-to-text)
 
-| Model                         | Description                                                                                                                                                 | Backends                      | Precisions       | Added in |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- | ---------------- | -------- |
-| `models.speechToText.WHISPER` | OpenAI Whisper automatic speech recognition model family with integrated Voice Activity Detection. Variants: TINY, BASE, SMALL, EN.TINY, EN.BASE, EN.SMALL. | XNNPACK, Core ML, MLX, Vulkan | fp16, bf16, int8 | v0.3.0   |
+| Model                           | Description                                                                                                                                                 | Backends                           | Precisions          | Added in |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------- | ------------------- | -------- |
+| `models.speechToText.WHISPER`   | OpenAI Whisper automatic speech recognition model family with integrated Voice Activity Detection. Variants: TINY, BASE, SMALL, EN.TINY, EN.BASE, EN.SMALL. | XNNPACK, Core ML, MLX, Vulkan, QNN | fp16, bf16, int8    | v0.3.0   |
+| `models.speechToText.QWEN3_ASR` | Qwen3-ASR speech recognition with integrated Voice Activity Detection.                                                                                      | XNNPACK, MLX                       | 8da4w, coreml\_int4 | v1.0.0   |
 
 ## Text to Speech[​](#text-to-speech "Direct link to Text to Speech")
 
 [Guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-speech.md) · [Benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks.md#text-to-speech)
 
-| Model                            | Description                                                                                                           | Backends             | Precisions       | Added in |
-| -------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------- | ---------------- | -------- |
-| `models.textToSpeech.SUPERTONIC` | Supertonic 3 multilingual flow-matching Text-to-Speech model.                                                         | XNNPACK, MLX, Vulkan | fp32, fp16, int8 | v0.10.0  |
-| `models.textToSpeech.KOKORO`     | Kokoro — a lightweight phoneme-driven Text-to-Speech model. Variants: EN\_US, EN\_GB, ES, FR, IT, PT, HI, PL, DE, ZH. | XNNPACK, Core ML     | fp32             | v0.7.0   |
+| Model                            | Description                                                                                                                  | Backends                  | Precisions                                                          | Added in |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------- | -------- |
+| `models.textToSpeech.SUPERTONIC` | Supertonic 3 multilingual flow-matching Text-to-Speech model.                                                                | XNNPACK, MLX, Vulkan      | fp32, fp16, int8                                                    | v0.10.0  |
+| `models.textToSpeech.KOKORO`     | Kokoro — a lightweight phoneme-driven Text-to-Speech model. Variants: EN\_US, EN\_GB, ES, FR, IT, PT, HI, PL, DE, ZH.        | XNNPACK, Core ML          | fp32                                                                | v0.7.0   |
+| `models.textToSpeech.REVERB`     | Reverb — multilingual Text-to-Speech that speaks in the voice of any 1-20 s recording, given its transcript, in 7 languages. | XNNPACK, MLX, Vulkan, QNN | 8da8w, int4, coreml\_int8, coreml\_fp16, coreml\_int4, vulkan\_int4 | v0.11.1  |
 
 ## Voice Activity Detection[​](#voice-activity-detection "Direct link to Voice Activity Detection")
 
@@ -96,19 +116,19 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 
 [Guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/image-classification.md) · [Benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks.md#image-classification)
 
-| Model                                     | Description                                                                                                        | Backends         | Precisions | Added in |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ---------------- | ---------- | -------- |
-| `models.classification.EFFICIENTNET_V2_S` | EfficientNetV2-S image classification model pre-trained on ImageNet-1k (1000 categories, see `IMAGENET1K_LABELS`). | XNNPACK, Core ML | fp16, int8 | v0.2.0   |
+| Model                                     | Description                                                                                                        | Backends              | Precisions              | Added in |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------- | ----------------------- | -------- |
+| `models.classification.EFFICIENTNET_V2_S` | EfficientNetV2-S image classification model pre-trained on ImageNet-1k (1000 categories, see `IMAGENET1K_LABELS`). | XNNPACK, Core ML, QNN | fp16, int8, a16w8, a8w8 | v0.2.0   |
 
 ## Object Detection[​](#object-detection "Direct link to Object Detection")
 
 [Guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/object-detection.md) · [Benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks.md#object-detection)
 
-| Model                                                  | Description                                                                                                                                                                                      | Backends                 | Precisions | Added in |
-| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ | ---------- | -------- |
-| `models.objectDetection.SSDLITE320_MOBILENET_V3_LARGE` | SSDLite object detector with MobileNetV3-Large backbone trained on COCO (see `COCO_CLASSES`) at 320x320 resolution.                                                                              | XNNPACK, Core ML         | fp32, fp16 | v0.2.0   |
-| `models.objectDetection.RFDETR_NANO`                   | RF-DETR (Roboflow Detection Transformer) Nano variant trained on COCO (see `COCO_CLASSES`).                                                                                                      | XNNPACK, Core ML, Vulkan | fp16, int8 | v0.8.0   |
-| `models.objectDetection.YOLO26`                        | Ultralytics YOLO26 real-time object detection models trained on COCO (80 classes, see `COCO_CLASSES_YOLO`). Variants: NANO, SMALL, MEDIUM, LARGE, XLARGE (each SIZE\_384, SIZE\_512, SIZE\_640). | XNNPACK, Core ML, Vulkan | fp16, int8 | v0.8.0   |
+| Model                                                  | Description                                                                                                                                                                                      | Backends                      | Precisions | Added in |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------- | ---------- | -------- |
+| `models.objectDetection.SSDLITE320_MOBILENET_V3_LARGE` | SSDLite object detector with MobileNetV3-Large backbone trained on COCO (see `COCO_CLASSES`) at 320x320 resolution.                                                                              | XNNPACK, Core ML, QNN         | fp32, fp16 | v0.2.0   |
+| `models.objectDetection.RFDETR_NANO`                   | RF-DETR (Roboflow Detection Transformer) Nano variant trained on COCO (see `COCO_CLASSES`).                                                                                                      | XNNPACK, Core ML, Vulkan, QNN | fp16, int8 | v0.8.0   |
+| `models.objectDetection.YOLO26`                        | Ultralytics YOLO26 real-time object detection models trained on COCO (80 classes, see `COCO_CLASSES_YOLO`). Variants: NANO, SMALL, MEDIUM, LARGE, XLARGE (each SIZE\_384, SIZE\_512, SIZE\_640). | XNNPACK, Core ML, Vulkan, QNN | fp16, int8 | v0.8.0   |
 
 ## Instance Segmentation[​](#instance-segmentation "Direct link to Instance Segmentation")
 
@@ -124,16 +144,17 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 
 [Guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/semantic-segmentation.md) · [Benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks.md#semantic-segmentation)
 
-| Model                                                       | Description                                                                                                                   | Backends         | Precisions | Added in |
-| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------- | -------- |
-| `models.semanticSegmentation.SELFIE_SEGMENTATION`           | Lightweight portrait selfie segmentation model for real-time person vs background separation.                                 | XNNPACK, Core ML | fp32, fp16 | v0.8.0   |
-| `models.semanticSegmentation.SELFIE_SEGMENTATION_LANDSCAPE` | MediaPipe Selfie Segmentation, landscape orientation.                                                                         | XNNPACK, Core ML | fp32, fp16 | v0.10.0  |
-| `models.semanticSegmentation.LRASPP_MOBILENET_V3_LARGE`     | Lite R-ASPP semantic segmentation model with MobileNetV3-Large backbone (21 classes, see `PASCAL_VOC_LABELS`).                | XNNPACK, Core ML | fp16, int8 | v0.8.0   |
-| `models.semanticSegmentation.DEEPLAB_V3_RESNET50`           | DeepLabV3 semantic segmentation model with ResNet-50 backbone (21 classes, see `PASCAL_VOC_LABELS`).                          | XNNPACK, Core ML | fp16, int8 | v0.4.1   |
-| `models.semanticSegmentation.DEEPLAB_V3_RESNET101`          | DeepLabV3 semantic segmentation model with ResNet-101 backbone (21 classes, see `PASCAL_VOC_LABELS`).                         | XNNPACK, Core ML | fp16, int8 | v0.8.0   |
-| `models.semanticSegmentation.DEEPLAB_V3_MOBILENET_V3_LARGE` | DeepLabV3 semantic segmentation model with MobileNetV3-Large backbone (21 classes, see `PASCAL_VOC_LABELS`).                  | XNNPACK, Core ML | fp16, int8 | v0.8.0   |
-| `models.semanticSegmentation.FCN_RESNET50`                  | Fully Convolutional Network (FCN) semantic segmentation model with ResNet-50 backbone (21 classes, see `PASCAL_VOC_LABELS`).  | XNNPACK, Core ML | fp16, int8 | v0.8.0   |
-| `models.semanticSegmentation.FCN_RESNET101`                 | Fully Convolutional Network (FCN) semantic segmentation model with ResNet-101 backbone (21 classes, see `PASCAL_VOC_LABELS`). | XNNPACK, Core ML | fp16, int8 | v0.8.0   |
+| Model                                                       | Description                                                                                                                   | Backends                 | Precisions       | Added in |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ---------------- | -------- |
+| `models.semanticSegmentation.SELFIE_SEGMENTATION`           | Lightweight portrait selfie segmentation model for real-time person vs background separation.                                 | XNNPACK, Core ML         | fp32, fp16       | v0.8.0   |
+| `models.semanticSegmentation.SELFIE_SEGMENTATION_LANDSCAPE` | MediaPipe Selfie Segmentation, landscape orientation.                                                                         | XNNPACK, Core ML         | fp32, fp16       | v0.10.0  |
+| `models.semanticSegmentation.U2NETP`                        | Lightweight U²-Netp foreground segmentation at 320x320 for objects and people.                                                | XNNPACK, Core ML, Vulkan | fp32, fp16, int8 | v1.0.0   |
+| `models.semanticSegmentation.LRASPP_MOBILENET_V3_LARGE`     | Lite R-ASPP semantic segmentation model with MobileNetV3-Large backbone (21 classes, see `PASCAL_VOC_LABELS`).                | XNNPACK, Core ML, QNN    | fp16, int8, a8w8 | v0.8.0   |
+| `models.semanticSegmentation.DEEPLAB_V3_RESNET50`           | DeepLabV3 semantic segmentation model with ResNet-50 backbone (21 classes, see `PASCAL_VOC_LABELS`).                          | XNNPACK, Core ML, QNN    | fp16, int8, a8w8 | v0.4.1   |
+| `models.semanticSegmentation.DEEPLAB_V3_RESNET101`          | DeepLabV3 semantic segmentation model with ResNet-101 backbone (21 classes, see `PASCAL_VOC_LABELS`).                         | XNNPACK, Core ML, QNN    | fp16, int8, a8w8 | v0.8.0   |
+| `models.semanticSegmentation.DEEPLAB_V3_MOBILENET_V3_LARGE` | DeepLabV3 semantic segmentation model with MobileNetV3-Large backbone (21 classes, see `PASCAL_VOC_LABELS`).                  | XNNPACK, Core ML, QNN    | fp16, int8, a8w8 | v0.8.0   |
+| `models.semanticSegmentation.FCN_RESNET50`                  | Fully Convolutional Network (FCN) semantic segmentation model with ResNet-50 backbone (21 classes, see `PASCAL_VOC_LABELS`).  | XNNPACK, Core ML, QNN    | fp16, int8, a8w8 | v0.8.0   |
+| `models.semanticSegmentation.FCN_RESNET101`                 | Fully Convolutional Network (FCN) semantic segmentation model with ResNet-101 backbone (21 classes, see `PASCAL_VOC_LABELS`). | XNNPACK, Core ML, QNN    | fp16, int8, a8w8 | v0.8.0   |
 
 ## Pose & Keypoints[​](#pose--keypoints "Direct link to Pose & Keypoints")
 
@@ -150,11 +171,11 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 
 [Guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/depth-estimation.md) · [Benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks.md#depth-estimation)
 
-| Model                                            | Description                                                                | Backends                 | Precisions       | Added in |
-| ------------------------------------------------ | -------------------------------------------------------------------------- | ------------------------ | ---------------- | -------- |
-| `models.depthEstimation.DEPTH_ANYTHING_V2_SMALL` | Depth Anything V2 Small with a ViT-S/14 backbone.                          | XNNPACK, Core ML, Vulkan | fp32, fp16, int8 | v0.11.0  |
-| `models.depthEstimation.DEPTH_ANYTHING_V3_SMALL` | Depth Anything 3 Small, exported for single-image relative depth.          | XNNPACK, Core ML, Vulkan | fp32, fp16, int8 | v0.11.0  |
-| `models.depthEstimation.ZIPDEPTH_BASE`           | ZipDepth Base NPU with a 384 × 384 input for low-latency depth estimation. | XNNPACK, Core ML, Vulkan | fp32, fp16       | v0.11.0  |
+| Model                                            | Description                                                                | Backends                      | Precisions       | Added in |
+| ------------------------------------------------ | -------------------------------------------------------------------------- | ----------------------------- | ---------------- | -------- |
+| `models.depthEstimation.DEPTH_ANYTHING_V2_SMALL` | Depth Anything V2 Small with a ViT-S/14 backbone.                          | XNNPACK, Core ML, Vulkan, QNN | fp32, fp16, int8 | v0.11.0  |
+| `models.depthEstimation.DEPTH_ANYTHING_V3_SMALL` | Depth Anything 3 Small, exported for single-image relative depth.          | XNNPACK, Core ML, Vulkan, QNN | fp32, fp16, int8 | v0.11.0  |
+| `models.depthEstimation.ZIPDEPTH_BASE`           | ZipDepth Base NPU with a 384 × 384 input for low-latency depth estimation. | XNNPACK, Core ML, Vulkan, QNN | fp32, fp16       | v0.11.0  |
 
 ## OCR[​](#ocr "Direct link to OCR")
 

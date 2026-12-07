@@ -4,6 +4,19 @@ React Native ExecuTorch is an on-device AI inference library for React Native, p
 
 The library ships with a curated set of pre-exported models covering computer vision, language models, text-to-speech, transcription, and more — all available in our [HuggingFace collection](https://huggingface.co/software-mansion/collections) and ready to use out of the box. You can also bring your own models and plug them into existing pipelines or build entirely custom ones from scratch.
 
+![](data:image/svg+xml,%3csvg%20width='21'%20height='20'%20viewBox='0%200%2021%2020'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20d='M10.5%2014.99V15'%20stroke='%23001A72'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10.5%205V12'%20stroke='%23001A72'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10.5%2019C15.4706%2019%2019.5%2014.9706%2019.5%2010C19.5%205.02944%2015.4706%201%2010.5%201C5.52944%201%201.5%205.02944%201.5%2010C1.5%2014.9706%205.52944%2019%2010.5%2019Z'%20stroke='%23001A72'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3c/svg%3e)![](data:image/svg+xml,%3csvg%20width='20'%20height='20'%20viewBox='0%200%2020%2020'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cpath%20d='M10%2014.99V15'%20stroke='%23F8F9FF'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10%205V12'%20stroke='%23F8F9FF'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3cpath%20d='M10%2019C14.9706%2019%2019%2014.9706%2019%2010C19%205.02944%2014.9706%201%2010%201C5.02944%201%201%205.02944%201%2010C1%2014.9706%205.02944%2019%2010%2019Z'%20stroke='%23F8F9FF'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3c/svg%3e)Using an AI coding agent?
+
+The consumer skill helps your agent choose ready-made models and task hooks, integrate a custom `.pte`, or build a custom TypeScript pipeline.
+
+Install the consumer skill from the Software Mansion skills repository:
+
+```bash
+npx skills add software-mansion-labs/skills -s react-native-executorch
+
+```
+
+See [AI Tools](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/ai-tools.md) for model-selection guidance and an example prompt.
+
 ## What is ExecuTorch?[​](#what-is-executorch "Direct link to What is ExecuTorch?")
 
 [ExecuTorch](https://executorch.ai) is a PyTorch Core project — Meta's on-device inference runtime for deploying PyTorch models on edge devices. It takes standard PyTorch models and compiles them into an optimized `.pte` format that runs natively on mobile phones, AR/VR headsets, embedded systems, and custom accelerators.
@@ -31,7 +44,8 @@ yarn add react-native-executorch react-native-worklets react-native-blob-util
 ```
 
 ```bash
-pnpm add react-native-executorch react-native-worklets react-native-blob-util
+# pnpm < 10.4: drop --allow-build
+pnpm add react-native-executorch react-native-worklets react-native-blob-util --allow-build=react-native-executorch
 
 ```
 
@@ -42,7 +56,7 @@ React Native ExecuTorch requires:
 * **New Architecture** enabled
 * **React Native 0.83+** or **Expo SDK 55+** with [Development Builds](https://docs.expo.dev/develop/development-builds/introduction/) (**Expo Go is not supported** due to custom C++ native libraries)
 * **`react-native-worklets` 0.10 or newer** (`>=0.10.0 <0.14.0`)
-* **iOS 17.0+** / **Android 13+** (`minSdkVersion` >= 26); a bare app's `Podfile` needs `platform :ios, '17.0'`
+* **iOS 17.0+** / **Android 8.0+** (`minSdkVersion` >= 26); a bare app's `Podfile` needs `platform :ios, '17.0'`
 * **`tar` on `PATH`** — the install-time download extracts with it; macOS, Linux and Windows 10 1803+ all ship one. Windows and Linux hosts can build for Android; iOS builds need macOS.
 
 For supported React Native versions, see the [Compatibility table](https://docs.swmansion.com/react-native-executorch/docs/other/compatibility.md). If an install or a build fails, see [Troubleshooting](https://docs.swmansion.com/react-native-executorch/docs/other/troubleshooting.md) — most of it comes down to the package manager skipping the postinstall hook, or to `use_frameworks!`.
@@ -60,11 +74,11 @@ Any other package in your app that uses worklets has to be moved to a release bu
 
 ### Babel[​](#babel "Direct link to Babel")
 
-The library runs inference on worklet threads, so add the worklets Babel plugin to `babel.config.js`. It must be the **last** entry in `plugins`:
+The library runs inference on worklet threads. Expo's `babel-preset-expo` adds the worklets plugin by itself, so an Expo app needs no `babel.config.js` for it. In a bare app, add the plugin as the **last** entry in `plugins`:
 
 ```js
 module.exports = {
-  presets: ['module:@react-native/babel-preset'], // or 'babel-preset-expo'
+  presets: ['module:@react-native/babel-preset'],
   plugins: [
     // ...your other plugins
     'react-native-worklets/plugin',

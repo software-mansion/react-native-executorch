@@ -34,7 +34,7 @@ React Native ExecuTorch supports only the [New Architecture](https://reactnative
 On SDK 55 and 56, install both:
 
 ```bash
-npm install react-native-worklets@^0.10.0 react-native-reanimated@^4.5.0
+npm install react-native-worklets@^0.10.0 react-native-reanimated@~4.5.0
 
 ```
 

@@ -1,9 +1,9 @@
 # React Native ExecuTorch
 
-> Latest stable release: v0.11.x (npm `react-native-executorch`); this file was generated 2026-12-07.
+> Latest stable release: v1.0.x (npm `react-native-executorch`); this file was generated 2026-12-07.
 > 83 pre-exported models across 19 tasks, listed under "Supported Models" below.
 > Backends: XNNPACK (CPU, iOS and Android), Core ML (iOS), MLX (iOS), Vulkan (Android GPU), QNN (Android NPU, opt-in). Precisions: fp32, fp16, bf16, int8, 8da8w, 8da4w, int4, spinquant, coreml_int4, coreml_int8, coreml_fp16, vulkan_int4, a16w8, a8w8.
-> New in v0.11.x: `models.llm.MINICPM5_2B`, `models.llm.LFM2_5_2_6B`, `models.colbertEmbeddings.LFM2_5_COLBERT_350M`, `models.textToSpeech.REVERB`, `models.keypointDetection.FACEMESH`, `models.depthEstimation.DEPTH_ANYTHING_V2_SMALL`, `models.depthEstimation.DEPTH_ANYTHING_V3_SMALL`, `models.depthEstimation.ZIPDEPTH_BASE`, `models.inpainting.MIGAN`.
+> New in v1.0.x: `models.llm.LFM3_1_7B`, `models.llm.LFM3_VL_2B`, `models.llm.LFM3_AUDIO_2B`, `models.translation.OPUS_MT_EN_DE`, `models.translation.OPUS_MT_DE_EN`, `models.translation.OPUS_MT_EN_ES`, `models.translation.OPUS_MT_ES_EN`, `models.translation.OPUS_MT_EN_FR`, `models.translation.OPUS_MT_FR_EN`, `models.translation.EUROLLM_1_7B`, `models.translation.HY_MT2_1_8B`, `models.speechToText.QWEN3_ASR`, `models.semanticSegmentation.U2NETP`.
 >
 > React Native ExecuTorch is Software Mansion's library for running AI models on-device in React Native, built on Meta's ExecuTorch (PyTorch Edge). One package covers LLMs and VLMs (streaming chat, tool calling, thinking mode, constrained sampling), speech (speech-to-text, text-to-speech, voice activity detection), computer vision, image generation and inpainting, and local RAG (text, image and ColBERT embeddings), fully offline on iOS and Android. Unlike bindings to a single runtime, which leave model export, tokenizers and pre/post-processing to the app, it ships a registry of pre-exported models with typed hooks for each task and per-device benchmarks, and still loads any custom ExecuTorch .pte.
 
@@ -179,19 +179,21 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 - [Pose & Keypoints](https://docs.swmansion.com/react-native-executorch/docs/extensions/pose-and-keypoints.md): Detect skeletal body keypoints and facial landmarks in real time with bounding boxes using models like YOLO26 Pose, BlazeFace and Face Mesh.
 - [Privacy Filter](https://docs.swmansion.com/react-native-executorch/docs/extensions/privacy-filter.md): Detect and redact Personally Identifiable Information (PII) like names, emails, phone numbers, and secrets directly on-device in React Native.
 - [Semantic Segmentation](https://docs.swmansion.com/react-native-executorch/docs/extensions/semantic-segmentation.md): Perform pixel-level image segmentation into categories like person, background, and Pascal VOC objects using models like DeepLabV3 and Selfie Segmentation.
-- [Speech-to-Text (STT)](https://docs.swmansion.com/react-native-executorch/docs/extensions/speech-to-text.md): Transcribe spoken audio in real time on-device in React Native using OpenAI Whisper with integrated Voice Activity Detection.
+- [Speech-to-Text (STT)](https://docs.swmansion.com/react-native-executorch/docs/extensions/speech-to-text.md): Transcribe spoken audio in real time on-device in React Native using OpenAI Whisper or Qwen3-ASR with integrated Voice Activity Detection.
 - [Neural Style Transfer](https://docs.swmansion.com/react-native-executorch/docs/extensions/style-transfer.md): Apply artistic styles like Candy, Mosaic, Rain Princess, and Udnie to photos and camera frames on-device in real time.
 - [Text Embeddings](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-embeddings.md): Generate high-dimensional semantic dense vectors from natural language text for on-device semantic search, vector databases, RAG, and cross-modal matching.
 - [Text to Image](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-image.md): Generate high-quality 512x512 images directly on-device from natural language prompts using SDXS (Stable Diffusion eXtreme Speed).
-- [Text-to-Speech (TTS)](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-speech.md): Synthesize natural, streaming speech waveforms directly on-device in React Native using multi-stage neural pipelines (Supertonic and Kokoro).
+- [Text-to-Speech (TTS)](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-speech.md): Synthesize natural, streaming speech waveforms directly on-device in React Native using multi-stage neural pipelines (Supertonic, Kokoro and Reverb, with voice cloning).
 - [Tokenizers](https://docs.swmansion.com/react-native-executorch/docs/extensions/tokenizers.md): Fast, native on-device PyTorch C++ tokenizer bindings with Hugging Face tokenizer.json compatibility for BPE, WordPiece, Unigram, and Byte-level text tokenization in React Native.
+- [Translation](https://docs.swmansion.com/react-native-executorch/docs/extensions/translation.md): Translate text between languages fully on-device in React Native with Opus-MT, EuroLLM and Hy-MT2 models.
 - [Voice Activity Detection (VAD)](https://docs.swmansion.com/react-native-executorch/docs/extensions/voice-activity-detection.md): Detect speech vs silence intervals in real time on-device in React Native using lightweight neural FSMN-VAD.
 
 ## Fundamentals
 
+- [AI Tools](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/ai-tools.md): Use React Native ExecuTorch with a coding agent: choose ready-to-use models and hooks, bring your own .pte, and retrieve documentation for the installed version.
 - [Downloading Models](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/downloading-models.md): How model files reach the device — the pre-exported model registry, automatic download and caching in hooks, and the imperative download API with progress and cancellation.
 - [Getting Started](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/getting-started.md): Get started with React Native ExecuTorch — high-performance, privacy-first on-device AI inference for React Native.
-- [Migrating from v0.9.x](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/migrating-from-v0-9.md): Step-by-step migration guide from legacy v0.9.x to the new v0.10.0 architecture in React Native ExecuTorch.
+- [Migrating from v0.9.x](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/migrating-from-v0-9.md): Step-by-step migration guide from legacy v0.9.x to React Native ExecuTorch v1.0.0.
 - [Supported Models](https://docs.swmansion.com/react-native-executorch/docs/fundamentals/supported-models.md): Every pre-exported model in the React Native ExecuTorch registry, by task: LLMs and VLMs, speech, computer vision, embeddings and retrieval, with backends and precisions.
 
 ## Other
