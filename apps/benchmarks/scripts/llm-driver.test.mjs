@@ -6,7 +6,7 @@ import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 
 // Load the real driver without booting React Native. The doubles deliberately
 // expose only the current runner stats, so obsolete stats fields fail the test.
-function fixture() {
+function fixture({ suite, runnerOverrides, preprocessorOverrides } = {}) {
   const state = { resets: 0, clears: 0, disposed: 0, pos: 0, tokens: 64, promptTokens: 12 };
   const preprocessor = {
     process(history, lastKMessages) {
@@ -47,6 +47,8 @@ function fixture() {
       state.disposed++;
     },
   };
+  Object.assign(runner, runnerOverrides?.(state));
+  Object.assign(preprocessor, preprocessorOverrides?.(state));
   const library = {
     createResourceScope() {
       const owned = [];
@@ -68,6 +70,12 @@ function fixture() {
       (fn) =>
       async (...args) =>
         fn(...args),
+    nlp: {
+      loadTokenizer: () => ({
+        encode: (text) => Array(text.trim().split(/\s+/).length),
+        dispose: () => state.disposed++,
+      }),
+    },
     llm: {
       parseTokenizerConfig: () => ({ chatTemplate: 'test' }),
       createChatPreprocessor: () => preprocessor,
@@ -96,7 +104,7 @@ function fixture() {
           ? { default: { fs: { readFile: async () => '{}' } } }
           : inputs,
   });
-  return { state, driver: exports.driverFor({ task: 'llm', model: 'test' }) };
+  return { state, driver: exports.driverFor({ task: 'llm', model: 'test' }, suite) };
 }
 
 test('LLM iterations retain a fixed prompt, reset KV state, and report current stats', async () => {
@@ -130,6 +138,66 @@ test('LLM iterations reject a changed token count or growing prompt', async () =
     state.promptTokens = 13;
     await assert.rejects(run(), /workload changed/);
     assert.equal(state.clears, 3, 'prompt resources must be cleared after rejected iterations');
+  } finally {
+    instance.dispose();
+  }
+});
+
+function rewindFixture() {
+  const rewindPositions = [];
+  return {
+    rewindPositions,
+    ...fixture({
+      suite: 'llm-rewind',
+      preprocessorOverrides: () => ({ process: () => 'formatted prompt' }),
+      runnerOverrides: (state) => ({
+        reset(target = 0) {
+          rewindPositions.push(target);
+          state.pos = target;
+        },
+        getKVCacheState() {
+          return { pos: state.pos, maxContextLen: 2048, remainingTokens: 2048 - state.pos };
+        },
+        prefill(input) {
+          const numTokens = input === 'formatted prompt' ? 18 : input.trim().split(/\s+/).length;
+          state.pos += numTokens;
+          return { numTokens };
+        },
+        generate(prompt, options, onToken) {
+          assert.equal(state.pos, 18);
+          assert.equal(options.maxNewTokens, 16);
+          assert.equal(options.temperature, 0);
+          assert.equal(options.ignoreEos, true);
+          state.pos += 16;
+          onToken(state.staleRewind && rewindPositions.at(-1) === 18 ? 'changed' : 'same');
+          return { numTokens: 16 };
+        },
+      }),
+    }),
+  };
+}
+
+test('LLM rewind replay checks a long divergent prefill and full reset', async () => {
+  const { state, driver, rewindPositions } = rewindFixture();
+  const instance = await driver.create({ tokenizerConfigPath: 'test' });
+  try {
+    assert.ok((await driver.runAsync(instance)()) > 1024);
+    assert.deepEqual(rewindPositions, [0, 18, 0]);
+    assert.equal(driver.detail(instance).cacheCapacity, 2048);
+    assert.equal(state.clears, 1);
+  } finally {
+    instance.dispose();
+  }
+  assert.equal(state.disposed, 3);
+});
+
+test('LLM rewind replay reports changed generation after restoring the position', async () => {
+  const { state, driver } = rewindFixture();
+  const instance = await driver.create({ tokenizerConfigPath: 'test' });
+  try {
+    state.staleRewind = true;
+    await assert.rejects(driver.runAsync(instance)(), /Decoded pieces changed after rewind/);
+    assert.equal(state.clears, 1);
   } finally {
     instance.dispose();
   }

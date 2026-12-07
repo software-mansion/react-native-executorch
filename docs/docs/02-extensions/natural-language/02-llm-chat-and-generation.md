@@ -264,27 +264,43 @@ const session = useLLMChatSession(models.llm.LFM2_5_1_2B.DEFAULT, {
 
 ## Structured Output
 
-Pass `constraints` in the per-turn options to `sendMessage()` to restrict which tokens the model can generate. A grammar can use these constraints to produce JSON matching the structure your app expects. Parse and validate the completed response before using it.
-
-The gallery's [Tiny widget builder screen](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/main/src/app/(screens)/widget-builder.tsx>) demonstrates this with a JSON grammar: the model streams a widget definition, and the app renders its controls. Open the output viewer to inspect the generated JSON. The screen shows the session call; [the grammar implementation](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/main/src/lib/widget-builder/app-builder-grammar.ts) defines the allowed structure.
-
-<TaskShowcase task="llm-structured-output" />
-
-The following excerpt uses the gallery's `appBuilderConstraints` helper, not a library export. `session` is a ready chat session; `grammar` and `tokens` are the compiled widget grammar and token table from the linked implementation.
+Pass `constraints` in the per-turn options (the third argument to `sendMessage()`) to restrict which tokens the model can generate. To generate JSON with the structure your app expects, use `llm.compileJsonSchemaConstraints` with the local tokenizer files from your downloaded model. Compile once, then call `forGeneration()` for each message to give the response its own grammar state. The runner supplies the loaded model’s stop token IDs. Leave `ignoreEos` off because structured generation requires an active stop token.
 
 ```typescript
-import { appBuilderConstraints } from '@/lib/widget-builder/app-builder-grammar';
+import { llm } from 'react-native-executorch';
 
-// Create a fresh callback, including its grammar cursor and cache, for every sendMessage().
-const result = await session.sendMessage('Build a packing checklist.', undefined, {
+const checklist = await llm.compileJsonSchemaConstraints(
+  {
+    type: 'object',
+    properties: {
+      items: { type: 'array', items: { type: 'string' }, minItems: 1 },
+    },
+    required: ['items'],
+    additionalProperties: false,
+  },
+  model // Resolved configuration from download() or session.resource.
+);
+
+const result = await session.sendMessage('Make a packing checklist.', undefined, {
+  constraints: checklist.forGeneration(),
   enableThinking: false,
-  maxNewTokens: 1024,
-  constraints: appBuilderConstraints(grammar, tokens),
+  maxNewTokens: 512,
 });
-console.log(result.messages);
 ```
 
-The `constraints` callback runs before each token is sampled on the worklet thread. It must be a worklet, and any helpers it calls must also work in that runtime. Keep incremental state in worklet-compatible storage, as the gallery helper does with `createSynchronizable`; create fresh state for each `sendMessage()` so a new response starts at the beginning of the grammar. The `onToken` streaming callback (the second argument) runs on the React Native thread.
+The helper supports a subset of JSON Schema Draft 2020-12. You can use JSON types, scalar `enum` and `const`, nested objects with required and additional properties, arrays with `items` and `prefixItems`, size and length limits, numeric bounds, and `multipleOf`. Local JSON Pointer references can point to recursive definitions. Put constraints on the referenced definition itself.
+
+Generation starts at the first JSON value and allows at most one whitespace character between structural elements. Spaces inside strings are preserved. Once the root value closes, the sampler allows only EOS. A root number can also continue with another valid numeric token. Constrained numbers use at most three exponent digits in scientific notation.
+
+The runner tracks object keys and array lengths as it samples. For example, it masks the closing brace until all required keys have been emitted. Constraints that compare completed values or combine schemas, including `uniqueItems`, `contains`, `unevaluatedProperties`, `oneOf`, and conditionals, are unsupported. The helper also rejects `pattern`, `format`, external references, and unknown keywords with `INVALID_ARGUMENT` at compile time. Cancellation and token limits can still return partial JSON. Parse and validate the completed response before using it.
+
+Supported tokenizers use ByteLevel BPE or SentencePiece BPE with the space-marker replacement, byte-fallback, and fuse decoder sequence.
+
+The sampler calls `constraints` on the worklet thread before sampling each token. The optional `onToken` streaming callback (the second argument to `sendMessage()`) runs on the React Native thread.
+
+If you write your own `constraints` callback, mark it with `'worklet';` and make sure any helpers it calls can run in that runtime. Keep incremental grammar state in worklet-compatible storage and create fresh state for each `sendMessage()` so each response starts at the beginning of the grammar. The gallery’s [widget builder grammar](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/main/src/lib/widget-builder/app-builder-grammar.ts) uses `createSynchronizable` for this.
+
+<TaskShowcase task="llm-structured-output" />
 
 ## Imperative Session API
 
