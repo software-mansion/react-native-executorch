@@ -22,9 +22,9 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 - `models.llm.LFM2_5_350M`: Liquid AI LFM 2.5 350M ultra-compact hybrid language model. Backends: XNNPACK, MLX. Added in v0.8.1.
 - `models.llm.LFM2_5_VL_450M`: Liquid AI LFM 2.5 VL 450M lightweight multimodal vision-language model. Inputs: text, image. Backends: XNNPACK, MLX, Vulkan. Added in v0.8.4.
 - `models.llm.LFM2_5_VL_1_6B`: Liquid AI LFM 2.5 VL 1.6B high-capacity vision-language model. Inputs: text, image. Backends: XNNPACK, MLX, Vulkan. Added in v0.8.4.
-- `models.llm.LFM3_1_7B`: Liquid AI LFM 3 1.7B hybrid language model (gated short convolutions, sliding-window and global attention). Backends: XNNPACK, MLX. Added in the next release.
-- `models.llm.LFM3_VL_2B`: Liquid AI LFM 3 VL 2B vision-language model on the LFM 3 backbone with a hybrid convolution/attention vision encoder. Inputs: text, image. Backends: XNNPACK, MLX. Added in the next release.
-- `models.llm.LFM3_AUDIO_2B`: Liquid AI LFM 3 Audio 2B speech-understanding model on the LFM 3 backbone with a causal audio encoder (16 kHz, up to 30 s per encoder call). Inputs: text, audio. Backends: XNNPACK, MLX. Added in the next release.
+- `models.llm.LFM3_1_7B`: Liquid AI LFM 3 1.7B hybrid language model (gated short convolutions, sliding-window and global attention). Backends: XNNPACK, MLX. Added in v1.0.0.
+- `models.llm.LFM3_VL_2B`: Liquid AI LFM 3 VL 2B vision-language model on the LFM 3 backbone with a hybrid convolution/attention vision encoder. Inputs: text, image. Backends: XNNPACK, MLX. Added in v1.0.0.
+- `models.llm.LFM3_AUDIO_2B`: Liquid AI LFM 3 Audio 2B speech-understanding model on the LFM 3 backbone with a causal audio encoder (16 kHz, up to 30 s per encoder call). Inputs: text, audio. Backends: XNNPACK, MLX. Added in v1.0.0.
 - `models.llm.BIELIK_V3_1_5B`: Bielik v3 1.5B bilingual Polish & English language model, developed by SpeakLeash. Backends: XNNPACK. Added in v0.9.0.
 - `models.llm.LLAMA3_2_1B`: Meta Llama 3.2 1B lightweight instruction-tuned multilingual model. Backends: XNNPACK, MLX. Added in v0.1.0.
 - `models.llm.LLAMA3_2_3B`: Meta Llama 3.2 3B instruction-tuned multilingual language model. Backends: XNNPACK, MLX. Added in v0.1.0.
@@ -66,19 +66,19 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 
 ### Translation ([guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/translation))
 
-- `models.translation.OPUS_MT_EN_DE`: Opus-MT English to German. Backends: XNNPACK. Added in the next release.
-- `models.translation.OPUS_MT_DE_EN`: Opus-MT German to English. Backends: XNNPACK. Added in the next release.
-- `models.translation.OPUS_MT_EN_ES`: Opus-MT English to Spanish. Backends: XNNPACK. Added in the next release.
-- `models.translation.OPUS_MT_ES_EN`: Opus-MT Spanish to English. Backends: XNNPACK. Added in the next release.
-- `models.translation.OPUS_MT_EN_FR`: Opus-MT English to French. Backends: XNNPACK. Added in the next release.
-- `models.translation.OPUS_MT_FR_EN`: Opus-MT French to English. Backends: XNNPACK. Added in the next release.
-- `models.translation.EUROLLM_1_7B`: EuroLLM 1.7B Instruct: any two of its 35 languages with one model. Backends: XNNPACK, MLX. Added in the next release.
-- `models.translation.HY_MT2_1_8B`: Hy-MT2 1.8B: any two of its 38 languages and dialects with one model. Backends: XNNPACK, MLX. Added in the next release.
+- `models.translation.OPUS_MT_EN_DE`: Opus-MT English to German. Backends: XNNPACK. Added in v1.0.0.
+- `models.translation.OPUS_MT_DE_EN`: Opus-MT German to English. Backends: XNNPACK. Added in v1.0.0.
+- `models.translation.OPUS_MT_EN_ES`: Opus-MT English to Spanish. Backends: XNNPACK. Added in v1.0.0.
+- `models.translation.OPUS_MT_ES_EN`: Opus-MT Spanish to English. Backends: XNNPACK. Added in v1.0.0.
+- `models.translation.OPUS_MT_EN_FR`: Opus-MT English to French. Backends: XNNPACK. Added in v1.0.0.
+- `models.translation.OPUS_MT_FR_EN`: Opus-MT French to English. Backends: XNNPACK. Added in v1.0.0.
+- `models.translation.EUROLLM_1_7B`: EuroLLM 1.7B Instruct: any two of its 35 languages with one model. Backends: XNNPACK, MLX. Added in v1.0.0.
+- `models.translation.HY_MT2_1_8B`: Hy-MT2 1.8B: any two of its 38 languages and dialects with one model. Backends: XNNPACK, MLX. Added in v1.0.0.
 
 ### Speech to Text ([guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/speech-to-text), [benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks#speech-to-text))
 
 - `models.speechToText.WHISPER`: OpenAI Whisper automatic speech recognition model family with integrated Voice Activity Detection. Variants: TINY, BASE, SMALL, EN.TINY, EN.BASE, EN.SMALL. Backends: XNNPACK, Core ML, MLX, Vulkan, QNN. Added in v0.3.0.
-- `models.speechToText.QWEN3_ASR`: Qwen3-ASR speech recognition with integrated Voice Activity Detection. Backends: XNNPACK, MLX. Added in the next release.
+- `models.speechToText.QWEN3_ASR`: Qwen3-ASR speech recognition with integrated Voice Activity Detection. Backends: XNNPACK, MLX. Added in v1.0.0.
 
 ### Text to Speech ([guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/text-to-speech), [benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks#text-to-speech))
 
@@ -110,7 +110,7 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 
 - `models.semanticSegmentation.SELFIE_SEGMENTATION`: Lightweight portrait selfie segmentation model for real-time person vs background separation. Backends: XNNPACK, Core ML. Added in v0.8.0.
 - `models.semanticSegmentation.SELFIE_SEGMENTATION_LANDSCAPE`: MediaPipe Selfie Segmentation, landscape orientation. Backends: XNNPACK, Core ML. Added in v0.10.0.
-- `models.semanticSegmentation.U2NETP`: Lightweight U²-Netp foreground segmentation at 320x320 for objects and people. Backends: XNNPACK, Core ML, Vulkan. Added in the next release.
+- `models.semanticSegmentation.U2NETP`: Lightweight U²-Netp foreground segmentation at 320x320 for objects and people. Backends: XNNPACK, Core ML, Vulkan. Added in v1.0.0.
 - `models.semanticSegmentation.LRASPP_MOBILENET_V3_LARGE`: Lite R-ASPP semantic segmentation model with MobileNetV3-Large backbone (21 classes, see `PASCAL_VOC_LABELS`). Backends: XNNPACK, Core ML, QNN. Added in v0.8.0.
 - `models.semanticSegmentation.DEEPLAB_V3_RESNET50`: DeepLabV3 semantic segmentation model with ResNet-50 backbone (21 classes, see `PASCAL_VOC_LABELS`). Backends: XNNPACK, Core ML, QNN. Added in v0.4.1.
 - `models.semanticSegmentation.DEEPLAB_V3_RESNET101`: DeepLabV3 semantic segmentation model with ResNet-101 backbone (21 classes, see `PASCAL_VOC_LABELS`). Backends: XNNPACK, Core ML, QNN. Added in v0.8.0.
