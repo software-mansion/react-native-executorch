@@ -34,7 +34,7 @@ const config = {
           sidebarPath: require.resolve('./sidebars.js'),
           sidebarCollapsible: false,
           editUrl: 'https://github.com/software-mansion/react-native-executorch/edit/main/docs',
-          lastVersion: '0.11.x',
+          lastVersion: '1.0.x',
           versions: {
             // Keep the archived legacy API documentation available for existing releases.
             '0.10.0-legacy': {
