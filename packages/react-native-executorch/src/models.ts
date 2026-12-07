@@ -210,7 +210,7 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
 const VERSION_TAG = 'resolve/v1.0.0';
-// LFM3 and Gemma 4 E2B omni resolve through v0.11.1: their HF v1.0.0 tag
+// LFM3, Gemma 4 E2B omni and Reverb resolve through v0.11.1: their HF v1.0.0 tag
 // still holds the ExecuTorch 1.4.1 exports that apps on RNE 0.11 link to.
 // They move to the 1.1.0 tag with every other model (#1682).
 const PREVIOUS_VERSION_TAG = 'resolve/v0.11.1';
@@ -2055,7 +2055,9 @@ const KOKORO_ZH_COREML_FP32: KokoroTtsModel<KokoroZhVoice> = {
 
 // The backbone, tokenizer and voices live in the model's own repo, the one
 // registry repo without an -ExecuTorch name; the codec in the Higgs tokenizer's.
-const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${VERSION_TAG}`;
+// v0.11.1 until 1.1.0: Reverb's v1.0.0 tag holds ExecuTorch 1.4.1 MLX and
+// Vulkan exports (#1682).
+const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${PREVIOUS_VERSION_TAG}`;
 const REVERB_CODEC_ROOT = `${BASE_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${VERSION_TAG}`;
 const REVERB_TOKENIZER = `${REVERB_ROOT}/model/tokenizer.json`;
 const REVERB_DEFAULT_VOICES = REVERB_DEFAULT_VOICE_NAMES.reduce(
