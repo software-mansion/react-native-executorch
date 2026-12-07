@@ -210,8 +210,9 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
 const VERSION_TAG = 'resolve/v1.0.0';
-// LFM3 and Gemma 4 E2B omni stay on v0.11.1 because their v1.0.0 tag holds
-// older exports (#1682).
+// LFM3 and Gemma 4 E2B omni resolve through v0.11.1: their HF v1.0.0 tag
+// still holds the ExecuTorch 1.4.1 exports that apps on RNE 0.11 link to.
+// They move to the 1.1.0 tag with every other model (#1682).
 const PREVIOUS_VERSION_TAG = 'resolve/v0.11.1';
 
 // =============================================================================
@@ -2416,6 +2417,7 @@ const LFM2_5_VL_1_6B_MLX_INT8: LLMModel = {
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 
+// v0.11.1 until 1.1.0: LFM3's v1.0.0 tag holds ExecuTorch 1.4.1 exports (#1682).
 const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${PREVIOUS_VERSION_TAG}`;
 
 const LFM3_1_7B_XNNPACK_8DA4W: LLMModel = {
@@ -2640,6 +2642,8 @@ const QWEN2_5_3B_MLX_INT4: LLMModel = {
 };
 
 const GEMMA4_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-text-ExecuTorch/${VERSION_TAG}`;
+// v0.11.1 until 1.1.0: the omni repo's v1.0.0 tag holds ExecuTorch 1.4.1
+// exports (#1682). The text-only repo above has no such conflict.
 const GEMMA4_OMNI_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}`;
 
 const GEMMA4_OMNI_PREPROCESSOR_CONFIG = {
