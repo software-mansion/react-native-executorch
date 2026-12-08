@@ -210,6 +210,7 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
 const VERSION_TAG = 'resolve/v1.0.0';
+const NEXT_VERSION_TAG = 'resolve/v1.1.0-dev';
 // LFM3, Gemma 4 E2B omni and Reverb resolve through v0.11.1: their HF v1.0.0 tag
 // still holds the ExecuTorch 1.4.1 exports that apps on RNE 0.11 link to.
 // They move to the 1.1.0 tag with every other model (#1682).
@@ -1467,328 +1468,328 @@ const FSMN_VAD_XNNPACK_FP32: FsmnVadModel = {
 // =============================================================================
 const WHISPER_TINY_EN_XNNPACK_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/xnnpack/whisper_tiny_en_xnnpack_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/whisper_tiny_en_xnnpack_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_EN_COREML_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/coreml/whisper_tiny_en_coreml_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/coreml/whisper_tiny_en_coreml_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_EN_MLX_BF16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/mlx/whisper_tiny_en_mlx_bf16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_tiny_en_mlx_bf16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_EN_MLX_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/mlx/whisper_tiny_en_mlx_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_tiny_en_mlx_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_EN_VULKAN_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/vulkan/whisper_tiny_en_vulkan_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_tiny_en_vulkan_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_EN_VULKAN_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/vulkan/whisper_tiny_en_vulkan_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_tiny_en_vulkan_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_EN_QNN_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/qnn/whisper_tiny_en_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_tiny_en_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_EN_QNN_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/qnn/whisper_tiny_en_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_tiny_en_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 
 const WHISPER_TINY_XNNPACK_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/xnnpack/whisper_tiny_xnnpack_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/whisper_tiny_xnnpack_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_COREML_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/coreml/whisper_tiny_coreml_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/coreml/whisper_tiny_coreml_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_MLX_BF16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/mlx/whisper_tiny_mlx_bf16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_tiny_mlx_bf16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_MLX_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/mlx/whisper_tiny_mlx_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_tiny_mlx_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_VULKAN_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/vulkan/whisper_tiny_vulkan_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_tiny_vulkan_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_VULKAN_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/vulkan/whisper_tiny_vulkan_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_tiny_vulkan_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_QNN_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/qnn/whisper_tiny_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_tiny_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_TINY_QNN_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/qnn/whisper_tiny_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_tiny_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-tiny-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 
 const WHISPER_BASE_EN_XNNPACK_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/xnnpack/whisper_base_en_xnnpack_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/whisper_base_en_xnnpack_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_EN_COREML_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/coreml/whisper_base_en_coreml_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/coreml/whisper_base_en_coreml_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_EN_MLX_BF16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/mlx/whisper_base_en_mlx_bf16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_base_en_mlx_bf16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_EN_MLX_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/mlx/whisper_base_en_mlx_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_base_en_mlx_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_EN_VULKAN_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/vulkan/whisper_base_en_vulkan_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_base_en_vulkan_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_EN_VULKAN_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/vulkan/whisper_base_en_vulkan_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_base_en_vulkan_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_EN_QNN_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/qnn/whisper_base_en_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_base_en_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_EN_QNN_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/qnn/whisper_base_en_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_base_en_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 
 const WHISPER_BASE_XNNPACK_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/xnnpack/whisper_base_xnnpack_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/whisper_base_xnnpack_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_COREML_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/coreml/whisper_base_coreml_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/coreml/whisper_base_coreml_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_MLX_BF16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/mlx/whisper_base_mlx_bf16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_base_mlx_bf16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_MLX_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/mlx/whisper_base_mlx_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_base_mlx_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_VULKAN_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/vulkan/whisper_base_vulkan_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_base_vulkan_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_VULKAN_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/vulkan/whisper_base_vulkan_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_base_vulkan_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_QNN_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/qnn/whisper_base_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_base_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_BASE_QNN_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/qnn/whisper_base_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_base_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-base-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 
 const WHISPER_SMALL_EN_XNNPACK_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/xnnpack/whisper_small_en_xnnpack_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/whisper_small_en_xnnpack_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_EN_COREML_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/coreml/whisper_small_en_coreml_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/coreml/whisper_small_en_coreml_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_EN_MLX_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/mlx/whisper_small_en_mlx_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_small_en_mlx_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_EN_VULKAN_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/vulkan/whisper_small_en_vulkan_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_small_en_vulkan_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_EN_VULKAN_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/vulkan/whisper_small_en_vulkan_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_small_en_vulkan_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_EN_QNN_FP16: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/qnn/whisper_small_en_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_small_en_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_EN_QNN_INT8: WhisperSttModel<'en'> = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/qnn/whisper_small_en_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_small_en_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small.en-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: ['en'],
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 
 const WHISPER_SMALL_XNNPACK_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/xnnpack/whisper_small_xnnpack_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/whisper_small_xnnpack_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_COREML_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/coreml/whisper_small_coreml_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/coreml/whisper_small_coreml_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_MLX_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/mlx/whisper_small_mlx_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/mlx/whisper_small_mlx_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_VULKAN_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/vulkan/whisper_small_vulkan_fp16.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_small_vulkan_fp16.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_VULKAN_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/vulkan/whisper_small_vulkan_int8.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/whisper_small_vulkan_int8.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_QNN_FP16: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/qnn/whisper_small_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_small_qnn_fp16_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 const WHISPER_SMALL_QNN_INT8: WhisperSttModel = {
   name: 'whisper',
-  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/qnn/whisper_small_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
-  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
+  modelPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/qnn/whisper_small_qnn_int8_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: `${BASE_URL}/whisper-small-ExecuTorch/${NEXT_VERSION_TAG}/tokenizer.json`,
   supportedLanguages: WHISPER_LANGUAGES,
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
