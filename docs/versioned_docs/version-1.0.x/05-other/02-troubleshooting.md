@@ -155,8 +155,9 @@ to 11.0, but the range of supported deployment target versions is 15.0 to 27.2.x
 (in target 'react-native-blob-util-ReactNativeBlobUtilPrivacyInfo')
 ```
 
-`react-native-blob-util` 0.25 declares iOS 11, which Xcode 27 rejects. Expo SDK
-56 and later fix this up for you; elsewhere raise its targets in the `Podfile`:
+`react-native-blob-util` 0.25 declares iOS 11, which Xcode 27 rejects. Upgrade to
+1.0 or newer. On React Native 0.83, which 1.x does not support, raise its
+targets in the `Podfile` (Expo SDK 56 and later do this for you):
 
 ```ruby
 post_install do |installer|
