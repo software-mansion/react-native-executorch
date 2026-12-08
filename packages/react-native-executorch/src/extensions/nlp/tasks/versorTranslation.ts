@@ -40,6 +40,25 @@ const MAX_PASSAGE_TOKENS = 256;
 // model's default decoding setting).
 const NO_REPEAT_NGRAM = 3;
 
+// The tokens that would complete an n-gram already in `row`.
+function bannedTokens(row: readonly number[]): number[] {
+  'worklet';
+  const banned: number[] = [];
+  const n = NO_REPEAT_NGRAM - 1;
+  if (row.length < NO_REPEAT_NGRAM) return banned;
+  for (let i = 0; i + n < row.length; i++) {
+    let match = true;
+    for (let j = 0; j < n; j++) {
+      if (row[i + j] !== row[row.length - n + j]) {
+        match = false;
+        break;
+      }
+    }
+    if (match) banned.push(row[i + n]!);
+  }
+  return banned;
+}
+
 /**
  * Paths and metadata required to instantiate a versorMT translator. One model
  * translates between any two of its languages.
@@ -60,8 +79,8 @@ export type VersorTranslatorModel = {
 };
 
 /**
- * versorMT translation task runner. Each line of the text is translated as a
- * passage of up to 256 source tokens (fewer if the model's maximum source
+ * versorMT translation task runner. Each line of the text is translated in
+ * passages of up to 256 source tokens (fewer if the model's maximum source
  * length is lower).
  * @category NLP / Types
  */
@@ -82,8 +101,8 @@ export type VersorTranslator = Translator & {
  *
  * The source passage is encoded once, for the chosen language pair, into
  * per-layer cross-attention keys and values, then decoded greedily one token
- * at a time from `<s>` until `</s>`, never repeating a 3-gram. Passages longer
- * than the model's maximum source length are truncated.
+ * at a time from `<s>` until `</s>`, never repeating a 3-gram. A sentence too
+ * long for one passage is split between words.
  * @category NLP / Tasks
  * @param config Model and tokenizer paths and the model's languages. See
  * {@link VersorTranslatorModel}.
@@ -185,25 +204,6 @@ export async function createVersorTranslator(
 
     const isCancelled = createSynchronizable(false);
 
-    // The tokens that would complete an n-gram already in `row`.
-    const bannedTokens = (row: readonly number[]): number[] => {
-      'worklet';
-      const banned: number[] = [];
-      const n = NO_REPEAT_NGRAM - 1;
-      if (row.length < NO_REPEAT_NGRAM) return banned;
-      for (let i = 0; i + n < row.length; i++) {
-        let match = true;
-        for (let j = 0; j < n; j++) {
-          if (row[i + j] !== row[row.length - n + j]) {
-            match = false;
-            break;
-          }
-        }
-        if (match) banned.push(row[i + n]!);
-      }
-      return banned;
-    };
-
     const nextToken = (row: readonly number[]): number => {
       'worklet';
       const token = tLogits.through(argmax, tArgmax).getData(new Int32Array(1))[0]!;
@@ -217,12 +217,9 @@ export async function createVersorTranslator(
       return best;
     };
 
-    const translatePassage = (text: string, onText: (text: string) => void): string => {
+    // Translates source ids that fit the model's source length.
+    const translateChunk = (ids: readonly number[], onText: (text: string) => void): string => {
       'worklet';
-      const ids = Array.from(tokenizer.encode(text));
-      if (ids.length > sourceLen.max) ids.length = sourceLen.max;
-      if (ids.length === 0) return '';
-
       const len = isPadded ? sourceLen.max : ids.length;
       const idsData = new BigInt64Array(len);
       const maskData = new BigInt64Array(len);
@@ -299,6 +296,28 @@ export async function createVersorTranslator(
       } finally {
         if (!isPadded) source.forEach((t) => t.dispose());
       }
+    };
+
+    // A passage longer than passageTokens (one very long sentence) is
+    // translated in chunks that end before a word start.
+    const translatePassage = (text: string, onText: (text: string) => void): string => {
+      'worklet';
+      const ids = Array.from(tokenizer.encode(text));
+      const chunks: string[] = [];
+      for (let start = 0; start < ids.length && !isCancelled.getBlocking(); ) {
+        let end = Math.min(start + passageTokens, ids.length);
+        if (end < ids.length) {
+          let wordStart = end;
+          while (wordStart > start && !tokenizer.idToToken(ids[wordStart]!).startsWith('\u2581')) {
+            wordStart--;
+          }
+          if (wordStart > start) end = wordStart;
+        }
+        if (chunks.length > 0) onText(' ');
+        chunks.push(translateChunk(ids.slice(start, end), onText));
+        start = end;
+      }
+      return chunks.join(' ');
     };
 
     const translateWorklet = (
