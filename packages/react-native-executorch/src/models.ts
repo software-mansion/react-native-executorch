@@ -2254,17 +2254,17 @@ const OPUS_MT_FR_EN_XNNPACK_INT8: MarianTranslatorModel = {
   targetLanguage: 'en',
 };
 
-const VERSORMT_EU10_BASE_URL = `${BASE_URL}/versorMT-EU10-ExecuTorch/${NEXT_VERSION_TAG}`;
+const VERSORMT_EU10_BASE_URL = `${BASE_URL}/versorMT-EU10/resolve/8dc474560002226efa8ae89e5d4b3b38764933af/model`;
 
 const VERSORMT_EU10_XNNPACK_INT8: VersorTranslatorModel = {
   name: 'versor',
-  modelPath: `${VERSORMT_EU10_BASE_URL}/xnnpack/versormt_eu10_xnnpack_int8.pte`,
+  modelPath: `${VERSORMT_EU10_BASE_URL}/executorch/xnnpack/int8/versormt_eu10_xnnpack_int8.pte`,
   tokenizerPath: `${VERSORMT_EU10_BASE_URL}/tokenizer.json`,
   languages: VERSORMT_EU10_LANGUAGES,
 };
 const VERSORMT_EU10_MLX_INT8: VersorTranslatorModel = {
   name: 'versor',
-  modelPath: `${VERSORMT_EU10_BASE_URL}/mlx/versormt_eu10_mlx_int8.pte`,
+  modelPath: `${VERSORMT_EU10_BASE_URL}/executorch/mlx/int8/versormt_eu10_mlx_int8.pte`,
   tokenizerPath: `${VERSORMT_EU10_BASE_URL}/tokenizer.json`,
   languages: VERSORMT_EU10_LANGUAGES,
 };

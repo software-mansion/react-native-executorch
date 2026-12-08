@@ -112,14 +112,25 @@ export async function createVersorTranslator(
     const kvIndices = [...Array(NUM_CROSS_KV).keys()];
     const sourceDim = (paramSide: 'input' | 'output', tensorIdx: number) =>
       ({ paramSide, tensorIdx, dimIdx: 1 }) as const;
-    const { dims } = validateSpec(model.schema, {
+    const encodeSpec = method('encode', [i64(1, Dyn('S')), i64(1, Dyn('S')), i64(2)], crossKv, [
+      constraint.equality(sourceDim('input', 0), sourceDim('input', 1)),
+      ...kvIndices.map((i) => constraint.equality(sourceDim('input', 0), sourceDim('output', i))),
+    ]);
+    const { dims, variant } = validateSpec(model.schema, {
+      // K greedy steps per call, with the no-repeat rule applied in the model.
+      steps: {
+        ...encodeSpec,
+        ...method(
+          'decode_k',
+          [i64(1, 1), i64(1), i64(1, Dyn('S')), i64(1, 'T'), ...crossKv],
+          [i64(1, 'K')],
+          kvIndices.map((i) =>
+            constraint.equality(sourceDim('input', 2), sourceDim('input', 4 + i))
+          )
+        ),
+      },
       default: {
-        ...method('encode', [i64(1, Dyn('S')), i64(1, Dyn('S')), i64(2)], crossKv, [
-          constraint.equality(sourceDim('input', 0), sourceDim('input', 1)),
-          ...kvIndices.map((i) =>
-            constraint.equality(sourceDim('input', 0), sourceDim('output', i))
-          ),
-        ]),
+        ...encodeSpec,
         ...method(
           'decode',
           [i64(1, 1), i64(1), i64(1, Dyn('S')), ...crossKv],
@@ -132,7 +143,12 @@ export async function createVersorTranslator(
     });
 
     const [sourceLen] = dims.range('S');
-    const [numHeads, headDim, vocabSize] = dims.constant('H', 'Dh', 'V');
+    const [numHeads, headDim] = dims.constant('H', 'Dh');
+    const isStepped = variant === 'steps';
+    const [vocabSize, stepsPerCall, historyLen] = isStepped
+      ? [1, ...dims.constant('K', 'T')]
+      : [dims.constant('V')[0]!, 1, MAX_TARGET_LEN];
+    const maxTargetLen = Math.min(MAX_TARGET_LEN, historyLen);
     // Backends with static shapes export a fixed source length; shorter
     // inputs are padded and masked.
     const isPadded = sourceLen.min === sourceLen.max;
@@ -148,9 +164,11 @@ export async function createVersorTranslator(
       tensor('int64', [1]), // tPosition
       tensor('float32', [1, 1, vocabSize]), // tLogits
       tensor('int32', [1, 1, 1]), // tArgmax
+      tensor('int64', [1, historyLen]), // tHistory
+      tensor('int64', [1, stepsPerCall]), // tSteps
     ] as const;
     tensors.forEach(scope.track);
-    const [tLanguages, tToken, tPosition, tLogits, tArgmax] = tensors;
+    const [tLanguages, tToken, tPosition, tLogits, tArgmax, tHistory, tSteps] = tensors;
 
     // Encoder inputs and outputs depend on the source length, so they are
     // allocated per passage unless that length is fixed.
@@ -222,15 +240,10 @@ export async function createVersorTranslator(
 
         const row = [bosToken];
         let decoded = '';
-        for (let position = 0; position < MAX_TARGET_LEN; position++) {
-          if (isCancelled.getBlocking()) break;
-
-          tToken.setData(BigInt64Array.of(BigInt(row[row.length - 1]!)));
-          tPosition.setData(BigInt64Array.of(BigInt(position)));
-          model.execute('decode', [tToken, tPosition, tSourceMask, ...tCrossKv], [tLogits]);
-          const token = nextToken(row);
-          if (token === eosToken) break;
-
+        // Appends a token; false once the translation has ended.
+        const accept = (token: number): boolean => {
+          'worklet';
+          if (token === eosToken) return false;
           row.push(token);
           // SentencePiece spacing depends on the following piece, so stream
           // the growth of the whole decoded text instead of single pieces.
@@ -239,6 +252,47 @@ export async function createVersorTranslator(
             onText(next.slice(decoded.length));
           }
           decoded = next;
+          return true;
+        };
+
+        if (isStepped) {
+          const history = new BigInt64Array(historyLen);
+          const steps = new BigInt64Array(stepsPerCall);
+          let running = true;
+          for (
+            let position = 0;
+            running && position + stepsPerCall <= maxTargetLen;
+            position += stepsPerCall
+          ) {
+            if (isCancelled.getBlocking()) break;
+            // The model reads the row up to and including `position`.
+            for (let p = Math.max(0, position - stepsPerCall + 1); p <= position; p++) {
+              history[p] = BigInt(row[p]!);
+            }
+            tToken.setData(BigInt64Array.of(BigInt(row[position]!)));
+            tPosition.setData(BigInt64Array.of(BigInt(position)));
+            tHistory.setData(history);
+            model.execute(
+              'decode_k',
+              [tToken, tPosition, tSourceMask, tHistory, ...tCrossKv],
+              [tSteps]
+            );
+            tSteps.getData(steps);
+            for (const token of steps) {
+              running = accept(Number(token));
+              if (!running) break;
+            }
+          }
+          return decoded;
+        }
+
+        for (let position = 0; position < maxTargetLen; position++) {
+          if (isCancelled.getBlocking()) break;
+
+          tToken.setData(BigInt64Array.of(BigInt(row[row.length - 1]!)));
+          tPosition.setData(BigInt64Array.of(BigInt(position)));
+          model.execute('decode', [tToken, tPosition, tSourceMask, ...tCrossKv], [tLogits]);
+          if (!accept(nextToken(row))) break;
         }
         return decoded;
       } finally {

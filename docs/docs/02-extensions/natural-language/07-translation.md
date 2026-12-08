@@ -24,7 +24,7 @@ import TaskShowcase from '@site/src/components/TaskShowcase';
 Translation models turn text in one language into another without sending it off the device. Several kinds are available behind the same API:
 
 - [Opus-MT](https://github.com/Helsinki-NLP/Opus-MT): small (~110 MB) and fast, one model per language pair, such as English to German.
-- [versorMT-EU10](https://huggingface.co/software-mansion/versorMT-EU10-ExecuTorch): one small (~120 MB) model that translates between any two of 10 European languages.
+- [versorMT-EU10](https://huggingface.co/software-mansion/versorMT-EU10): one small (~90 MB) model that translates between any two of 10 European languages.
 - [EuroLLM-1.7B-Instruct](https://huggingface.co/utter-project/EuroLLM-1.7B-Instruct): one 1.7 GB model that translates between any two of its 35 languages.
 - [Hy-MT2-1.8B](https://huggingface.co/tencent/Hy-MT2-1.8B): one 1.2 GB model that translates between any two of its 38 languages and dialects, and is stronger than EuroLLM on Chinese.
 
@@ -124,7 +124,7 @@ The models are available in [`models.translation`](../../06-api-reference/variab
 | `OPUS_MT_ES_EN` | Spanish → English       | 114 MB              | XNNPACK (CPU)                 |
 | `OPUS_MT_EN_FR` | English → French        | 108 MB              | XNNPACK (CPU)                 |
 | `OPUS_MT_FR_EN` | French → English        | 108 MB              | XNNPACK (CPU)                 |
-| `VERSORMT_EU10` | Any of its 10 languages | 121 MB (MLX 156 MB) | XNNPACK (CPU), MLX (iOS, GPU) |
+| `VERSORMT_EU10` | Any of its 10 languages | 86 MB (MLX 135 MB)  | XNNPACK (CPU), MLX (iOS, GPU) |
 | `EUROLLM_1_7B`  | Any of its 35 languages | 1.7 GB              | XNNPACK (CPU), MLX (iOS, GPU) |
 | `HY_MT2_1_8B`   | Any of its 38 languages | 1.2 GB (MLX 1.8 GB) | XNNPACK (CPU), MLX (iOS, GPU) |
 
