@@ -240,9 +240,10 @@ export async function createVersorTranslator(
 
         const row = [bosToken];
         let decoded = '';
-        // Appends a token; false once the translation has ended.
+        // Appends a token; false once the translation has ended. No 'worklet'
+        // directive: a nested worklet copies its closure, so the writes to
+        // `row` and `decoded` would be lost.
         const accept = (token: number): boolean => {
-          'worklet';
           if (token === eosToken) return false;
           row.push(token);
           // SentencePiece spacing depends on the following piece, so stream

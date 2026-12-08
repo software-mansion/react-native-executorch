@@ -2254,7 +2254,7 @@ const OPUS_MT_FR_EN_XNNPACK_INT8: MarianTranslatorModel = {
   targetLanguage: 'en',
 };
 
-const VERSORMT_EU10_BASE_URL = `${BASE_URL}/versorMT-EU10/resolve/8dc474560002226efa8ae89e5d4b3b38764933af/model`;
+const VERSORMT_EU10_BASE_URL = `${BASE_URL}/versorMT-EU10/${VERSION_TAG}/model`;
 
 const VERSORMT_EU10_XNNPACK_INT8: VersorTranslatorModel = {
   name: 'versor',

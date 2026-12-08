@@ -129,7 +129,7 @@ The models are available in [`models.translation`](../../06-api-reference/variab
 | `HY_MT2_1_8B`   | Any of its 38 languages | 1.2 GB (MLX 1.8 GB) | XNNPACK (CPU), MLX (iOS, GPU) |
 
 :::info License
-`OPUS_MT_EN_DE` is licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) and requires attribution to the [Helsinki-NLP Opus-MT](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) project. The other Opus-MT pairs, EuroLLM and Hy-MT2 are Apache-2.0.
+`OPUS_MT_EN_DE` is licensed under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/) and requires attribution to the [Helsinki-NLP Opus-MT](https://huggingface.co/Helsinki-NLP/opus-mt-en-de) project. The other Opus-MT pairs, EuroLLM and Hy-MT2 are Apache-2.0. `VERSORMT_EU10` is licensed under the [Software Mansion AI License](https://ai.swmansion.com/license/v1.0).
 :::
 
 ## API Reference
