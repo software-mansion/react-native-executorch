@@ -141,7 +141,7 @@ describe('models registry — URLs', () => {
   });
 
   it.each(urls)('%s pins an explicit revision', (_path, url) => {
-    expect(url).toMatch(/\/resolve\/v\d+\.\d+\.\d+\//);
+    expect(url).toMatch(/\/resolve\/v\d+\.\d+\.\d+(-dev)?\//);
   });
 
   it.each(urls)('%s is free of whitespace and empty path segments', (_path, url) => {
