@@ -54,9 +54,20 @@ pnpm add react-native-executorch react-native-worklets react-native-blob-util --
 React Native ExecuTorch requires:
 
 * **New Architecture** enabled
+
 * **React Native 0.83+** or **Expo SDK 55+** with [Development Builds](https://docs.expo.dev/develop/development-builds/introduction/) (**Expo Go is not supported** due to custom C++ native libraries)
+
 * **`react-native-worklets` 0.10 or newer** (`>=0.10.0 <0.14.0`)
+
+* **`react-native-blob-util` 1.1 or newer**; it needs React Native 0.84+. On React Native 0.83 / Expo SDK 55, pin both peers:
+
+  ```bash
+  npm install react-native-executorch react-native-worklets@^0.10.0 'react-native-blob-util@^0.25'
+
+  ```
+
 * **iOS 17.0+** / **Android 8.0+** (`minSdkVersion` >= 26); a bare app's `Podfile` needs `platform :ios, '17.0'`
+
 * **`tar` on `PATH`** — the install-time download extracts with it; macOS, Linux and Windows 10 1803+ all ship one. Windows and Linux hosts can build for Android; iOS builds need macOS.
 
 For supported React Native versions, see the [Compatibility table](https://docs.swmansion.com/react-native-executorch/docs/other/compatibility.md). If an install or a build fails, see [Troubleshooting](https://docs.swmansion.com/react-native-executorch/docs/other/troubleshooting.md) — most of it comes down to the package manager skipping the postinstall hook, or to `use_frameworks!`.
