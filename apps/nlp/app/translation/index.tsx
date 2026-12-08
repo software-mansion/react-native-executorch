@@ -22,6 +22,8 @@ const SAMPLES: Record<string, string> = {
   es: 'Hoy hace un tiempo precioso. ¿Vamos a dar un paseo por el parque?\nYo llevaré algo de beber.',
   fr: 'Il fait très beau aujourd’hui. On va se promener dans le parc ?\nJ’apporterai quelque chose à boire.',
   pl: 'Dzisiaj jest piękna pogoda. Może pójdziemy na spacer do parku?\nPrzyniosę coś do picia.',
+  it: 'Oggi il tempo è bellissimo. Andiamo a fare una passeggiata nel parco?\nPorterò qualcosa da bere.',
+  el: 'Ο καιρός είναι υπέροχος σήμερα. Πάμε μια βόλτα στο πάρκο;\nΘα φέρω κάτι να πιούμε.',
   zh: '今天天气真好。我们去公园散步好吗？\n我会带点喝的。',
   ja: '今日はとても良い天気です。公園に散歩に行きませんか？\n飲み物を持っていきます。',
 };
@@ -33,7 +35,7 @@ const pair = (sourceLanguage: string, targetLanguage: string): Pair => ({
   languages: { sourceLanguage, targetLanguage },
 });
 
-// Opus-MT ships one model per pair; EuroLLM and Hy-MT2 translate every pair with one.
+// Opus-MT ships one model per pair; versorMT, EuroLLM and Hy-MT2 translate every pair with one.
 const OPUS_MT: { pair: Pair; model: TranslatorModel }[] = [
   { pair: pair('en', 'de'), model: models.translation.OPUS_MT_EN_DE.DEFAULT },
   { pair: pair('de', 'en'), model: models.translation.OPUS_MT_DE_EN.DEFAULT },
@@ -51,6 +53,16 @@ const HY_MT2_PAIRS = [
   pair('ja', 'en'),
 ];
 
+const VERSORMT_PAIRS = [
+  ...EUROLLM_PAIRS,
+  pair('en', 'it'),
+  pair('it', 'en'),
+  pair('en', 'el'),
+  pair('el', 'en'),
+  pair('de', 'pl'),
+  pair('fr', 'es'),
+];
+
 const FAMILIES = [
   {
     label: 'Opus-MT',
@@ -58,6 +70,13 @@ const FAMILIES = [
       'One small model per language pair. Translates a sentence at a time and streams the result as it is decoded.',
     pairs: OPUS_MT.map((m) => m.pair),
     modelFor: (i: number) => OPUS_MT[i]!.model,
+  },
+  {
+    label: 'versorMT',
+    description:
+      'One 45M-parameter model for any two of 10 European languages, so switching the pair does not reload it. Translates a line at a time and streams the result.',
+    pairs: VERSORMT_PAIRS,
+    modelFor: () => models.translation.VERSORMT_EU10.DEFAULT as TranslatorModel,
   },
   {
     label: 'EuroLLM',

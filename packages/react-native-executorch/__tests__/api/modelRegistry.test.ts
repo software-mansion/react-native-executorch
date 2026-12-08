@@ -134,10 +134,12 @@ describe('models registry — URLs', () => {
     }
   });
 
-  // Reverb ships its programs in the model's own repo, the one exception to the
-  // `-ExecuTorch` naming.
+  // Reverb and versorMT ship their programs in the model's own repo, the
+  // exceptions to the `-ExecuTorch` naming.
   it.each(urls)('%s is served over https from the software-mansion org', (_path, url) => {
-    expect(url).toMatch(new RegExp(`^${BASE_URL}/([A-Za-z0-9._-]+-ExecuTorch|Reverb-TTS)/`));
+    expect(url).toMatch(
+      new RegExp(`^${BASE_URL}/([A-Za-z0-9._-]+-ExecuTorch|Reverb-TTS|versorMT-EU10)/`)
+    );
   });
 
   it.each(urls)('%s pins an explicit revision', (_path, url) => {
