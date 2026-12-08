@@ -1,7 +1,7 @@
 # React Native ExecuTorch
 
 > Latest stable release: v1.0.x (npm `react-native-executorch`); this file was generated 2026-12-08.
-> 83 pre-exported models across 19 tasks, listed under "Supported Models" below.
+> 84 pre-exported models across 19 tasks, listed under "Supported Models" below.
 > Backends: XNNPACK (CPU, iOS and Android), Core ML (iOS), MLX (iOS), Vulkan (Android GPU), QNN (Android NPU, opt-in). Precisions: fp32, fp16, bf16, int8, 8da8w, 8da4w, int4, spinquant, coreml_int4, coreml_int8, coreml_fp16, vulkan_int4, a16w8, a8w8.
 > New in v1.0.x: `models.llm.LFM3_1_7B`, `models.llm.LFM3_VL_2B`, `models.llm.LFM3_AUDIO_2B`, `models.translation.OPUS_MT_EN_DE`, `models.translation.OPUS_MT_DE_EN`, `models.translation.OPUS_MT_EN_ES`, `models.translation.OPUS_MT_ES_EN`, `models.translation.OPUS_MT_EN_FR`, `models.translation.OPUS_MT_FR_EN`, `models.translation.EUROLLM_1_7B`, `models.translation.HY_MT2_1_8B`, `models.speechToText.QWEN3_ASR`, `models.semanticSegmentation.U2NETP`.
 >
@@ -72,6 +72,7 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 - `models.translation.OPUS_MT_ES_EN`: Opus-MT Spanish to English. Backends: XNNPACK. Added in v1.0.0.
 - `models.translation.OPUS_MT_EN_FR`: Opus-MT English to French. Backends: XNNPACK. Added in v1.0.0.
 - `models.translation.OPUS_MT_FR_EN`: Opus-MT French to English. Backends: XNNPACK. Added in v1.0.0.
+- `models.translation.VERSORMT_EU10`: versorMT-EU10: any two of its 10 European languages with one 45M-parameter model. Backends: XNNPACK, MLX. Added in the next release.
 - `models.translation.EUROLLM_1_7B`: EuroLLM 1.7B Instruct: any two of its 35 languages with one model. Backends: XNNPACK, MLX. Added in v1.0.0.
 - `models.translation.HY_MT2_1_8B`: Hy-MT2 1.8B: any two of its 38 languages and dialects with one model. Backends: XNNPACK, MLX. Added in v1.0.0.
 

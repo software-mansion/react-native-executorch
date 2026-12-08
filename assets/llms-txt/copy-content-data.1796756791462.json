@@ -30695,6 +30695,18 @@
       "main"
     ]
   },
+  "/react-native-executorch/docs/next/api-reference/functions/createVersorTranslator": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
   "/react-native-executorch/docs/next/api-reference/functions/createWhisperSpeechToText": {
     "shouldDisplay": true,
     "hasMarkdown": false,
@@ -34667,6 +34679,30 @@
       "main"
     ]
   },
+  "/react-native-executorch/docs/next/api-reference/type-aliases/VersorTranslator": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
+  "/react-native-executorch/docs/next/api-reference/type-aliases/VersorTranslatorModel": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
   "/react-native-executorch/docs/next/api-reference/type-aliases/WhisperLanguage": {
     "shouldDisplay": true,
     "hasMarkdown": false,
@@ -35028,6 +35064,18 @@
     ]
   },
   "/react-native-executorch/docs/next/api-reference/variables/VALID_ERROR_CODES": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
+  "/react-native-executorch/docs/next/api-reference/variables/VERSORMT_EU10_LANGUAGES": {
     "shouldDisplay": true,
     "hasMarkdown": false,
     "contentSelectors": [
