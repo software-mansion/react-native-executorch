@@ -465,3 +465,5 @@ armeabi
 versor
 versormt
 ngram
+startofcontext
+unklang
