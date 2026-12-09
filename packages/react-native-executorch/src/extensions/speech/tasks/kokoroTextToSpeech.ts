@@ -351,9 +351,18 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
       const phonemeStarts = new Int32Array(phonemes.length).fill(-1);
       const phonemeEnds = new Int32Array(phonemes.length).fill(-1);
 
+      // The closing PAD token; everything after it only fills a padded model's input
+      let padIndex = numTokens - 1;
+      for (let i = 1; i < numTokens; i++) {
+        if (tokens[i] === 0n) {
+          padIndex = i;
+          break;
+        }
+      }
+
       // Exclude all paddings except the leading and the trailing one
       const textMask = new Uint8Array(numTokens);
-      textMask.fill(1, 0, Math.min(phonemes.length + 2, numTokens));
+      textMask.fill(1, 0, padIndex + 1);
 
       // Each input token count corresponds to a different voice reference vector
       const voiceRows = voice.length / VOICE_REF_SIZE;
@@ -386,7 +395,8 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
         const predicted = tPredictedDurations.getData(new BigInt64Array(numTokens));
         const tokenDurations = new Int32Array(numTokens);
         let totalDuration = 0;
-        for (let i = 0; i < numTokens; i++) {
+        // The filler after the closing PAD is not synthesized at all
+        for (let i = 0; i <= padIndex; i++) {
           tokenDurations[i] = Number(predicted[i]!);
           totalDuration += tokenDurations[i]!;
         }
@@ -397,7 +407,7 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
           maxDurationTicks
         );
         if (clampedDuration !== totalDuration) {
-          scaleDurations(tokenDurations, clampedDuration);
+          scaleDurations(tokenDurations.subarray(0, padIndex + 1), clampedDuration);
         }
 
         // Expand each token index over its predicted duration
@@ -426,30 +436,15 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
         );
 
         // 4. Post-processing: trim the audio down to the spoken phonemes.
-        // The padded tail of the input contributes trailing artifacts, so the
-        // waveform is cut at the effective duration, then at the last spoken
-        // token's timestamp, and finally stripped of the remaining silence.
-        let padIndex = numTokens;
-        for (let i = 1; i < numTokens; i++) {
-          if (tokens[i] === 0n) {
-            padIndex = i;
-            break;
-          }
-        }
-
-        let effectiveDuration = 0;
-        for (let i = 0; i <= padIndex && i < numTokens; i++) {
-          effectiveDuration += tokenDurations[i]!;
-        }
-
+        // The waveform is cut at the last spoken token's timestamp, then
+        // stripped of the remaining silence.
         let audio: Float32Array = tAudio.getData(new Float32Array(tAudio.numel));
-        audio = audio.subarray(0, Math.min(effectiveDuration * TICKS_PER_DURATION, audio.length));
 
         const lastPhoneme = phonemes[phonemes.length - 1] ?? '';
 
-        if (numTokens > 2) {
-          // Skip the trailing PAD token, as well as any punctuation just before it
-          const lastTokenIndex = LETTER_PATTERN.test(lastPhoneme) ? numTokens - 2 : numTokens - 3;
+        if (padIndex > 1) {
+          // Skip the closing PAD token, as well as any punctuation just before it
+          const lastTokenIndex = LETTER_PATTERN.test(lastPhoneme) ? padIndex - 1 : padIndex - 2;
 
           let lastTimestamp = 0;
           for (let i = 0; i <= lastTokenIndex; i++) lastTimestamp += tokenDurations[i]!;

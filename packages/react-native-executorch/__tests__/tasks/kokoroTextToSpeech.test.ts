@@ -435,6 +435,68 @@ describe('createKokoroTextToSpeech — synthesis', () => {
   });
 });
 
+describe('createKokoroTextToSpeech — padded models', () => {
+  // A Core ML pair fixes the token axis, so every chunk is padded up to it.
+  const paddedPredictor = exported(
+    method(
+      'forward',
+      [i64(1, MAX_TOKENS), bool(1, MAX_TOKENS), f32(1, VOICE_REF_SIZE / 2), f32(1)],
+      [i64(MAX_TOKENS), f32(1, MAX_TOKENS, DURATION_FEATURE_DIM)]
+    )
+  );
+  const paddedSynthesizer = exported(
+    method(
+      'forward',
+      [
+        i64(1, MAX_TOKENS),
+        bool(1, MAX_TOKENS),
+        i64(RangeDim(1, MAX_DURATION_TICKS)),
+        f32(1, MAX_TOKENS, DURATION_FEATURE_DIM),
+        f32(1, VOICE_REF_SIZE),
+      ],
+      [f32(1, 1, RangeDim(TICKS_PER_DURATION, MAX_DURATION_TICKS * TICKS_PER_DURATION))],
+      [
+        constraint.linear(
+          { paramSide: 'output', tensorIdx: 0, dimIdx: 2 },
+          { paramSide: 'input', tensorIdx: 2, dimIdx: 0 },
+          TICKS_PER_DURATION
+        ),
+      ]
+    )
+  );
+
+  it('neither masks in nor synthesizes the filler after the closing pad', async () => {
+    let mask: number[] = [];
+    let indices: number[] = [];
+    fakeJsi.registerModel(PREDICTOR_PATH, {
+      schema: paddedPredictor,
+      execute: predictsDurations(8),
+    });
+    fakeJsi.registerModel(SYNTHESIZER_PATH, {
+      schema: paddedSynthesizer,
+      execute: (methodName, inputs, outputs) => {
+        const [, textMask, frames] = inputs as {
+          numel: number;
+          getElement: (i: number) => number;
+        }[];
+        mask = Array.from({ length: textMask!.numel }, (_, i) => Number(textMask!.getElement(i)));
+        indices = Array.from({ length: frames!.numel }, (_, i) => Number(frames!.getElement(i)));
+        emitsTone(methodName, inputs, outputs);
+      },
+    });
+    const tts = tracked(await createKokoroTextToSpeech(config));
+
+    const [chunk] = await collect(tts.synthesize('ab', { voice: 'af_heart', phonemize: false }));
+
+    // Tokens: pad, a, b, pad, then filler up to MAX_TOKENS
+    expect(mask.filter(Boolean)).toHaveLength(4);
+    expect(indices).toHaveLength(4 * 8);
+    expect(Math.max(...indices)).toBe(3);
+    // Cut after `b`, the last spoken token
+    expect(chunk!.audio).toHaveLength(3 * 8 * TICKS_PER_DURATION);
+  });
+});
+
 describe('createKokoroTextToSpeech — word timings', () => {
   // Every token lasts 8 ticks of 600 samples, i.e. 0.2 s, and the leading
   // padding token plays before the first phoneme. The tone has no silence for
