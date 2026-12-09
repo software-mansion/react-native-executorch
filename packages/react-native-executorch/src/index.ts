@@ -56,6 +56,7 @@ export * from './hooks/useTokenizer';
 export * from './hooks/useLLMChatSession';
 export * from './hooks/useTextEmbedder';
 export * from './hooks/useColbertEmbedder';
+export * from './hooks/useGemmaEmbedder';
 export * from './hooks/usePrivacyFilter';
 export * from './hooks/useTranslator';
 export * from './hooks/useImageEmbedder';
@@ -90,6 +91,12 @@ export * from './extensions/llm/tasks/llmChatSession';
 export * from './extensions/llm/tasks/llmTranslation';
 export * from './extensions/nlp/tasks/tokenization';
 export * from './extensions/nlp/tasks/textEmbedding';
+export {
+  createGemmaEmbedder,
+  type GemmaEmbedder,
+  type GemmaEmbedderModel,
+  type GemmaEmbeddingPart,
+} from './extensions/nlp/tasks/gemmaEmbedding';
 export * from './extensions/nlp/tasks/colbertEmbedding';
 export * from './extensions/nlp/tasks/privacyFilter';
 export * from './extensions/nlp/tasks/marianTranslation';
