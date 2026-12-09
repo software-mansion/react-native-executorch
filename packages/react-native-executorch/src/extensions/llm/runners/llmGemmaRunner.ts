@@ -13,7 +13,7 @@ import {
 } from '../../../core/schema';
 
 import type { Tokenizer } from '../../nlp';
-import { sample } from '../sampler';
+import { sample, type SamplingConstraintsCallback } from '../sampler';
 import { decodeStreamed } from '../utils/streamDecoding';
 
 import type {
@@ -118,6 +118,18 @@ export function createLLMGemmaRunner(
 
   const [maxContextLen] = model.execute('get_max_context_len', [], []) as [number];
   const eosIds = model.execute('get_eos_ids', [], []) as number[];
+
+  // Gemma 4 wraps reasoning in `<|channel>`...`<channel|>`. With thinking off it
+  // still emits a stray marker now and then, so both are banned unless enabled.
+  const thoughtChannelIds = Int32Array.from(
+    ['<|channel>', '<channel|>'].flatMap((token) => {
+      try {
+        return [tokenizer.tokenToId(token)];
+      } catch {
+        return [];
+      }
+    })
+  );
 
   if (maxContextLen < maxSeqLen || !Number.isInteger(maxContextLen)) {
     throw RnExecuTorchError(
@@ -470,6 +482,20 @@ export function createLLMGemmaRunner(
     const maxNewTokens = config?.maxNewTokens ?? Infinity;
     const stopTokenIds = config?.ignoreEos ? [] : eosIds;
 
+    const userConstraints = config?.constraints;
+    const constraints: SamplingConstraintsCallback | undefined =
+      config?.enableThinking === true || thoughtChannelIds.length === 0
+        ? userConstraints
+        : (ctx) => {
+            const userResult = userConstraints?.(ctx);
+            const banned = userResult?.bannedTokens;
+            if (!banned?.length) return { ...userResult, bannedTokens: thoughtChannelIds };
+            const merged = new Int32Array(banned.length + thoughtChannelIds.length);
+            merged.set(banned);
+            merged.set(thoughtChannelIds, banned.length);
+            return { ...userResult, bannedTokens: merged };
+          };
+
     const tensors = [
       tensor('int64', [1]),
       tensor('int64', [1, 1]),
@@ -491,7 +517,7 @@ export function createLLMGemmaRunner(
 
         const ctx = { generatedTokens: Int32Array.from(generatedTokens), stopTokenIds };
         const seed = config?.seed === undefined ? undefined : (config.seed + numTokens) % 2 ** 32;
-        const samplingConfig = { ...config, seed };
+        const samplingConfig = { ...config, seed, constraints };
         const nextToken = sample(tLogits, ctx, samplingConfig);
 
         if (stopTokenIds.includes(nextToken)) break;

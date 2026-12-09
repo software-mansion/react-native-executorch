@@ -858,6 +858,47 @@ describe('createLLMGemmaRunner — execution & multimodal prefill', () => {
   });
 });
 
+describe('createLLMGemmaRunner — thought channel', () => {
+  // '<|channel>' = 5, '<channel|>' = 6; the scripted model emits 'hello <channel|>'.
+  const generateText = async (
+    config: Parameters<ReturnType<typeof createLLMGemmaRunner>['generate']>[1]
+  ) => {
+    fakeJsi.registerTokenizer(TOKENIZER_PATH, {
+      tokens: ['<pad>', '<eos>', 'hello', 'world', 'vision', '<|channel>', '<channel|>'],
+      open: true,
+    });
+    registerModelWithSchema(GEMMA_SPEC, { tokenIds: [2, 6, 1] });
+    const model = await loadModel(MODEL_PATH);
+    const tokenizer = await loadTokenizer(TOKENIZER_PATH);
+    const runner = tracked(createLLMGemmaRunner(model, tokenizer, ['image', 'audio']));
+    const pieces: string[] = [];
+    runner.generate('prompt', { maxNewTokens: 3, ...config }, (piece) => pieces.push(piece));
+    return pieces.join('');
+  };
+
+  it.each([[undefined], [false]])(
+    'bans channel markers when enableThinking is %s',
+    async (enableThinking) => {
+      const text = await generateText({ enableThinking });
+      expect(text).not.toContain('<channel|>');
+      expect(fakeSampler.lastSampleOptions()?.constraints).toBeDefined();
+    }
+  );
+
+  it('keeps channel markers when thinking is enabled', async () => {
+    expect(await generateText({ enableThinking: true })).toContain('<channel|>');
+  });
+
+  it('merges the ban with caller constraints', async () => {
+    await generateText({ constraints: () => ({ bannedTokens: Int32Array.of(3) }) });
+    const constraints = fakeSampler.lastSampleOptions()?.constraints as (ctx: unknown) => {
+      bannedTokens: Int32Array;
+    };
+    const { bannedTokens } = constraints({ generatedTokens: new Int32Array(0) });
+    expect(Array.from(bannedTokens)).toEqual([3, 5, 6]);
+  });
+});
+
 describe('createLLMMultimodalRunner — audio input', () => {
   const encoderLengths: number[] = [];
   beforeEach(() => {
