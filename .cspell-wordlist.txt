@@ -467,3 +467,5 @@ versormt
 ngram
 startofcontext
 unklang
+torchaudio
+casefold

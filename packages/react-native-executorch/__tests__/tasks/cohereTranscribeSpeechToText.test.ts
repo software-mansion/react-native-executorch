@@ -68,15 +68,44 @@ type Calls = {
   decode: { token: string; position: number }[];
 };
 
+const ALIGN_TOKENIZER_PATH = '/models/alignment_tokenizer.json';
+// The word timestamp head's vocabulary; the word-start marker is its blank.
+const ALIGN_TOKENS = ['hello', 'world', '▁'];
+const TIMED_SCHEMA = exported({
+  ...SCHEMA,
+  ...method(
+    'align',
+    [f32(RangeDim(MIN_BLOCKS * BLOCK, MAX_BLOCKS * BLOCK, BLOCK))],
+    [f32(FRAMES, ALIGN_TOKENS.length), f32(RangeDim(8 * MIN_BLOCKS, 8 * MAX_BLOCKS, 8), 2)]
+  ),
+});
+
 /**
  * Registers the model. `next` maps a fed token to the logits that follow it,
- * as `{ token: score }`; a token without an entry is followed by EOS.
+ * as `{ token: score }`; a token without an entry is followed by EOS. With
+ * `ctc`, the model also exports `align`, whose CTC head reads `ctc[frame]` as
+ * the word heard in that 80 ms frame (blank otherwise), with flat boundary
+ * scores.
  */
-const register = (next: Record<string, Record<string, number>>) => {
+const register = (
+  next: Record<string, Record<string, number>>,
+  ctc?: (frame: number) => string
+) => {
   const calls: Calls = { encode: [], decode: [] };
   fakeJsi.registerModel(MODEL_PATH, {
-    schema: SCHEMA,
+    schema: ctc ? TIMED_SCHEMA : SCHEMA,
     execute: (name, inputs, outputs) => {
+      if (name === 'align') {
+        const [lp, boundary] = outputs as [FakeTensor, FakeTensor];
+        for (let f = 0; f < lp.shape[0]!; f++) {
+          const heard = ALIGN_TOKENS.indexOf(ctc!(f));
+          for (let c = 0; c < ALIGN_TOKENS.length; c++) {
+            lp.setElement(f * ALIGN_TOKENS.length + c, c === (heard < 0 ? 2 : heard) ? 0 : -10);
+          }
+        }
+        for (let i = 0; i < boundary.shape[0]! * 2; i++) boundary.setElement(i, -1);
+        return undefined;
+      }
       if (name === 'get_max_tokens') return [MAX_TOKENS];
       if (name === 'get_eos_id') return [EOS];
       if (name === 'encode') {
@@ -98,8 +127,11 @@ const register = (next: Record<string, Record<string, number>>) => {
   });
   fakeJsi.registerModel(VAD_PATH, { schema: VAD_SCHEMA });
   fakeJsi.registerTokenizer(TOKENIZER_PATH, { tokens: TOKENS, specialIds: [0, 2, 3, 4, 5, 6, 7] });
+  fakeJsi.registerTokenizer(ALIGN_TOKENIZER_PATH, { tokens: ALIGN_TOKENS });
   return calls;
 };
+
+const timedConfig = { ...config, alignmentTokenizerPath: ALIGN_TOKENIZER_PATH };
 
 /** The decoder writes "hello world" after the prompt's language token. */
 const HELLO_WORLD = {
@@ -289,5 +321,57 @@ describe('createCohereTranscribeSpeechToText', () => {
     await expect(createCohereTranscribeSpeechToText(config)).rejects.toMatchObject({
       code: 'SCHEMA_MISMATCH',
     });
+  });
+  it('times each word from the CTC alignment, refined by the boundary head', async () => {
+    // "hello" in frames 0-1, "world" in frames 3-4 (80 ms each).
+    register(HELLO_WORLD, (f) => (f <= 1 ? 'hello' : f === 3 || f === 4 ? 'world' : '▁'));
+    const stt = await createCohereTranscribeSpeechToText(timedConfig);
+
+    const result = await stt.transcribeWithTimestamps(speech(1));
+
+    // Flat boundary scores keep each boundary where the alignment puts it.
+    expect(result).toEqual({
+      text: 'hello world',
+      words: [
+        { text: 'hello', start: 0, end: 0.16 },
+        { text: 'world', start: 0.24, end: 0.4 },
+      ],
+    });
+    stt.dispose();
+  });
+
+  it('offsets the words of each piece of long audio by where the piece starts', async () => {
+    register(HELLO_WORLD, (f) => (f <= 1 ? 'hello' : f === 3 || f === 4 ? 'world' : '▁'));
+    registerVad();
+    const stt = await createCohereTranscribeSpeechToText(timedConfig);
+
+    // 1.5 s of speech, a 0.5 s pause, then 1.5 s more: two pieces.
+    const audio = speech(3.5);
+    audio.fill(0, 1.5 * 16000, 2 * 16000);
+    const { words } = await stt.transcribeWithTimestamps(audio);
+
+    expect(words.map((w) => w.text)).toEqual(['hello', 'world', 'hello', 'world']);
+    expect(words[0]).toEqual({ text: 'hello', start: 0, end: 0.16 });
+    // The second piece starts with the speech after the pause, near 2 s.
+    expect(words[2]!.start).toBeGreaterThan(1.9);
+    expect(words[2]!.end - words[2]!.start).toBeCloseTo(0.16);
+    stt.dispose();
+  });
+
+  it('keeps transcribing with a model or config that cannot time words', async () => {
+    register(HELLO_WORLD);
+    const plain = await createCohereTranscribeSpeechToText(timedConfig);
+    expect(await plain.transcribe(speech(1))).toBe('hello world');
+    await expect(plain.transcribeWithTimestamps(speech(1))).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    plain.dispose();
+
+    register(HELLO_WORLD, () => '▁');
+    const untimed = await createCohereTranscribeSpeechToText(config);
+    await expect(untimed.transcribeWithTimestamps(speech(1))).rejects.toMatchObject({
+      code: 'INVALID_STATE',
+    });
+    untimed.dispose();
   });
 });

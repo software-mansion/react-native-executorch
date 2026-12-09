@@ -132,6 +132,11 @@ export function useSpeechToText(
   transcribe: CohereTranscribeSpeechToText['transcribe'] | undefined;
   transcribeStop: CohereTranscribeSpeechToText['transcribeStop'] | undefined;
   transcribeWorklet: CohereTranscribeSpeechToText['transcribeWorklet'] | undefined;
+  /** Transcript plus each word's start and end; see {@link CohereTranscribeSpeechToText.transcribeWithTimestamps}. */
+  transcribeWithTimestamps: CohereTranscribeSpeechToText['transcribeWithTimestamps'] | undefined;
+  transcribeWithTimestampsWorklet:
+    | CohereTranscribeSpeechToText['transcribeWithTimestampsWorklet']
+    | undefined;
 
   // Live-streaming transcription methods
   stream: CohereTranscribeSpeechToText['stream'] | undefined;
@@ -219,6 +224,12 @@ export function useSpeechToText<L extends WhisperLanguage = WhisperLanguage>(
     transcribe: model?.transcribe,
     transcribeWorklet: model?.transcribeWorklet,
     transcribeStop: model?.transcribeStop,
+    ...(model && 'transcribeWithTimestamps' in model
+      ? {
+          transcribeWithTimestamps: model.transcribeWithTimestamps,
+          transcribeWithTimestampsWorklet: model.transcribeWithTimestampsWorklet,
+        }
+      : {}),
     stream: model?.stream,
     streamInsert: model?.streamInsert,
     streamStop: model?.streamStop,

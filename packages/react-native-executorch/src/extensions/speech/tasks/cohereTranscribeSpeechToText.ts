@@ -19,6 +19,17 @@ import {
   type VadStreamOptions,
 } from './fsmnVoiceActivityDetection';
 import { splitAtSpeechGaps } from '../utils/audioSplitting';
+import {
+  casefold,
+  ctcLabelText,
+  forcedAlign,
+  isChineseOrJapaneseScript,
+  mergeTokens,
+  placeWordBoundaries,
+  type TimedWord,
+} from '../utils/wordAlignment';
+
+export type { TimedWord } from '../utils/wordAlignment';
 import { RnExecuTorchError } from '../../../core/error';
 import { createResourceScope } from '../../../core/lifetime';
 
@@ -31,6 +42,14 @@ export const COHERE_TRANSCRIBE_SAMPLE_RATE_HZ = 16000;
 const STRIDE_SIZE = 1 * COHERE_TRANSCRIBE_SAMPLE_RATE_HZ; // streaming: new samples before re-transcribing
 // The decoder's start token, written alone: the model's answer for audio with no speech in it.
 const NO_SPEECH_TOKEN = '▁';
+const MEL_FRAMES_PER_BLOCK = 8; // the encoder halves time three times
+// Word boundary placement, as Cohere's processor sets it: how far (in 10 ms
+// frames) a boundary may move from the CTC alignment, the score lost per frame
+// moved, and the shortest word.
+const BOUNDARY_WINDOW_FRAMES = 48;
+const BOUNDARY_PENALTY = 0.05;
+const MIN_WORD_FRAMES = 6;
+const NO_SPACE_LANGUAGES: readonly string[] = ['ja', 'zh'];
 
 /**
  * Language codes supported by Cohere Transcribe.
@@ -92,6 +111,27 @@ export type CohereTranscribeSttModel = {
   readonly tokenizerPath: string;
   /** VAD model configuration used for speech segmentation. */
   readonly vadModel: FsmnVadModel;
+  /**
+   * Local path or remote URL of the word timestamp head's `tokenizer.json`
+   * (`alignment_tokenizer/` in the base model). Needed, with a model that
+   * exports `align`, for {@link CohereTranscribeSpeechToText.transcribeWithTimestamps}.
+   */
+  readonly alignmentTokenizerPath?: string;
+};
+
+/**
+ * A transcript with the start and end of each of its words.
+ * @category Speech / Types
+ */
+export type CohereTranscription = {
+  /** The full transcript. */
+  readonly text: string;
+  /**
+   * Its words in order, with their times in seconds from the start of the
+   * audio. Words with nothing to time (punctuation only) are left out, and so
+   * is a piece spoken too fast for the model's 80 ms frames.
+   */
+  readonly words: readonly TimedWord[];
 };
 
 /**
@@ -133,6 +173,35 @@ export type CohereTranscribeSpeechToText = {
     options?: CohereTranscribeSttOptions,
     onToken?: (token: string) => void
   ) => string;
+
+  /**
+   * Like {@link transcribe}, and also times every word: the model's word
+   * timestamp head aligns the transcript on the audio (80 ms frames), then its
+   * word boundary head refines each start and end to 10 ms.
+   * @param audio Raw 16 kHz mono PCM audio samples (Float32Array).
+   * @param options Transcription options. See {@link CohereTranscribeSttOptions}.
+   * @param onToken Optional callback fired on the RN thread for each decoded
+   * transcript token.
+   * @returns A promise resolving to the transcript and its timed words.
+   * @throws {RnExecuTorchError} With code `INVALID_STATE` if the model has no
+   * `align` method or no `alignmentTokenizerPath` was given, and the codes of
+   * {@link transcribe}.
+   */
+  readonly transcribeWithTimestamps: (
+    audio: Float32Array,
+    options?: CohereTranscribeSttOptions,
+    onToken?: (token: string) => void
+  ) => Promise<CohereTranscription>;
+
+  /**
+   * Synchronous version of {@link transcribeWithTimestamps} to be executed
+   * directly on the caller or worklet thread.
+   */
+  readonly transcribeWithTimestampsWorklet: (
+    audio: Float32Array,
+    options?: CohereTranscribeSttOptions,
+    onToken?: (token: string) => void
+  ) => CohereTranscription;
 
   /**
    * Interrupts and stops any active transcription call.
@@ -186,6 +255,16 @@ const cohereTranscribeSpec = {
   ...method('get_eos_id', [], [{ kind: 'Int' }]),
 } as const;
 
+// prettier-ignore
+const cohereTranscribeTimedSpec = {
+  ...cohereTranscribeSpec,
+  ...method(
+    'align', // word timing: CTC log-probs per encoder frame, start/end log-sigmoid per mel frame
+    [f32(Dyn('Samples'))],
+    [f32(Dyn('Frames'), 'CtcClasses'), f32(Dyn('MelFrames'), 2)]
+  ),
+} as const;
+
 /**
  * Loads a Cohere Transcribe model and returns a set of transcription helpers.
  * @category Speech / Tasks
@@ -212,7 +291,11 @@ export async function createCohereTranscribeSpeechToText(
     const voiceDetector = scope.track(await createFsmnVoiceActivityDetector(vadModel, runtime));
     const { detectVoiceWorklet } = voiceDetector;
 
-    const { dims } = validateSpec(model.schema, { default: cohereTranscribeSpec });
+    const match = validateSpec(model.schema, {
+      timed: cohereTranscribeTimedSpec,
+      plain: cohereTranscribeSpec,
+    });
+    const { dims } = match;
     const [kvTensors, heads, headDim, vocabSize] = dims.constant(
       'KvTensors',
       'Heads',
@@ -228,6 +311,14 @@ export async function createCohereTranscribeSpeechToText(
     const [eosToken] = model.execute('get_eos_id', [], []) as [number];
 
     const id = (token: string) => tokenizer.tokenToId(token);
+    // Word timing needs the `align` method and the head's own vocabulary.
+    const alignTokenizer =
+      match.variant === 'timed' && config.alignmentTokenizerPath !== undefined
+        ? scope.track(await wrapAsync(loadTokenizer, runtime)(config.alignmentTokenizerPath))
+        : undefined;
+    const [ctcClasses] = alignTokenizer ? dims.constant('CtcClasses') : [0];
+    // The word-start marker alone is the CTC blank.
+    const alignBlank = alignTokenizer ? alignTokenizer.tokenToId(NO_SPEECH_TOKEN) : -1;
     const noSpeechToken = id(NO_SPEECH_TOKEN);
     const promptHead = [
       noSpeechToken, // the decoder start token
@@ -333,24 +424,26 @@ export async function createCohereTranscribeSpeechToText(
       return generated;
     };
 
-    // `audio` holds speech (the VAD found some in it).
+    // Whole blocks only: the last partial 80 ms is dropped (measured: no
+    // accuracy cost), and a piece shorter than the smallest input is padded.
+    const toBlocks = (audio: Float32Array): Float32Array => {
+      'worklet';
+      const length = Math.floor(audio.length / block) * block;
+      if (length >= samples.min) return audio.slice(0, length);
+      const padded = new Float32Array(samples.min);
+      padded.set(audio.subarray(0, samples.min));
+      return padded;
+    };
+
+    // `blocks` holds speech (the VAD found some in it).
     const transcribePiece = (
-      audio: Float32Array,
+      blocks: Float32Array,
       prompt: number[],
       onToken?: (token: string) => void
     ): string => {
       'worklet';
-      // Whole blocks only: the last partial 80 ms is dropped (measured: no
-      // accuracy cost), and a piece shorter than the smallest input is padded.
-      let length = Math.floor(audio.length / block) * block;
-      if (length < samples.min) {
-        const padded = new Float32Array(samples.min);
-        padded.set(audio.subarray(0, samples.min));
-        audio = padded;
-        length = samples.min;
-      }
-      const frames = length / block;
-      const tAudio = tensor('float32', [length], audio.subarray(0, length).slice());
+      const frames = blocks.length / block;
+      const tAudio = tensor('float32', [blocks.length], blocks);
       const tKv = tensor('float32', [kvTensors, heads, frames, headDim]);
       try {
         model.execute('encode', [tAudio], [tKv]);
@@ -369,17 +462,118 @@ export async function createCohereTranscribeSpeechToText(
       }
     };
 
-    const transcribeWorklet = (
-      audio: Float32Array,
-      options?: CohereTranscribeSttOptions,
-      onToken?: (token: string) => void
-    ): string => {
+    // The words to time: split at spaces, or for text written without them
+    // (Chinese, Japanese) the tokenizer's pieces, as Cohere's processor does.
+    const splitWords = (text: string, noSpace: boolean): string[] => {
       'worklet';
+      if (!noSpace) return text.normalize('NFKC').split(' ');
+      return Array.from(tokenizer.encode(text), (token) => {
+        const piece = tokenizer.idToToken(token);
+        // A lone byte of a longer character decodes to U+FFFD, which has no label.
+        if (/^<0x[0-9A-Fa-f]{2}>$/.test(piece)) return '\uFFFD';
+        return piece.replace(/▁/g, ' ').replace(/^ /, '');
+      });
+    };
+
+    // Times the words of `text` on `blocks`, in seconds from its start.
+    const alignPiece = (blocks: Float32Array, text: string, noSpace: boolean): TimedWord[] => {
+      'worklet';
+      const words = splitWords(text, noSpace).map((word) => ({
+        text: word,
+        labels: Array.from(
+          alignTokenizer!.encode(ctcLabelText(casefold(word.normalize('NFKC'))))
+        ).filter((label) => label !== alignBlank),
+      }));
+      const labels = words.flatMap((word) => word.labels);
+      if (labels.length === 0) return [];
+      let repeats = 0;
+      for (let i = 1; i < labels.length; i++) if (labels[i] === labels[i - 1]) repeats++;
+      const frames = blocks.length / block;
+      // A frame per label, and one between repeated labels; for faster speech
+      // each frame is split in two. Faster still, the piece goes untimed.
+      const split = [1, 2].find((parts) => frames * parts >= labels.length + repeats);
+      if (split === undefined) return [];
+      const melFrames = frames * MEL_FRAMES_PER_BLOCK;
+      const tAudio = tensor('float32', [blocks.length], blocks);
+      const tCtc = tensor('float32', [frames, ctcClasses]);
+      const tBoundary = tensor('float32', [melFrames, 2]);
+      let ctc: Float32Array;
+      let boundary: Float32Array;
+      try {
+        model.execute('align', [tAudio], [tCtc, tBoundary]);
+        ctc = tCtc.getData(new Float32Array(frames * ctcClasses));
+        boundary = tBoundary.getData(new Float32Array(melFrames * 2));
+      } finally {
+        tAudio.dispose();
+        tCtc.dispose();
+        tBoundary.dispose();
+      }
+      let logProbs = ctc;
+      if (split === 2) {
+        logProbs = new Float32Array(2 * frames * ctcClasses);
+        for (let f = 0; f < frames; f++) {
+          const row = ctc.subarray(f * ctcClasses, (f + 1) * ctcClasses);
+          logProbs.set(row, 2 * f * ctcClasses);
+          logProbs.set(row, (2 * f + 1) * ctcClasses);
+        }
+      }
+      const path = forcedAlign(logProbs, frames * split, ctcClasses, labels, alignBlank);
+      const spans = mergeTokens(path, alignBlank);
+      // Each word from its first label's start to its last label's end, on
+      // the 10 ms mel frames.
+      const step = MEL_FRAMES_PER_BLOCK / split;
+      const anchors: [number, number][] = [];
+      const timed: string[] = [];
+      let next = 0;
+      for (const word of words) {
+        if (word.labels.length === 0) continue;
+        anchors.push([spans[next]![0] * step, spans[next + word.labels.length - 1]![1] * step]);
+        timed.push(word.text);
+        next += word.labels.length;
+      }
+      // The last word may end on the last frame: its scores are repeated once.
+      const starts = new Float64Array(melFrames + 1);
+      const ends = new Float64Array(melFrames + 1);
+      for (let i = 0; i <= melFrames; i++) {
+        const row = Math.min(i, melFrames - 1);
+        starts[i] = boundary[2 * row]!;
+        ends[i] = boundary[2 * row + 1]!;
+      }
+      const placed =
+        placeWordBoundaries(
+          starts,
+          ends,
+          anchors,
+          BOUNDARY_WINDOW_FRAMES,
+          BOUNDARY_PENALTY,
+          MIN_WORD_FRAMES
+        ) ?? anchors.map(([start, end]): [number, number] => [start, Math.min(end, melFrames)]);
+      const hop = block / MEL_FRAMES_PER_BLOCK / COHERE_TRANSCRIBE_SAMPLE_RATE_HZ;
+      return timed.map((word, i) => ({
+        text: word,
+        start: placed[i]![0] * hop,
+        end: placed[i]![1] * hop,
+      }));
+    };
+
+    const run = (
+      audio: Float32Array,
+      options: CohereTranscribeSttOptions | undefined,
+      onToken: ((token: string) => void) | undefined,
+      withTimestamps: boolean
+    ): CohereTranscription => {
+      'worklet';
+      if (withTimestamps && alignTokenizer === undefined) {
+        throw RnExecuTorchError(
+          'INVALID_STATE',
+          'Word timestamps need a model that exports `align` and the `alignmentTokenizerPath`.'
+        );
+      }
       isCancelled.setBlocking(false);
       const prompt = resolvePrompt(options);
 
       const speech = detectVoiceWorklet(audio);
-      if (speech.length === 0) return '';
+      if (speech.length === 0) return { text: '', words: [] };
       // Audio that fits the model's window goes in whole; longer audio is
       // split at pauses, its silence dropped.
       const pieces: [number, number][] =
@@ -387,15 +581,53 @@ export async function createCohereTranscribeSpeechToText(
           ? [[0, audio.length]]
           : splitAtSpeechGaps(audio, speech, maxSamples);
       const parts: string[] = [];
+      const words: TimedWord[] = [];
       for (const [start, end] of pieces) {
         if (isCancelled.getBlocking()) break;
-        const part = transcribePiece(audio.subarray(start, end), prompt, onToken);
-        if (part) parts.push(part);
+        const blocks = toBlocks(audio.subarray(start, end));
+        const part = transcribePiece(blocks, prompt, onToken);
+        if (!part) continue;
+        parts.push(part);
+        if (!withTimestamps || isCancelled.getBlocking()) continue;
+        const language = options?.language;
+        const noSpace =
+          language !== undefined
+            ? NO_SPACE_LANGUAGES.includes(language)
+            : isChineseOrJapaneseScript(part);
+        const offset = start / COHERE_TRANSCRIBE_SAMPLE_RATE_HZ;
+        for (const word of alignPiece(blocks, part, noSpace)) {
+          // Times are whole 10 ms frames: rounding only removes float noise.
+          const round = (t: number) => Math.round((offset + t) * 100) / 100;
+          words.push({ text: word.text, start: round(word.start), end: round(word.end) });
+        }
       }
-      return parts.join(' ').trim();
+      const noSpaceText =
+        options?.language !== undefined
+          ? NO_SPACE_LANGUAGES.includes(options.language)
+          : isChineseOrJapaneseScript(parts.join(''));
+      return { text: parts.join(noSpaceText ? '' : ' ').trim(), words };
+    };
+
+    const transcribeWorklet = (
+      audio: Float32Array,
+      options?: CohereTranscribeSttOptions,
+      onToken?: (token: string) => void
+    ): string => {
+      'worklet';
+      return run(audio, options, onToken, false).text;
+    };
+
+    const transcribeWithTimestampsWorklet = (
+      audio: Float32Array,
+      options?: CohereTranscribeSttOptions,
+      onToken?: (token: string) => void
+    ): CohereTranscription => {
+      'worklet';
+      return run(audio, options, onToken, true);
     };
 
     const transcribe = wrapAsync(transcribeWorklet, runtime);
+    const transcribeWithTimestamps = wrapAsync(transcribeWithTimestampsWorklet, runtime);
     const transcribeStop = () => isCancelled.setBlocking(true);
 
     let isStreaming = false;
@@ -499,6 +731,8 @@ export async function createCohereTranscribeSpeechToText(
       dispose,
       transcribe,
       transcribeWorklet,
+      transcribeWithTimestamps,
+      transcribeWithTimestampsWorklet,
       transcribeStop,
       stream,
       streamStop,
