@@ -115,6 +115,8 @@ export type FakeVocabulary = {
    * decoder chain ending in `Strip(start=1)` (e.g. EuroLLM).
    */
   stripStart?: boolean;
+  /** Returns an error for `tryDecode` to throw on these ids, as a native decoder can. */
+  tryDecodeError?: (tokens: Int32Array) => unknown;
 };
 
 const vocabularies = new Map<string, FakeVocabulary>();
@@ -187,8 +189,11 @@ function createFakeTokenizer(path: string, vocabulary: FakeVocabulary) {
       return decode(tokens, skipSpecialTokens, false)!;
     },
 
-    tryDecode: (tokens: Int32Array, skipSpecialTokens = true): string | undefined =>
-      decode(tokens, skipSpecialTokens, true),
+    tryDecode: (tokens: Int32Array, skipSpecialTokens = true): string | undefined => {
+      const error = vocabulary.tryDecodeError?.(tokens);
+      if (error) throw error;
+      return decode(tokens, skipSpecialTokens, true);
+    },
 
     getVocabSize: (): number => {
       assertLive('getVocabSize');

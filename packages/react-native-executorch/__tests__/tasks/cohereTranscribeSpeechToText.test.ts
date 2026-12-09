@@ -7,6 +7,7 @@
  * The fake decoder picks its next token from the token it was fed, so these
  * tests pin the TypeScript around the model rather than the model itself.
  */
+import { RnExecuTorchError } from '../../src/core/error';
 import { RangeDim, f32, i64, method } from '../../src/core/schema';
 import { createCohereTranscribeSpeechToText } from '../../src/extensions/speech/tasks/cohereTranscribeSpeechToText';
 import { fakeJsi } from '../support/fakeJsi';
@@ -205,6 +206,34 @@ describe('createCohereTranscribeSpeechToText', () => {
     expect(text).toBe('hello world');
     expect(streamed.join('')).toBe(text);
     stt.dispose();
+  });
+
+  it("waits out the native decoder's half-character error and reports any other", async () => {
+    // "hello" stands for `<0xE9>`: the native decoder throws until the rest arrives.
+    const endsMidCharacter = (ids: Int32Array) => ids[ids.length - 1] === ID.hello;
+    const failOn = (error: unknown) => {
+      register(HELLO_WORLD);
+      fakeJsi.registerTokenizer(TOKENIZER_PATH, {
+        tokens: TOKENS,
+        specialIds: [0, 2, 3, 4, 5, 6, 7],
+        tryDecodeError: (ids) => (endsMidCharacter(ids) ? error : undefined),
+      });
+      return createCohereTranscribeSpeechToText(config);
+    };
+
+    const stt = await failOn(RnExecuTorchError('UNKNOWN', 'invalid character'));
+    const streamed: string[] = [];
+    const text = await stt.transcribe(speech(1), undefined, (t) => streamed.push(t));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(text).toBe('hello world');
+    expect(streamed).toEqual(['hello world']);
+    stt.dispose();
+
+    const broken = await failOn(RnExecuTorchError('EXECUTION_FAILED', 'tryDecode: out of range'));
+    await expect(broken.transcribe(speech(1), undefined, () => {})).rejects.toMatchObject({
+      code: 'EXECUTION_FAILED',
+    });
+    broken.dispose();
   });
 
   it('sets the language and the transcript mode through the prompt', async () => {
