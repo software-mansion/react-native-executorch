@@ -259,18 +259,18 @@ export async function createGemmaEmbedder(
     const tensors = [
       // Vision: pack RGB pixels into patches and encode them.
       tensor('float32', [1, RGB_ELEMENTS]), // tPixels
-      tensor('int32', [2]), // tImageSize
       tensor('float32', [1, 630, 768]), // tPatches
-      tensor('int64', [1, 630, 2]), // tPositions
       tensor('float32', [1, 70, HIDDEN_SIZE]), // tVisionFeatures
+      tensor('int32', [2]), // tImageSize
       tensor('int32', [1, 70]), // tVisionMask
+      tensor('int64', [1, 630, 2]), // tPositions
 
       // Audio: convert PCM to log-mel features and encode them.
       tensor('float32', [1, MAX_SAMPLES]), // tPcm
-      tensor('int32', [1]), // tSampleCount
       tensor('float32', [1, 1120, 128]), // tMel
-      tensor('int32', [1, 1120]), // tAudioInputMask
       tensor('float32', [1, 280, HIDDEN_SIZE]), // tAudioFeatures
+      tensor('int32', [1]), // tSampleCount
+      tensor('int32', [1, 1120]), // tAudioInputMask
       tensor('int32', [1, 280]), // tAudioMask
 
       // Backbone output: reuse the buffer for the final embedding.
@@ -281,16 +281,16 @@ export async function createGemmaEmbedder(
 
     const [
       tPixels,
-      tImageSize,
       tPatches,
-      tPositions,
       tVisionFeatures,
+      tImageSize,
       tVisionMask,
+      tPositions,
       tPcm,
-      tSampleCount,
       tMel,
-      tAudioInputMask,
       tAudioFeatures,
+      tSampleCount,
+      tAudioInputMask,
       tAudioMask,
       tEmbedding,
     ] = tensors;
