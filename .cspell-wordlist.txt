@@ -467,3 +467,6 @@ psnr
 sacrebleu
 segmentations
 bilinearly
+versor
+versormt
+ngram

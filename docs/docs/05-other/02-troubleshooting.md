@@ -155,8 +155,9 @@ to 11.0, but the range of supported deployment target versions is 15.0 to 27.2.x
 (in target 'react-native-blob-util-ReactNativeBlobUtilPrivacyInfo')
 ```
 
-`react-native-blob-util` 0.25 declares iOS 11, which Xcode 27 rejects. Expo SDK
-56 and later fix this up for you; elsewhere raise its targets in the `Podfile`:
+`react-native-blob-util` 0.25 declares iOS 11, which Xcode 27 rejects. Upgrade to
+1.1 or newer. On React Native 0.83, which 1.x does not support, raise its
+targets in the `Podfile` (Expo SDK 56 and later do this for you):
 
 ```ruby
 post_install do |installer|
@@ -183,8 +184,8 @@ were written.
 Native code is shipped for `arm64-v8a` and `x86_64` only. A build that also
 produces `armeabi-v7a` or `x86` splits (React Native's default
 `reactNativeArchitectures` lists all four) will package those without the
-library's `.so`, and loading it fails at runtime on such a device. Restrict the
-app to the supported ABIs:
+library's `.so`, and importing the library throws `LOAD_FAILED` on such a
+device. Restrict the app to the supported ABIs:
 
 ```properties
 reactNativeArchitectures=arm64-v8a,x86_64

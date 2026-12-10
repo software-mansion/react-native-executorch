@@ -30,6 +30,7 @@ import type { TextEmbedderModel } from './extensions/nlp/tasks/textEmbedding';
 import type { ColbertEmbedderModel } from './extensions/nlp/tasks/colbertEmbedding';
 import type { PrivacyFilterModel } from './extensions/nlp/tasks/privacyFilter';
 import type { MarianTranslatorModel } from './extensions/nlp/tasks/marianTranslation';
+import type { VersorTranslatorModel } from './extensions/nlp/tasks/versorTranslation';
 import type { LLMTranslatorModel } from './extensions/llm/tasks/llmTranslation';
 import type { FsmnVadModel } from './extensions/speech/tasks/fsmnVoiceActivityDetection';
 import type { SupertonicTtsModel } from './extensions/speech/tasks/supertonicTextToSpeech';
@@ -59,6 +60,7 @@ import {
   EUROLLM_LANGUAGES,
   HY_MT2_LANGUAGES,
   HY_MT2_LANGUAGES_ZH,
+  VERSORMT_EU10_LANGUAGES,
   type PrivacyFilterOpenaiLabel,
   type PrivacyFilterNemotronLabel,
   type ImageNet1KLabel,
@@ -209,10 +211,11 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 }
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
-// Every model currently resolves through VERSION_TAG, the latest published
-// stable tag, except models first published under NEXT_VERSION_TAG.
-const VERSION_TAG = 'resolve/v0.11.1';
-const NEXT_VERSION_TAG = 'resolve/v1.0.0';
+const VERSION_TAG = 'resolve/v1.0.0';
+// LFM3, Gemma 4 E2B omni and Reverb resolve through v0.11.1: their HF v1.0.0 tag
+// still holds the ExecuTorch 1.4.1 exports that apps on RNE 0.11 link to.
+// They move to the 1.1.0 tag with every other model (#1682).
+const PREVIOUS_VERSION_TAG = 'resolve/v0.11.1';
 
 // =============================================================================
 // Classification
@@ -468,23 +471,23 @@ const U2NETP_OPTS = {
   outInterpolation: 'linear' as const,
 };
 const U2NETP_XNNPACK_FP32: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/u2netp_xnnpack_fp32.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/xnnpack/u2netp_xnnpack_fp32.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_XNNPACK_INT8: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/u2netp_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/xnnpack/u2netp_xnnpack_int8.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_VULKAN_FP16: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/u2netp_vulkan_fp16.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/vulkan/u2netp_vulkan_fp16.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_COREML_FP16: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/coreml/u2netp_coreml_fp16.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/coreml/u2netp_coreml_fp16.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_COREML_FP32: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/coreml/u2netp_coreml_fp32.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/coreml/u2netp_coreml_fp32.pte`,
   modelOpts: U2NETP_OPTS,
 };
 
@@ -2054,8 +2057,10 @@ const KOKORO_ZH_COREML_FP32: KokoroTtsModel<KokoroZhVoice> = {
 
 // The backbone, tokenizer and voices live in the model's own repo, the one
 // registry repo without an -ExecuTorch name; the codec in the Higgs tokenizer's.
-const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${VERSION_TAG}`;
-const REVERB_CODEC_ROOT = `${BASE_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${NEXT_VERSION_TAG}`;
+// v0.11.1 until 1.1.0: Reverb's v1.0.0 tag holds ExecuTorch 1.4.1 MLX and
+// Vulkan exports (#1682).
+const REVERB_ROOT = `${BASE_URL}/Reverb-TTS/${PREVIOUS_VERSION_TAG}`;
+const REVERB_CODEC_ROOT = `${BASE_URL}/higgs-audio-v2-tokenizer-ExecuTorch/${VERSION_TAG}`;
 const REVERB_TOKENIZER = `${REVERB_ROOT}/model/tokenizer.json`;
 const REVERB_DEFAULT_VOICES = REVERB_DEFAULT_VOICE_NAMES.reduce(
   (acc, name) => ({ ...acc, [name]: `${REVERB_ROOT}/voices/${name}.json` }),
@@ -2249,6 +2254,21 @@ const OPUS_MT_FR_EN_XNNPACK_INT8: MarianTranslatorModel = {
   targetLanguage: 'en',
 };
 
+const VERSORMT_EU10_BASE_URL = `${BASE_URL}/versorMT-EU10/${VERSION_TAG}/model`;
+
+const VERSORMT_EU10_XNNPACK_INT8: VersorTranslatorModel = {
+  name: 'versor',
+  modelPath: `${VERSORMT_EU10_BASE_URL}/executorch/xnnpack/int8/versormt_eu10_xnnpack_int8.pte`,
+  tokenizerPath: `${VERSORMT_EU10_BASE_URL}/tokenizer.json`,
+  languages: VERSORMT_EU10_LANGUAGES,
+};
+const VERSORMT_EU10_MLX_INT8: VersorTranslatorModel = {
+  name: 'versor',
+  modelPath: `${VERSORMT_EU10_BASE_URL}/executorch/mlx/int8/versormt_eu10_mlx_int8.pte`,
+  tokenizerPath: `${VERSORMT_EU10_BASE_URL}/tokenizer.json`,
+  languages: VERSORMT_EU10_LANGUAGES,
+};
+
 const EUROLLM_BASE_URL = `${BASE_URL}/EuroLLM-1.7B-Instruct-ExecuTorch/${VERSION_TAG}/1_7b`;
 
 const EUROLLM_PROMPT = {
@@ -2416,7 +2436,8 @@ const LFM2_5_VL_1_6B_MLX_INT8: LLMModel = {
   preprocessorConfig: LFM2_5_VL_PREPROCESSOR_CONFIG,
 };
 
-const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${VERSION_TAG}`;
+// v0.11.1 until 1.1.0: LFM3's v1.0.0 tag holds ExecuTorch 1.4.1 exports (#1682).
+const LFM3_BASE_URL = `${BASE_URL}/LFM3-ExecuTorch/${PREVIOUS_VERSION_TAG}`;
 
 const LFM3_1_7B_XNNPACK_8DA4W: LLMModel = {
   modelPath: `${LFM3_BASE_URL}/1_7b/xnnpack/lfm_3_1_7b_xnnpack_8da4w.pte`,
@@ -2640,7 +2661,9 @@ const QWEN2_5_3B_MLX_INT4: LLMModel = {
 };
 
 const GEMMA4_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-text-ExecuTorch/${VERSION_TAG}`;
-const GEMMA4_OMNI_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}`;
+// v0.11.1 until 1.1.0: the omni repo's v1.0.0 tag holds ExecuTorch 1.4.1
+// exports (#1682). The text-only repo above has no such conflict.
+const GEMMA4_OMNI_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}`;
 
 const GEMMA4_OMNI_PREPROCESSOR_CONFIG = {
   image: {
@@ -2680,14 +2703,14 @@ const GEMMA4_OMNI_E2B_XNNPACK_8DA4W: LLMModel = {
   preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
 };
 const GEMMA4_OMNI_E2B_VULKAN_8DA4W: LLMModel = {
-  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
   preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
 };
 const GEMMA4_OMNI_E2B_MLX_INT4: LLMModel = {
-  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${VERSION_TAG}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
+  modelPath: `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
@@ -3922,7 +3945,8 @@ export const models = {
 
   /**
    * Machine translation models. Opus-MT models each translate one language
-   * pair, a sentence at a time.
+   * pair, a sentence at a time; versorMT and the LLMs translate between any two
+   * of their languages.
    */
   translation: {
     /** Opus-MT English to German. */
@@ -3937,6 +3961,11 @@ export const models = {
     OPUS_MT_EN_FR: variants({ XNNPACK_INT8: OPUS_MT_EN_FR_XNNPACK_INT8 }),
     /** Opus-MT French to English. */
     OPUS_MT_FR_EN: variants({ XNNPACK_INT8: OPUS_MT_FR_EN_XNNPACK_INT8 }),
+    /** versorMT-EU10: any two of its 10 European languages with one 45M-parameter model. */
+    VERSORMT_EU10: variants({
+      XNNPACK_INT8: VERSORMT_EU10_XNNPACK_INT8,
+      MLX_INT8: VERSORMT_EU10_MLX_INT8,
+    }),
     /** EuroLLM 1.7B Instruct: any two of its 35 languages with one model. */
     EUROLLM_1_7B: variants({
       XNNPACK_8DA8W: EUROLLM_1_7B_XNNPACK_8DA8W,

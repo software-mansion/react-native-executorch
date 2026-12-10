@@ -93,6 +93,7 @@ export * from './extensions/nlp/tasks/textEmbedding';
 export * from './extensions/nlp/tasks/colbertEmbedding';
 export * from './extensions/nlp/tasks/privacyFilter';
 export * from './extensions/nlp/tasks/marianTranslation';
+export * from './extensions/nlp/tasks/versorTranslation';
 export * from './extensions/speech/tasks/fsmnVoiceActivityDetection';
 export * from './extensions/speech/tasks/whisperSpeechToText';
 export * from './extensions/speech/tasks/qwen3AsrSpeechToText';

@@ -35,6 +35,7 @@ import {
   createStyleTransfer,
   createSupertonicTextToSpeech,
   createTextEmbedder,
+  createVersorTranslator,
   createWhisperSpeechToText,
   createQwen3AsrSpeechToText,
   createResourceScope,
@@ -47,6 +48,8 @@ import {
   type LLMTranslatorModel,
   type MarianTranslator,
   type MarianTranslatorModel,
+  type VersorTranslator,
+  type VersorTranslatorModel,
   FSMN_VAD_SAMPLE_RATE_HZ,
   WHISPER_SAMPLE_RATE_HZ,
 } from 'react-native-executorch';
@@ -732,6 +735,19 @@ const marianTranslation: Driver<MarianInstance> = {
   }),
 };
 
+/** versorMT: one model for every pair, timed on English to German on the worklet. */
+const versorTranslation: Driver<VersorTranslator> = {
+  create: (config: VersorTranslatorModel) => createVersorTranslator(config),
+  run: ({ translateWorklet }) => {
+    const text = TRANSLATION_TEXT.en!;
+    return () => {
+      'worklet';
+      return translateWorklet(text, { sourceLanguage: 'en', targetLanguage: 'de' }).length;
+    };
+  },
+  note: 'English to German; the output length decides the decode count.',
+};
+
 /** EuroLLM and Hy-MT2: one model for many pairs, timed on English to German. */
 const llmTranslation: Driver<LLMTranslator> = {
   create: (config: LLMTranslatorModel) => createLLMTranslator(config),
@@ -774,7 +790,7 @@ const BY_TASK: Readonly<Record<string, Driver>> = {
 /**
  * Tasks whose models are driven by different factories, keyed by the first
  * segment of the model path: Kokoro and Supertonic (text-to-speech), Whisper
- * and Qwen3-ASR (speech-to-text), and Opus-MT and the LLM translators
+ * and Qwen3-ASR (speech-to-text), and Opus-MT, versorMT and the LLM translators
  * (translation), share a registry category but not an API.
  */
 const BY_TASK_AND_MODEL: Readonly<Record<string, Readonly<Record<string, Driver>>>> = {
@@ -787,6 +803,7 @@ const BY_TASK_AND_MODEL: Readonly<Record<string, Readonly<Record<string, Driver>
     OPUS_MT_ES_EN: marianTranslation,
     OPUS_MT_EN_FR: marianTranslation,
     OPUS_MT_FR_EN: marianTranslation,
+    VERSORMT_EU10: versorTranslation,
     EUROLLM_1_7B: llmTranslation,
     HY_MT2_1_8B: llmTranslation,
   },
