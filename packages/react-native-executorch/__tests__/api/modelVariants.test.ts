@@ -333,6 +333,21 @@ describe('variant selection rules', () => {
     ).toBe('XNNPACK_8DA4W');
   });
 
+  it('selects Gemma vision backends based on the device and linked runtimes', () => {
+    const gemma = (device: Parameters<typeof registryFor>[0]): Node =>
+      (registryFor(device).gemmaEmbeddings as Node).EMBEDDINGGEMMA_2 as Node;
+
+    expect(defaultKeyOf(gemma({ os: 'ios' }))).toBe('MLX_COREML_INT8');
+    expect(defaultKeyOf(gemma({ os: 'ios', backends: ['MLXBackend', 'XnnpackBackend'] }))).toBe(
+      'MLX_XNNPACK_INT8'
+    );
+    expect(defaultKeyOf(gemma({ os: 'ios', backends: ['CoreMLBackend', 'XnnpackBackend'] }))).toBe(
+      'XNNPACK_8DA4W'
+    );
+    expect(defaultKeyOf(gemma({ os: 'ios', isEmulator: true }))).toBe('XNNPACK_8DA4W');
+    expect(defaultKeyOf(gemma({ os: 'android' }))).toBe('XNNPACK_8DA4W');
+  });
+
   it('applies a pin only on the platform it names', () => {
     // The same group pins MLX for iOS only; Android resolves by its own order.
     expect(defaultKeyOf(distiluse(registryFor({ os: 'android' })))).toBe('VULKAN_FP16');
@@ -431,6 +446,7 @@ describe('feature map', () => {
     llm: 'llm',
     textEmbeddings: 'textEmbeddings',
     colbertEmbeddings: 'textEmbeddings',
+    gemmaEmbeddings: 'gemmaEmbeddings',
     privacyFilter: 'privacyFilter',
     translation: 'translation',
     imageEmbeddings: 'imageEmbeddings',
