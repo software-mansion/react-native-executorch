@@ -48,6 +48,8 @@ export const LIMITS = {
   labelAgreement: 0.9,
   /** Lowest chrF between OCR text and its baseline. */
   ocrDrift: 80,
+  /** A word OCR must read in the photo: the name tag on her uniform. */
+  ocrWord: 'hopper',
   /** Lowest PSNR of a 16x16 thumbnail against the baseline, in dB. */
   psnr: 25,
   /** Lowest Pearson correlation of a pooled depth map. */
@@ -373,8 +375,9 @@ export function score(q, base) {
       break;
     }
     case 'texts': {
-      if (!drift) break;
       const now = q.texts.join(' ').trim();
+      check(now.toLowerCase().includes(LIMITS.ocrWord), `reads "${now}"`);
+      if (!drift) break;
       const was = base.texts.join(' ').trim();
       // chrF of two empty strings is 0, but no text twice is no change.
       if (!now && !was) {

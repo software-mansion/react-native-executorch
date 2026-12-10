@@ -73,9 +73,14 @@ test('score fails a collapsed instance mask under an unchanged box', () => {
   assert.ok(score(collapsed, base).some((f) => f.level === 'fail'));
 });
 
-test('score treats two empty OCR outputs as unchanged', () => {
+test('score fails OCR that misses the name tag, not drift between two empty runs', () => {
   const empty = { v: 1, kind: 'texts', texts: [] };
-  assert.ok(score(empty, empty).every((f) => f.level === 'ok'));
+  assert.deepEqual(
+    score(empty, empty).map((f) => f.level),
+    ['fail', 'ok']
+  );
+  const read = { v: 1, kind: 'texts', texts: ['***', 'COMO HOPPER'] };
+  assert.ok(score(read, read).every((f) => f.level === 'ok'));
 });
 
 test('compareRuns fails a baseline case the candidate did not score', () => {
