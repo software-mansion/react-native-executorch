@@ -1,6 +1,6 @@
 ---
 title: EmbeddingGemma 2
-slug: /extensions/gemma-embeddings
+slug: /extensions/natural-language/gemma-embeddings
 description: 'Create on-device multimodal embeddings from text, images, and audio with EmbeddingGemma 2 and React Native ExecuTorch.'
 ---
 
