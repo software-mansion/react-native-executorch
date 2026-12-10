@@ -14,23 +14,13 @@ import {
 } from '../../cv/utils/imagePreprocessor';
 import { loadTokenizer, type Tokenizer } from '../tokenizer';
 
-const PATCH_SIZE = 16;
-const SIDE_MULTIPLE = 3 * PATCH_SIZE; // Vision pools each 3×3 group of patches.
-const PIXEL_BUDGET = 630 * PATCH_SIZE ** 2; // The export has 630 patch slots.
-const RGB_ELEMENTS = PIXEL_BUDGET * 3;
-const IMAGE_OPTIONS: ImagePreprocessorOptions = {
-  resizeMode: 'stretch',
-  interpolation: 'cubic',
-  normalizeOpts: { alpha: 1 / 255, beta: 0 },
-};
-
-const MAX_SEQUENCE_LENGTH = 1024;
-const L = RangeDim(2, MAX_SEQUENCE_LENGTH);
 const HIDDEN_SIZE = 512;
 const EMBEDDING_SIZE = 768;
+const MAX_SEQUENCE_LENGTH = 1024;
+const L = RangeDim(2, MAX_SEQUENCE_LENGTH);
 
-const MAX_SAMPLES = 179360; // The audio frontend holds 1,120 mel frames.
 const MIN_SAMPLES = 161; // Shortest PCM input that produces one valid frame.
+const MAX_SAMPLES = 179360; // The audio frontend holds 1,120 mel frames.
 
 const IMAGE_TOKEN_ID = 258880;
 const AUDIO_TOKEN_ID = 258881;
@@ -38,6 +28,17 @@ const VIDEO_TOKEN_ID = 258884; // Reserved by the tokenizer and rejected by this
 
 const VISION_INPUT = [f32(1, 630, 768), i64(1, 630, 2)];
 const AUDIO_INPUT = [f32(1, 1120, 128), i32(1, 1120)];
+
+const PATCH_SIZE = 16;
+const PIXEL_BUDGET = 630 * PATCH_SIZE ** 2; // The export has 630 patch slots.
+const SIDE_MULTIPLE = 3 * PATCH_SIZE; // Vision pools each 3×3 group of patches.
+const RGB_ELEMENTS = PIXEL_BUDGET * 3;
+
+const IMAGE_OPTIONS: ImagePreprocessorOptions = {
+  resizeMode: 'stretch',
+  interpolation: 'cubic',
+  normalizeOpts: { alpha: 1 / 255, beta: 0 },
+};
 
 export const GEMMA_EMBEDDING_SPEC = {
   ...method(
@@ -235,6 +236,7 @@ export async function createGemmaEmbedder(
     const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath));
 
     validateSpec(model.schema, { fused: GEMMA_EMBEDDING_SPEC });
+
     const tokenizer = scope.track(await wrapAsync(loadTokenizer, runtime)(tokenizerPath));
     const bos = BigInt(tokenizer.tokenToId('<bos>'));
     const eos = BigInt(tokenizer.tokenToId('<eos>'));
@@ -291,13 +293,11 @@ export async function createGemmaEmbedder(
           case 'text':
             text += part.text;
             break;
+
           case 'image': {
             const { targetHeight, targetWidth } = getImageSize(part.image.width, part.image.height);
-            const preprocessor = createImagePreprocessor(IMAGE_OPTIONS, [
-              3,
-              targetHeight,
-              targetWidth,
-            ]);
+            const targetShape = [3, targetHeight, targetWidth];
+            const preprocessor = createImagePreprocessor(IMAGE_OPTIONS, targetShape);
 
             try {
               const tImage = preprocessor.process(part.image);
@@ -308,6 +308,7 @@ export async function createGemmaEmbedder(
             } finally {
               preprocessor.dispose();
             }
+
             model.execute('preprocess_vision', [tPixels, tImageSize], [tPatches, tPositions]);
             model.execute('encode_vision', [tPatches, tPositions], [tVisionFeatures, tVisionMask]);
 
@@ -316,6 +317,7 @@ export async function createGemmaEmbedder(
             text += '<|image>' + '<|image|>'.repeat(encoded.rows.length / HIDDEN_SIZE) + '<image|>';
             break;
           }
+
           case 'audio': {
             const { samples } = part;
             if (samples.length < MIN_SAMPLES || samples.length > MAX_SAMPLES) {
@@ -329,6 +331,7 @@ export async function createGemmaEmbedder(
             pcm.set(samples);
             tPcm.setData(pcm);
             tSampleCount.setData(Int32Array.of(samples.length));
+
             model.execute('preprocess_audio', [tPcm, tSampleCount], [tMel, tAudioInputMask]);
             model.execute('encode_audio', [tMel, tAudioInputMask], [tAudioFeatures, tAudioMask]);
 
@@ -337,6 +340,7 @@ export async function createGemmaEmbedder(
             text += '<|audio>' + '<|audio|>'.repeat(encoded.rows.length / HIDDEN_SIZE) + '<audio|>';
             break;
           }
+
           default:
             throw RnExecuTorchError('INVALID_ARGUMENT', 'Unsupported Gemma prompt part.');
         }
@@ -346,21 +350,20 @@ export async function createGemmaEmbedder(
       const length = ids.length;
 
       const inputScope = createResourceScope();
-
       try {
         const inputTensors = [
-          // Backbone inputs: size the tensors to the expanded prompt.
-          tensor('int64', [1, length]), // tIds
-          tensor('int32', [1, length]), // tAttention
-          tensor('float32', [1, length, HIDDEN_SIZE]), // tAligned
+          tensor('int64', [1, length]),
+          tensor('int32', [1, length]),
+          tensor('float32', [1, length, HIDDEN_SIZE]),
         ] as const;
 
         inputTensors.forEach(inputScope.track);
 
         const [tIds, tAttention, tAligned] = inputTensors;
+
         tIds.setData(ids);
-        tAttention.setData(attention);
         tAligned.setData(aligned);
+        tAttention.setData(attention);
 
         model.execute('forward', [tIds, tAttention, tAligned], [tEmbedding]);
 
