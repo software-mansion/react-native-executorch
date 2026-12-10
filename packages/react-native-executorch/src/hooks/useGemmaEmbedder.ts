@@ -1,9 +1,10 @@
-import { useModel } from './useModel';
-import { useResourceDownload, type ResourceOptions } from './useResourceDownload';
 import {
   createGemmaEmbedder,
   type GemmaEmbedderModel,
 } from '../extensions/nlp/tasks/gemmaEmbedding';
+
+import { useModel } from './useModel';
+import { useResourceDownload, type ResourceOptions } from './useResourceDownload';
 
 /**
  * Loads a fused EmbeddingGemma 2 model for text, image, audio, or mixed prompts.

@@ -2,8 +2,9 @@ import {
   createGemmaEmbedder,
   GEMMA_EMBEDDING_SPEC,
 } from '../../src/extensions/nlp/tasks/gemmaEmbedding';
-import { fakeJsi } from '../support/fakeJsi';
+
 import type { FakeTensor } from '../support/fakeTensor';
+import { fakeJsi } from '../support/fakeJsi';
 import { exported, imageBuffer } from '../support/fixtures';
 import { tracked } from '../support/lifetime';
 

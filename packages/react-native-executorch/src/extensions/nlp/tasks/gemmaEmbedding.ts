@@ -6,12 +6,13 @@ import { loadModel, type ModelSource } from '../../../core/model';
 import { wrapAsync } from '../../../core/runtime';
 import { constraint, f32, i32, i64, method, RangeDim, validateSpec } from '../../../core/schema';
 import { tensor, type Tensor } from '../../../core/tensor';
+
 import type { ImageBuffer } from '../../cv/image';
-import { loadTokenizer, type Tokenizer } from '../tokenizer';
 import {
   createImagePreprocessor,
   type ImagePreprocessorOptions,
 } from '../../cv/utils/imagePreprocessor';
+import { loadTokenizer, type Tokenizer } from '../tokenizer';
 
 const PATCH_SIZE = 16;
 const SIDE_MULTIPLE = 3 * PATCH_SIZE; // Vision pools each 3×3 group of patches.
@@ -29,6 +30,7 @@ const HIDDEN_SIZE = 512;
 const EMBEDDING_SIZE = 768;
 const MAX_SAMPLES = 179360; // The audio frontend holds 1,120 mel frames.
 const MIN_SAMPLES = 161; // Shortest PCM input that produces one valid frame.
+
 const IMAGE_TOKEN_ID = 258880;
 const AUDIO_TOKEN_ID = 258881;
 const VIDEO_TOKEN_ID = 258884; // Reserved by the tokenizer and rejected by this task.

@@ -91,13 +91,13 @@ export * from './extensions/llm/tasks/llmChatSession';
 export * from './extensions/llm/tasks/llmTranslation';
 export * from './extensions/nlp/tasks/tokenization';
 export * from './extensions/nlp/tasks/textEmbedding';
+export * from './extensions/nlp/tasks/colbertEmbedding';
 export {
   createGemmaEmbedder,
   type GemmaEmbedder,
   type GemmaEmbedderModel,
   type GemmaEmbeddingPart,
 } from './extensions/nlp/tasks/gemmaEmbedding';
-export * from './extensions/nlp/tasks/colbertEmbedding';
 export * from './extensions/nlp/tasks/privacyFilter';
 export * from './extensions/nlp/tasks/marianTranslation';
 export * from './extensions/nlp/tasks/versorTranslation';
