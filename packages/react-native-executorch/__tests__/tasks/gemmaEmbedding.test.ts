@@ -2,7 +2,6 @@ import {
   createGemmaEmbedder,
   gemmaEmbeddingSpec,
 } from '../../src/extensions/nlp/tasks/gemmaEmbedding';
-import { createGemmaAudioPreprocessor } from '../../src/extensions/nlp/utils/gemmaEmbeddingAudio';
 import { fakeJsi } from '../support/fakeJsi';
 import type { FakeTensor } from '../support/fakeTensor';
 import { exported, imageBuffer } from '../support/fixtures';
@@ -51,13 +50,26 @@ describe('createGemmaEmbedder', () => {
       execute: (name, args, outputs) => {
         methods.push(name);
         const [features, valid] = outputs;
-        if (name === 'encode_vision') {
+        if (name === 'preprocess_vision') {
+          const [rgb, size] = args as [FakeTensor, FakeTensor];
+          expect(rgb.shape).toEqual([1, 483840]);
+          expect([size.getElement(0), size.getElement(1)]).toEqual([384, 384]);
+          valid!.setElement(2, 1);
+          valid!.setElement(2 * 629, -1);
+        } else if (name === 'encode_vision') {
           const [, positions] = args as [FakeTensor, FakeTensor];
           expect(positions.getElement(2)).toBe(1);
           expect(positions.getElement(2 * 629)).toBe(-1);
           features!.setElement(0, 0.125);
           features!.setElement(512, 0.25);
           valid!.setElement(1, 1);
+        } else if (name === 'preprocess_audio') {
+          const [pcm, count] = args as [FakeTensor, FakeTensor];
+          expect(pcm.shape).toEqual([1, 179360]);
+          expect(count.getElement(0)).toBe(320);
+          expect(pcm.getElement(0)).toBe(0.5);
+          features!.setElement(0, Math.log(0.001));
+          valid!.setElement(0, 1);
         } else if (name === 'encode_audio') {
           const [mel, mask] = args as [FakeTensor, FakeTensor];
           expect(mel.getElement(0)).toBeCloseTo(Math.log(0.001), 6);
@@ -79,9 +91,15 @@ describe('createGemmaEmbedder', () => {
       { kind: 'text', text: 'see ' },
       { kind: 'image', image: imageBuffer(48, 48) },
       { kind: 'text', text: ' and ' },
-      { kind: 'audio', samples: new Float32Array(320) },
+      { kind: 'audio', samples: new Float32Array(320).fill(0.5) },
     ]);
-    expect(methods).toEqual(['encode_vision', 'encode_audio', 'forward']);
+    expect(methods).toEqual([
+      'preprocess_vision',
+      'encode_vision',
+      'preprocess_audio',
+      'encode_audio',
+      'forward',
+    ]);
   });
 
   it('encodes sampled video frames with the vision method and video placeholders', async () => {
@@ -93,6 +111,7 @@ describe('createGemmaEmbedder', () => {
     fakeJsi.registerModel(modelPath, {
       schema: exported(gemmaEmbeddingSpec),
       execute: (name, args, outputs) => {
+        if (name === 'preprocess_vision') return;
         if (name === 'encode_vision') {
           frame++;
           outputs[0]!.setElement(0, frame);
@@ -121,18 +140,5 @@ describe('createGemmaEmbedder', () => {
     fakeJsi.registerModel(modelPath, { schema: exported(gemmaEmbeddingSpec) });
     await expect(createGemmaEmbedder(config)).rejects.toThrow();
     expect(fakeJsi.liveModels()).toEqual([]);
-  });
-});
-
-describe('Gemma audio frontend', () => {
-  it('matches the source log-mel transform for a cosine waveform', () => {
-    const samples = Float32Array.from(
-      { length: 960 },
-      (_, i) => 0.2 * Math.cos((2 * Math.PI * 440 * i) / 16000)
-    );
-    const { features, mask } = createGemmaAudioPreprocessor()(samples);
-    expect([...mask.slice(0, 7)]).toEqual([1, 1, 1, 1, 1, 0, 0]);
-    // Reference from Gemma4AudioFeatureExtractor in Transformers 5.20.
-    expect(features[128 + 23]).toBeCloseTo(1.99944178, 5);
   });
 });

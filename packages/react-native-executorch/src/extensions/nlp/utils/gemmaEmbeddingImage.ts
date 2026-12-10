@@ -1,78 +1,50 @@
 import { RnExecuTorchError } from '../../../core/error';
-import { createResourceScope } from '../../../core/lifetime';
-import { tensor } from '../../../core/tensor';
+import type { Tensor } from '../../../core/tensor';
 import type { ImageBuffer } from '../../cv/image';
-import { FORMAT_CHANNELS, FORMAT_CONVERSION, cvtColor, resize } from '../../cv/ops/image';
+import {
+  createImagePreprocessor,
+  type ImagePreprocessorOptions,
+} from '../../cv/utils/imagePreprocessor';
 
 const patchSize = 16;
 const sideMultiple = 3 * patchSize;
-const patchBudget = 630;
-export const GEMMA_PATCH_WIDTH = patchSize * patchSize * 3;
+const pixelBudget = 630 * patchSize ** 2;
+export const GEMMA_RGB_ELEMENTS = pixelBudget * 3;
+const imageOptions: ImagePreprocessorOptions = {
+  resizeMode: 'stretch',
+  interpolation: 'cubic',
+  normalizeOpts: { alpha: 1 / 255, beta: 0 },
+};
 
 /**
- * Resize to the vision encoder's patch budget and pack RGB patches in row-major order.
- * @param input Decoded image in HWC layout.
- * @returns Rescaled RGB patches and their padded coordinates.
+ * Resize within Gemma's patch budget and copy the RGB pixels into the PTE input.
+ * @param input Decoded image.
+ * @param tPixels Padded RGB input tensor.
+ * @param tSize Resized height and width input tensor.
  */
-export function prepareGemmaImage(input: ImageBuffer) {
+export function resizeGemmaImage(input: ImageBuffer, tPixels: Tensor, tSize: Tensor): void {
   'worklet';
-  const scope = createResourceScope();
+  const { width, height } = input;
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma image has invalid dimensions.');
+  }
+  const scale = Math.sqrt(pixelBudget / (width * height));
+  let targetWidth = Math.floor((scale * width) / sideMultiple) * sideMultiple;
+  let targetHeight = Math.floor((scale * height) / sideMultiple) * sideMultiple;
+  const maxSide = pixelBudget / sideMultiple;
+  if (targetWidth === 0) {
+    targetWidth = sideMultiple;
+    targetHeight = Math.min(Math.floor(height / width) * sideMultiple, maxSide);
+  } else if (targetHeight === 0) {
+    targetWidth = Math.min(Math.floor(width / height) * sideMultiple, maxSide);
+    targetHeight = sideMultiple;
+  }
+
+  const preprocessor = createImagePreprocessor(imageOptions, [3, targetHeight, targetWidth]);
   try {
-    const { width, height, format, data } = input;
-    const channels = FORMAT_CHANNELS[format];
-    if (
-      !Number.isInteger(width) ||
-      !Number.isInteger(height) ||
-      width < 1 ||
-      height < 1 ||
-      !channels ||
-      data.length !== width * height * channels
-    ) {
-      throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma image has invalid dimensions or data.');
-    }
-    const scale = Math.sqrt((patchBudget * patchSize ** 2) / (width * height));
-    let targetWidth = Math.floor((scale * width) / sideMultiple) * sideMultiple;
-    let targetHeight = Math.floor((scale * height) / sideMultiple) * sideMultiple;
-    const maxSide = (patchBudget / 9) * sideMultiple;
-    if (targetWidth === 0) {
-      targetWidth = sideMultiple;
-      targetHeight = Math.min(Math.floor(height / width) * sideMultiple, maxSide);
-    } else if (targetHeight === 0) {
-      targetWidth = Math.min(Math.floor(width / height) * sideMultiple, maxSide);
-      targetHeight = sideMultiple;
-    }
-
-    const tInput = scope.track(tensor('uint8', [height, width, channels], data));
-    const tResized = scope.track(tensor('uint8', [targetHeight, targetWidth, channels]));
-    resize(tInput, tResized, { mode: 'stretch', interpolation: 'cubic' });
-    const rgb = new Uint8Array(targetHeight * targetWidth * 3);
-    const conversion = FORMAT_CONVERSION[format].rgb;
-    if (conversion) {
-      const tRgb = scope.track(tensor('uint8', [targetHeight, targetWidth, 3]));
-      cvtColor(tResized, tRgb, conversion).getData(rgb);
-    } else {
-      tResized.getData(rgb);
-    }
-
-    const patches = new Float32Array(patchBudget * GEMMA_PATCH_WIDTH);
-    const positions = new BigInt64Array(patchBudget * 2);
-    positions.fill(-1n);
-    let patch = 0;
-    for (let y = 0; y < targetHeight / patchSize; y++) {
-      for (let x = 0; x < targetWidth / patchSize; x++, patch++) {
-        positions[2 * patch] = BigInt(x);
-        positions[2 * patch + 1] = BigInt(y);
-        for (let row = 0; row < patchSize; row++) {
-          const start = ((y * patchSize + row) * targetWidth + x * patchSize) * 3;
-          const destination = patch * GEMMA_PATCH_WIDTH + row * patchSize * 3;
-          for (let i = 0; i < patchSize * 3; i++) {
-            patches[destination + i] = rgb[start + i]! / 255;
-          }
-        }
-      }
-    }
-    return { patches, positions };
+    preprocessor.process(input).copyTo(tPixels);
+    tSize.setData(Int32Array.of(targetHeight, targetWidth));
   } finally {
-    scope.dispose();
+    preprocessor.dispose();
   }
 }
