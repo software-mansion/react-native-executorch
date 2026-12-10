@@ -25,9 +25,10 @@ const IMAGE_OPTIONS: ImagePreprocessorOptions = {
 };
 
 const MAX_SEQUENCE_LENGTH = 1024;
-const SEQUENCE = RangeDim(2, MAX_SEQUENCE_LENGTH);
+const L = RangeDim(2, MAX_SEQUENCE_LENGTH);
 const HIDDEN_SIZE = 512;
 const EMBEDDING_SIZE = 768;
+
 const MAX_SAMPLES = 179360; // The audio frontend holds 1,120 mel frames.
 const MIN_SAMPLES = 161; // Shortest PCM input that produces one valid frame.
 
@@ -41,7 +42,7 @@ const AUDIO_INPUT = [f32(1, 1120, 128), i32(1, 1120)];
 export const GEMMA_EMBEDDING_SPEC = {
   ...method(
     'forward',
-    [i64(1, SEQUENCE), i32(1, SEQUENCE), f32(1, SEQUENCE, HIDDEN_SIZE)],
+    [i64(1, L), i32(1, L), f32(1, L, HIDDEN_SIZE)],
     [f32(1, EMBEDDING_SIZE)],
     [
       constraint.equality(
