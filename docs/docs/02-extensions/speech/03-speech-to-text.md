@@ -178,19 +178,20 @@ The library provides ready-to-use Whisper models from the [Software Mansion Hugg
 | **Whisper Base**               | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhisperbase), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperenbase)   | 97.8 MB – 380.2 MB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages)          | Balanced accuracy and speed for general voice dictation.            |
 | **Whisper Small**              | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhispersmall), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperensmall) | 276.0 MB – 1.05 GB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages)          | High-capacity model for complex, noisy, or multi-speaker audio.     |
 | **Qwen3-ASR 0.6B**             | [`0.6B`](../../06-api-reference/variables/models.md#speechtotextqwen3_asr)                                                                                                | 707.7 MB – 808.1 MB | XNNPACK (CPU), Core ML + MLX (Apple)                          | [`QWEN3_ASR_LANGUAGES`](../../06-api-reference/variables/QWEN3_ASR_LANGUAGES.md) (30 languages)                 | Detects the language; pass `language` only to force one.            |
-| **Cohere Transcribe 2.0 nano** | [`nano`](https://huggingface.co/rasaboun/cohere-transcribe-2.0-nano-ExecuTorch)                                                                                           | 301.7 MB            | XNNPACK (CPU)                                                 | [`COHERE_TRANSCRIBE_LANGUAGES`](../../06-api-reference/variables/COHERE_TRANSCRIBE_LANGUAGES.md) (14 languages) | Set `language` when known; `transcriptMode: 'clean'` drops fillers. |
+| **Cohere Transcribe 2.0 nano** | [`nano`](https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch)                                                                                   | 321.8 MB            | XNNPACK (CPU)                                                 | [`COHERE_TRANSCRIBE_LANGUAGES`](../../06-api-reference/variables/COHERE_TRANSCRIBE_LANGUAGES.md) (14 languages) | Set `language` when known; `transcriptMode: 'clean'` drops fillers. |
 
 ### Cohere Transcribe
 
-[Cohere Transcribe 2.0 nano](https://huggingface.co/rasaboun/cohere-transcribe-2.0-nano-ExecuTorch) is not in the registry yet; point its config at the files directly:
+[Cohere Transcribe 2.0 nano](https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch) is not in the registry yet; point its config at the files directly:
 
 ```typescript
 import { createCohereTranscribeSpeechToText, download, models } from 'react-native-executorch';
 
-const BASE = 'https://huggingface.co/rasaboun/cohere-transcribe-2.0-nano-ExecuTorch/resolve/main';
+const BASE =
+  'https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch/resolve/v1.1.0-dev';
 const model = await download({
   name: 'cohere-transcribe',
-  modelPath: `${BASE}/cohere_transcribe_2_0_nano_xnnpack_8da4w_mixed.pte`,
+  modelPath: `${BASE}/xnnpack/cohere_transcribe_2_0_nano_xnnpack_8da4w_mixed.pte`,
   tokenizerPath: `${BASE}/tokenizer.json`,
   vadModel: models.voiceActivityDetection.FSMN_VAD.DEFAULT,
 });
