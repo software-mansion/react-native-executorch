@@ -101,7 +101,7 @@ React Native ExecuTorch requires:
 
 - **New Architecture** enabled
 - **React Native 0.83+** or **Expo SDK 55+** with [Development Builds](https://docs.expo.dev/develop/development-builds/introduction/) (**Expo Go is not supported** due to custom C++ native libraries)
-- **`react-native-worklets` 0.10 or newer** (`>=0.10.0 <0.14.0`)
+- **`react-native-worklets` 0.10 or newer** (`>=0.10.0 <0.15.0`)
 - **`react-native-blob-util` 1.1 or newer**; it needs React Native 0.84+. On
   React Native 0.83 / Expo SDK 55, pin both peers:
 
