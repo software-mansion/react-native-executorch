@@ -74,12 +74,6 @@ export type GemmaEmbedderModel = {
 
   /** Local path or remote URL of the matching Hugging Face tokenizer JSON. */
   readonly tokenizerPath: string;
-
-  /**
-   * Initialize all methods when loading the model. Defaults to true.
-   * File-backed models can set this to false to load methods on first use.
-   */
-  readonly eagerLoadMethods?: boolean;
 };
 
 /**
@@ -246,8 +240,8 @@ export async function createGemmaEmbedder(
   const dispose = scope.dispose;
 
   try {
-    const { modelPath, tokenizerPath, eagerLoadMethods = true } = config;
-    const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath, { eagerLoadMethods }));
+    const { modelPath, tokenizerPath } = config;
+    const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath));
 
     validateSpec(model.schema, { fused: gemmaEmbeddingSpec });
     const tokenizer = scope.track(await wrapAsync(loadTokenizer, runtime)(tokenizerPath));

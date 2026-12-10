@@ -31,5 +31,3 @@ With React, pass the same configuration to `useGemmaEmbedder` and call `embed` o
 - Images use the existing RGB, RGBA, BGR, BGRA, or grayscale `ImageBuffer` format.
 - Audio uses decoded mono 16 kHz PCM in a `Float32Array`, with samples in `[-1, 1]`. Each audio part can hold up to about 11.2 seconds.
 - The prompt can use up to 1,024 tokens, including inserted media tokens. Longer prompts raise `INVALID_ARGUMENT`.
-
-Set `eagerLoadMethods: false` for a file-backed model to initialize each method on first use. Eager loading is the default.
