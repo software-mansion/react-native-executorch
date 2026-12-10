@@ -8,7 +8,20 @@ import { constraint, f32, i32, i64, method, RangeDim, validateSpec } from '../..
 import { tensor, type Tensor } from '../../../core/tensor';
 import type { ImageBuffer } from '../../cv/image';
 import { loadTokenizer, type Tokenizer } from '../tokenizer';
-import { GEMMA_RGB_ELEMENTS, resizeGemmaImage } from '../utils/gemmaEmbeddingImage';
+import {
+  createImagePreprocessor,
+  type ImagePreprocessorOptions,
+} from '../../cv/utils/imagePreprocessor';
+
+const patchSize = 16;
+const sideMultiple = 3 * patchSize;
+const pixelBudget = 630 * patchSize ** 2;
+const rgbElements = pixelBudget * 3;
+const imageOptions: ImagePreprocessorOptions = {
+  resizeMode: 'stretch',
+  interpolation: 'cubic',
+  normalizeOpts: { alpha: 1 / 255, beta: 0 },
+};
 
 const sequence = RangeDim(2, 1024);
 const hiddenSize = 512;
@@ -35,7 +48,7 @@ export const gemmaEmbeddingSpec = {
       ),
     ]
   ),
-  ...method('preprocess_vision', [f32(1, GEMMA_RGB_ELEMENTS), i32(2)], visionInput),
+  ...method('preprocess_vision', [f32(1, rgbElements), i32(2)], visionInput),
   ...method('preprocess_audio', [f32(1, maxSamples), i32(1)], audioInput),
   ...method('encode_vision', visionInput, [f32(1, 70, hiddenSize), i32(1, 70)]),
   ...method('encode_audio', audioInput, [f32(1, 280, hiddenSize), i32(1, 280)]),
@@ -176,6 +189,27 @@ function prepareBackboneInputs(
   return { ids, attention, aligned };
 }
 
+function getImageSize(width: number, height: number) {
+  'worklet';
+
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
+    throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma image has invalid dimensions.');
+  }
+  const scale = Math.sqrt(pixelBudget / (width * height));
+  let targetWidth = Math.floor((scale * width) / sideMultiple) * sideMultiple;
+  let targetHeight = Math.floor((scale * height) / sideMultiple) * sideMultiple;
+  const maxSide = pixelBudget / sideMultiple;
+  if (targetWidth === 0) {
+    targetWidth = sideMultiple;
+    targetHeight = Math.min(Math.floor(height / width) * sideMultiple, maxSide);
+  } else if (targetHeight === 0) {
+    targetWidth = Math.min(Math.floor(width / height) * sideMultiple, maxSide);
+    targetHeight = sideMultiple;
+  }
+
+  return { targetHeight, targetWidth };
+}
+
 function copyAudioInput(samples: Float32Array, tPcm: Tensor, tSampleCount: Tensor): void {
   'worklet';
 
@@ -221,19 +255,21 @@ export async function createGemmaEmbedder(
     const eos = BigInt(tokenizer.tokenToId('<eos>'));
 
     const tensors = [
-      tensor('float32', [1, GEMMA_RGB_ELEMENTS]),
-      tensor('int32', [2]),
-      tensor('float32', [1, 630, 768]),
-      tensor('int64', [1, 630, 2]),
-      tensor('float32', [1, 70, hiddenSize]),
-      tensor('int32', [1, 70]),
-      tensor('float32', [1, maxSamples]),
-      tensor('int32', [1]),
-      tensor('float32', [1, 1120, 128]),
-      tensor('int32', [1, 1120]),
-      tensor('float32', [1, 280, hiddenSize]),
-      tensor('int32', [1, 280]),
-      tensor('float32', [1, embeddingSize]),
+      tensor('float32', [1, rgbElements]), // tPixels
+      tensor('int32', [2]), // tImageSize
+      tensor('float32', [1, 630, 768]), // tPatches
+      tensor('int64', [1, 630, 2]), // tPositions
+      tensor('float32', [1, 70, hiddenSize]), // tVisionFeatures
+      tensor('int32', [1, 70]), // tVisionMask
+
+      tensor('float32', [1, maxSamples]), // tPcm
+      tensor('int32', [1]), // tSampleCount
+      tensor('float32', [1, 1120, 128]), // tMel
+      tensor('int32', [1, 1120]), // tAudioInputMask
+      tensor('float32', [1, 280, hiddenSize]), // tAudioFeatures
+      tensor('int32', [1, 280]), // tAudioMask
+
+      tensor('float32', [1, embeddingSize]), // tEmbedding
     ] as const;
 
     tensors.forEach(scope.track);
@@ -268,7 +304,22 @@ export async function createGemmaEmbedder(
             text += part.text;
             break;
           case 'image': {
-            resizeGemmaImage(part.image, tPixels, tImageSize);
+            const { targetHeight, targetWidth } = getImageSize(part.image.width, part.image.height);
+            const preprocessor = createImagePreprocessor(imageOptions, [
+              3,
+              targetHeight,
+              targetWidth,
+            ]);
+
+            try {
+              const tImage = preprocessor.process(part.image);
+              const pixels = new Float32Array(tPixels.numel);
+              tImage.getData(pixels.subarray(0, tImage.numel));
+              tPixels.setData(pixels);
+              tImageSize.setData(Int32Array.of(targetHeight, targetWidth));
+            } finally {
+              preprocessor.dispose();
+            }
             model.execute('preprocess_vision', [tPixels, tImageSize], [tPatches, tPositions]);
             model.execute('encode_vision', [tPatches, tPositions], [tVisionFeatures, tVisionMask]);
 
@@ -299,9 +350,9 @@ export async function createGemmaEmbedder(
 
       try {
         const inputTensors = [
-          tensor('int64', [1, length]),
-          tensor('int32', [1, length]),
-          tensor('float32', [1, length, hiddenSize]),
+          tensor('int64', [1, length]), // tIds
+          tensor('int32', [1, length]), // tAttention
+          tensor('float32', [1, length, hiddenSize]), // tAligned
         ] as const;
 
         inputTensors.forEach(inputScope.track);
