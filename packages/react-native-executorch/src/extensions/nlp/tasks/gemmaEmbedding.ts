@@ -148,13 +148,10 @@ function copyAudioInput(samples: Float32Array, tPcm: Tensor, tSampleCount: Tenso
       `Gemma audio requires ${minSamples} to ${maxSamples} samples of mono 16 kHz PCM.`
     );
   }
-  const tSamples = tensor('float32', [samples.length], samples);
-  try {
-    tSamples.copyTo(tPcm);
-    tSampleCount.setData(Int32Array.of(samples.length));
-  } finally {
-    tSamples.dispose();
-  }
+  const pcm = new Float32Array(tPcm.numel);
+  pcm.set(samples);
+  tPcm.setData(pcm);
+  tSampleCount.setData(Int32Array.of(samples.length));
 }
 
 /**

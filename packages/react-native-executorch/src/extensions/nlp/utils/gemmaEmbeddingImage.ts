@@ -42,7 +42,10 @@ export function resizeGemmaImage(input: ImageBuffer, tPixels: Tensor, tSize: Ten
 
   const preprocessor = createImagePreprocessor(imageOptions, [3, targetHeight, targetWidth]);
   try {
-    preprocessor.process(input).copyTo(tPixels);
+    const tImage = preprocessor.process(input);
+    const pixels = new Float32Array(tPixels.numel);
+    tImage.getData(pixels.subarray(0, tImage.numel));
+    tPixels.setData(pixels);
     tSize.setData(Int32Array.of(targetHeight, targetWidth));
   } finally {
     preprocessor.dispose();
