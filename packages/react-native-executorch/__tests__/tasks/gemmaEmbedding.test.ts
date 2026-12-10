@@ -42,8 +42,8 @@ describe('createGemmaEmbedder', () => {
 
   it('inserts valid vision and audio rows at the matching token positions', async () => {
     register((input) => {
-      expect(input).toBe('see <|image><|image|><image|> and <|audio><|audio|><audio|>');
-      return [10, 255999, 258880, 258882, 11, 256000, 258881, 258883];
+      expect(input).toBe('see <|image><|image|><|image|><image|> and <|audio><|audio|><audio|>');
+      return [10, 255999, 258880, 258880, 258882, 11, 256000, 258881, 258883];
     });
     const methods: string[] = [];
     fakeJsi.registerModel(modelPath, {
@@ -63,7 +63,9 @@ describe('createGemmaEmbedder', () => {
           expect(positions.getElement(2 * 629)).toBe(-1);
           features!.setElement(0, 0.125);
           features!.setElement(512, 0.25);
+          features!.setElement(3 * 512, 0.375);
           valid!.setElement(1, 1);
+          valid!.setElement(3, 1);
         } else if (name === 'preprocess_audio') {
           const [pcm, count] = args as [FakeTensor, FakeTensor];
           expect(pcm.shape).toEqual([1, 179360]);
@@ -82,8 +84,9 @@ describe('createGemmaEmbedder', () => {
           const media = args[2] as FakeTensor;
           expect(media.getElement(2 * 512)).toBe(0);
           expect(media.getElement(3 * 512)).toBe(0.25);
-          expect(media.getElement(6 * 512)).toBe(0);
-          expect(media.getElement(7 * 512)).toBe(0.5);
+          expect(media.getElement(4 * 512)).toBe(0.375);
+          expect(media.getElement(7 * 512)).toBe(0);
+          expect(media.getElement(8 * 512)).toBe(0.5);
         }
       },
     });

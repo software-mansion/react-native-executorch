@@ -12,7 +12,7 @@ import {
   createImagePreprocessor,
   type ImagePreprocessorOptions,
 } from '../../cv/utils/imagePreprocessor';
-import { loadTokenizer, type Tokenizer } from '../tokenizer';
+import { loadTokenizer } from '../tokenizer';
 
 const HIDDEN_SIZE = 512;
 const EMBEDDING_SIZE = 768;
@@ -135,19 +135,16 @@ function readMediaFeatures(token: number, tFeatures: Tensor, tMask: Tensor): Med
   return { token, rows: features.subarray(0, length) };
 }
 
-// Tokenize the prompt and align media features with their placeholder tokens.
+// Add BOS and EOS, and place the media rows at their placeholder positions.
 function prepareBackboneInputs(
-  tokenizer: Tokenizer,
-  text: string,
+  tokens: Int32Array,
   media: readonly MediaFeatures[],
   bos: bigint,
   eos: bigint
 ) {
   'worklet';
 
-  const tokens = tokenizer.encode(text);
   const length = tokens.length + 2;
-
   if (length > MAX_SEQUENCE_LENGTH) {
     throw RnExecuTorchError(
       'INVALID_ARGUMENT',
@@ -155,31 +152,35 @@ function prepareBackboneInputs(
     );
   }
 
-  const ids = new BigInt64Array(length);
-  ids[0] = bos;
-  ids[length - 1] = eos;
-  const attention = new Int32Array(length).fill(1);
-  const aligned = new Float32Array(length * HIDDEN_SIZE);
+  const tokenIds = new BigInt64Array(length);
+  tokenIds[0] = bos;
+  tokenIds[length - 1] = eos;
 
+  const mediaEmbeddings = new Float32Array(length * HIDDEN_SIZE);
   let mediaIndex = 0;
-  let row = 0;
-  for (let i = 0; i < tokens.length; i++) {
-    const token = tokens[i]!;
-    ids[i + 1] = BigInt(token);
+  let featureOffset = 0;
+  for (const [index, token] of tokens.entries()) {
+    const position = index + 1;
+    tokenIds[position] = BigInt(token);
+
     if (token === VIDEO_TOKEN_ID) {
       throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma prompts do not support video.');
     }
-    if (token !== IMAGE_TOKEN_ID && token !== AUDIO_TOKEN_ID) continue;
+    if (token !== IMAGE_TOKEN_ID && token !== AUDIO_TOKEN_ID) {
+      continue;
+    }
 
     const item = media[mediaIndex];
     if (!item || item.token !== token) {
       throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma media token has no matching prompt part.');
     }
-    aligned.set(item.rows.subarray(row, row + HIDDEN_SIZE), (i + 1) * HIDDEN_SIZE);
-    row += HIDDEN_SIZE;
-    if (row === item.rows.length) {
-      row = 0;
+
+    const nextOffset = featureOffset + HIDDEN_SIZE;
+    mediaEmbeddings.set(item.rows.subarray(featureOffset, nextOffset), position * HIDDEN_SIZE);
+    featureOffset = nextOffset;
+    if (featureOffset === item.rows.length) {
       mediaIndex++;
+      featureOffset = 0;
     }
   }
 
@@ -187,7 +188,9 @@ function prepareBackboneInputs(
     throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma prompt has missing media tokens.');
   }
 
-  return { ids, attention, aligned };
+  // The backbone receives an unpadded sequence, so every position is active.
+  const attentionMask = new Int32Array(length).fill(1);
+  return { tokenIds, attentionMask, mediaEmbeddings };
 }
 
 // Fit the image to the patch budget and align its sides for vision pooling.
@@ -197,10 +200,13 @@ function getImageSize(width: number, height: number) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma image has invalid dimensions.');
   }
+
   const scale = Math.sqrt(PIXEL_BUDGET / (width * height));
+  const maxSide = PIXEL_BUDGET / SIDE_MULTIPLE;
+
   let targetWidth = Math.floor((scale * width) / SIDE_MULTIPLE) * SIDE_MULTIPLE;
   let targetHeight = Math.floor((scale * height) / SIDE_MULTIPLE) * SIDE_MULTIPLE;
-  const maxSide = PIXEL_BUDGET / SIDE_MULTIPLE;
+
   if (targetWidth === 0) {
     targetWidth = SIDE_MULTIPLE;
     targetHeight = Math.min(Math.floor(height / width) * SIDE_MULTIPLE, maxSide);
@@ -346,8 +352,10 @@ export async function createGemmaEmbedder(
         }
       }
 
-      const { ids, attention, aligned } = prepareBackboneInputs(tokenizer, text, media, bos, eos);
-      const length = ids.length;
+      const tokens = tokenizer.encode(text);
+      const inputs = prepareBackboneInputs(tokens, media, bos, eos);
+      const { tokenIds, attentionMask, mediaEmbeddings } = inputs;
+      const length = tokenIds.length;
 
       const inputScope = createResourceScope();
       try {
@@ -359,13 +367,13 @@ export async function createGemmaEmbedder(
 
         inputTensors.forEach(inputScope.track);
 
-        const [tIds, tAttention, tAligned] = inputTensors;
+        const [tTokenIds, tAttentionMask, tMediaEmbeddings] = inputTensors;
 
-        tIds.setData(ids);
-        tAligned.setData(aligned);
-        tAttention.setData(attention);
+        tTokenIds.setData(tokenIds);
+        tAttentionMask.setData(attentionMask);
+        tMediaEmbeddings.setData(mediaEmbeddings);
 
-        model.execute('forward', [tIds, tAttention, tAligned], [tEmbedding]);
+        model.execute('forward', [tTokenIds, tAttentionMask, tMediaEmbeddings], [tEmbedding]);
 
         return tEmbedding.getData(new Float32Array(EMBEDDING_SIZE));
       } finally {
