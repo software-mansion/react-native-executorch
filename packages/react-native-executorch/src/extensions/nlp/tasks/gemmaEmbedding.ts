@@ -211,23 +211,6 @@ function getImageSize(width: number, height: number) {
   return { targetHeight, targetWidth };
 }
 
-// Zero-pad PCM to the input tensor size and store the original sample count.
-function copyAudioInput(samples: Float32Array, tPcm: Tensor, tSampleCount: Tensor): void {
-  'worklet';
-
-  if (samples.length < MIN_SAMPLES || samples.length > MAX_SAMPLES) {
-    throw RnExecuTorchError(
-      'INVALID_ARGUMENT',
-      `Gemma audio requires ${MIN_SAMPLES} to ${MAX_SAMPLES} samples of mono 16 kHz PCM.`
-    );
-  }
-
-  const pcm = new Float32Array(tPcm.numel);
-  pcm.set(samples);
-  tPcm.setData(pcm);
-  tSampleCount.setData(Int32Array.of(samples.length));
-}
-
 /**
  * Creates an EmbeddingGemma 2 runner for text, images, audio, and mixed prompts.
  *
@@ -334,7 +317,18 @@ export async function createGemmaEmbedder(
             break;
           }
           case 'audio': {
-            copyAudioInput(part.samples, tPcm, tSampleCount);
+            const { samples } = part;
+            if (samples.length < MIN_SAMPLES || samples.length > MAX_SAMPLES) {
+              throw RnExecuTorchError(
+                'INVALID_ARGUMENT',
+                `Gemma audio requires ${MIN_SAMPLES} to ${MAX_SAMPLES} samples of mono 16 kHz PCM.`
+              );
+            }
+
+            const pcm = new Float32Array(tPcm.numel);
+            pcm.set(samples);
+            tPcm.setData(pcm);
+            tSampleCount.setData(Int32Array.of(samples.length));
             model.execute('preprocess_audio', [tPcm, tSampleCount], [tMel, tAudioInputMask]);
             model.execute('encode_audio', [tMel, tAudioInputMask], [tAudioFeatures, tAudioMask]);
 
