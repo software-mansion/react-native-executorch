@@ -15,6 +15,7 @@ import {
 export function useGemmaEmbedder(config: GemmaEmbedderModel, options?: ResourceOptions) {
   const { resource, downloadProgress, downloadError } = useResourceDownload(config, options);
   const { model, error } = useModel(createGemmaEmbedder, resource);
+
   return {
     isReady: !!model,
     error: downloadError || error,

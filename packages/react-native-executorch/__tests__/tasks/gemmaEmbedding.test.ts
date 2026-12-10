@@ -102,31 +102,13 @@ describe('createGemmaEmbedder', () => {
     ]);
   });
 
-  it('encodes sampled video frames with the vision method and video placeholders', async () => {
-    register((input) => {
-      expect(input).toBe('<|image><|video|><image|><|image><|video|><image|>');
-      return [255999, 258884, 258882, 255999, 258884, 258882];
-    });
-    let frame = 0;
-    fakeJsi.registerModel(modelPath, {
-      schema: exported(gemmaEmbeddingSpec),
-      execute: (name, args, outputs) => {
-        if (name === 'preprocess_vision') return;
-        if (name === 'encode_vision') {
-          frame++;
-          outputs[0]!.setElement(0, frame);
-          outputs[1]!.setElement(0, 1);
-          return;
-        }
-        expect(name).toBe('forward');
-        const media = args[2] as FakeTensor;
-        expect(media.getElement(2 * 512)).toBe(1);
-        expect(media.getElement(5 * 512)).toBe(2);
-      },
-    });
+  it('rejects a video placeholder in a text prompt', async () => {
+    register(() => [258884]);
+    fakeJsi.registerModel(modelPath, { schema: exported(gemmaEmbeddingSpec) });
+
     const runner = tracked(await createGemmaEmbedder(config));
-    await runner.embed([{ kind: 'video', frames: [imageBuffer(48, 48), imageBuffer(48, 48)] }]);
-    expect(frame).toBe(2);
+
+    await expect(runner.embed('<|video|>')).rejects.toThrow(/do not support video/);
   });
 
   it('rejects a prompt that exceeds the exported sequence range', async () => {
