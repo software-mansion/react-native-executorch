@@ -1,7 +1,5 @@
-import {
-  createGemmaEmbedder,
-  GEMMA_EMBEDDING_SPEC,
-} from '../../src/extensions/nlp/tasks/gemmaEmbedding';
+import { createGemmaEmbedder } from '../../src/extensions/nlp/tasks/gemmaEmbedding';
+import { GEMMA_EMBEDDING_SPEC } from '../../src/extensions/nlp/tasks/gemmaEmbeddingSpec';
 
 import type { FakeTensor } from '../support/fakeTensor';
 import { fakeJsi } from '../support/fakeJsi';
