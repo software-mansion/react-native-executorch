@@ -208,7 +208,7 @@ Give the runner the word timestamp head's tokenizer (`alignment_tokenizer/tokeni
 ```typescript
 const stt = await createCohereTranscribeSpeechToText({
   ...model,
-  alignmentTokenizerPath: `${BASE}/alignment_tokenizer.json`,
+  alignmentTokenizerPath: await download(`${BASE}/alignment_tokenizer.json`),
 });
 const { text, words } = await stt.transcribeWithTimestamps(audioData, { language: 'en' });
 // words: [{ text: 'Hello', start: 0.32, end: 0.61 }, ...]
