@@ -30,7 +30,7 @@ import {
 } from '../utils/wordAlignment';
 
 export type { TimedWord } from '../utils/wordAlignment';
-import { isRnExecuTorchError, RnExecuTorchError } from '../../../core/error';
+import { RnExecuTorchError } from '../../../core/error';
 import { createResourceScope } from '../../../core/lifetime';
 
 /**
@@ -403,19 +403,7 @@ export async function createCohereTranscribeSpeechToText(
         generated.push(next);
         if (onToken) {
           pending.push(next);
-          let text: string | undefined;
-          try {
-            text = decodeStreamed(tokenizer, previous, Int32Array.from(pending), true);
-          } catch (error) {
-            // shortcut: pytorch/tokenizers' `Strip` decoder throws this, where
-            // tryDecode should return undefined, on a byte-fallback token that
-            // ends mid-character (`<0xE9>` of 鏡); wait for the rest. Drop once
-            // the native tokenizer returns undefined there.
-            if (!isRnExecuTorchError(error, 'UNKNOWN') || error.message !== 'invalid character') {
-              throw error;
-            }
-            text = undefined;
-          }
+          const text = decodeStreamed(tokenizer, previous, Int32Array.from(pending), true);
           if (text !== undefined) {
             if (text) scheduleOnRN(onToken, text);
             previous = Int32Array.from(pending);
