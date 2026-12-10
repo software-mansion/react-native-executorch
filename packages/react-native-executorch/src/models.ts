@@ -213,6 +213,7 @@ function family<V extends Record<string, { readonly DEFAULT: unknown }>>(
 
 const BASE_URL = 'https://huggingface.co/software-mansion';
 const VERSION_TAG = 'resolve/v1.0.0';
+const NEXT_VERSION_TAG = 'resolve/v1.1.0';
 // LFM3, Gemma 4 E2B omni and Reverb resolve through v0.11.1: their HF v1.0.0 tag
 // still holds the ExecuTorch 1.4.1 exports that apps on RNE 0.11 link to.
 // They move to the 1.1.0 tag with every other model (#1682).
@@ -2179,7 +2180,7 @@ const PRIVACY_FILTER_NEMOTRON_MLX_INT8: PrivacyFilterModel<PrivacyFilterNemotron
 // =============================================================================
 // EmbeddingGemma
 // =============================================================================
-const EMBEDDINGGEMMA_2_BASE_URL = `${BASE_URL}/embeddinggemma-2-ExecuTorch/resolve/v1.1.0`;
+const EMBEDDINGGEMMA_2_BASE_URL = `${BASE_URL}/embeddinggemma-2-ExecuTorch/${NEXT_VERSION_TAG}`;
 const EMBEDDINGGEMMA_2_TOKENIZER = `${EMBEDDINGGEMMA_2_BASE_URL}/tokenizer.json`;
 const EMBEDDINGGEMMA_2_XNNPACK_8DA4W: GemmaEmbedderModel = {
   modelPath: `${EMBEDDINGGEMMA_2_BASE_URL}/xnnpack/embeddinggemma_2_xnnpack_8da4w.pte`,
