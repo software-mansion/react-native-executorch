@@ -1,5 +1,5 @@
+import { constraint, f32, i32, i64, method, RangeDim } from '../../src/core/schema';
 import { createGemmaEmbedder } from '../../src/extensions/nlp/tasks/gemmaEmbedding';
-import { GEMMA_EMBEDDING_SPEC } from '../../src/extensions/nlp/tasks/gemmaEmbeddingSpec';
 
 import type { FakeTensor } from '../support/fakeTensor';
 import { fakeJsi } from '../support/fakeJsi';
@@ -10,6 +10,28 @@ const modelPath = '/models/gemma.pte';
 const tokenizerPath = '/models/gemma-tokenizer.json';
 const config = { modelPath, tokenizerPath };
 
+const L = RangeDim(2, 1024);
+const visionInputs = [f32(1, 630, 768), i64(1, 630, 2)];
+const audioInputs = [f32(1, 1120, 128), i32(1, 1120)];
+const schema = exported({
+  ...method(
+    'forward',
+    [i64(1, L), i32(1, L), f32(1, L, 512)],
+    [f32(1, 768)],
+    [
+      constraint.equality(
+        { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
+        { paramSide: 'input', tensorIdx: 1, dimIdx: 1 },
+        { paramSide: 'input', tensorIdx: 2, dimIdx: 1 }
+      ),
+    ]
+  ),
+  ...method('preprocess_vision', [f32(1, 483840), i32(2)], visionInputs),
+  ...method('preprocess_audio', [f32(1, 179360), i32(1)], audioInputs),
+  ...method('encode_vision', visionInputs, [f32(1, 70, 512), i32(1, 70)]),
+  ...method('encode_audio', audioInputs, [f32(1, 280, 512), i32(1, 280)]),
+});
+
 function register(encode: (text: string) => readonly number[]) {
   fakeJsi.registerTokenizer(tokenizerPath, { tokens: ['<pad>', '<eos>', '<bos>'], encode });
 }
@@ -18,7 +40,7 @@ describe('createGemmaEmbedder', () => {
   it('adds BOS and EOS and runs text with zero media rows', async () => {
     register(() => [10, 11]);
     fakeJsi.registerModel(modelPath, {
-      schema: exported(GEMMA_EMBEDDING_SPEC),
+      schema,
       execute: (name, args, outputs) => {
         expect(name).toBe('forward');
         const [ids, mask, media] = args as [FakeTensor, FakeTensor, FakeTensor];
@@ -45,7 +67,7 @@ describe('createGemmaEmbedder', () => {
     });
     const methods: string[] = [];
     fakeJsi.registerModel(modelPath, {
-      schema: exported(GEMMA_EMBEDDING_SPEC),
+      schema,
       execute: (name, args, outputs) => {
         methods.push(name);
         const [features, valid] = outputs;
@@ -106,7 +128,7 @@ describe('createGemmaEmbedder', () => {
 
   it('rejects a video placeholder in a text prompt', async () => {
     register(() => [258884]);
-    fakeJsi.registerModel(modelPath, { schema: exported(GEMMA_EMBEDDING_SPEC) });
+    fakeJsi.registerModel(modelPath, { schema });
 
     const runner = tracked(await createGemmaEmbedder(config));
 
@@ -115,13 +137,13 @@ describe('createGemmaEmbedder', () => {
 
   it('rejects a prompt that exceeds the exported sequence range', async () => {
     register(() => Array(1023).fill(10));
-    fakeJsi.registerModel(modelPath, { schema: exported(GEMMA_EMBEDDING_SPEC) });
+    fakeJsi.registerModel(modelPath, { schema });
     const runner = tracked(await createGemmaEmbedder(config));
     await expect(runner.embed('too long')).rejects.toThrow(/exceeds 1024 tokens/);
   });
 
   it('releases the model if the tokenizer fails to load', async () => {
-    fakeJsi.registerModel(modelPath, { schema: exported(GEMMA_EMBEDDING_SPEC) });
+    fakeJsi.registerModel(modelPath, { schema });
     await expect(createGemmaEmbedder(config)).rejects.toThrow();
     expect(fakeJsi.liveModels()).toEqual([]);
   });
