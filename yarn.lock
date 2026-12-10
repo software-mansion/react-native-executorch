@@ -7331,6 +7331,28 @@ __metadata:
   languageName: node
   linkType: hard
 
+"embedding-gemma-example@workspace:apps/embedding-gemma":
+  version: 0.0.0-use.local
+  resolution: "embedding-gemma-example@workspace:apps/embedding-gemma"
+  dependencies:
+    "@babel/core": "npm:^7.29.7"
+    "@react-native/metro-config": "npm:^0.86.0"
+    "@types/react": "npm:~19.2.0"
+    babel-preset-expo: "npm:~57.0.15"
+    expo: "npm:~57.0.28"
+    expo-build-properties: "npm:~57.0.22"
+    expo-keep-awake: "npm:~57.0.2"
+    react: "npm:19.2.3"
+    react-native: "npm:0.86.3"
+    react-native-blob-util: "npm:^0.25.0"
+    react-native-executorch: "workspace:*"
+    react-native-safe-area-context: "npm:~5.7.0"
+    react-native-worklets: "npm:0.13.0"
+    react-refresh: "npm:^0.14.0"
+    typescript: "npm:~5.9.2"
+  languageName: unknown
+  linkType: soft
+
 "emittery@npm:^0.13.1":
   version: 0.13.1
   resolution: "emittery@npm:0.13.1"
