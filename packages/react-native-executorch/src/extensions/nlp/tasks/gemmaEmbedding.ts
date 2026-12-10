@@ -13,33 +13,34 @@ import {
   type ImagePreprocessorOptions,
 } from '../../cv/utils/imagePreprocessor';
 
-const patchSize = 16;
-const sideMultiple = 3 * patchSize;
-const pixelBudget = 630 * patchSize ** 2;
-const rgbElements = pixelBudget * 3;
-const imageOptions: ImagePreprocessorOptions = {
+const PATCH_SIZE = 16;
+const SIDE_MULTIPLE = 3 * PATCH_SIZE; // Vision pools each 3×3 group of patches.
+const PIXEL_BUDGET = 630 * PATCH_SIZE ** 2; // The export has 630 patch slots.
+const RGB_ELEMENTS = PIXEL_BUDGET * 3;
+const IMAGE_OPTIONS: ImagePreprocessorOptions = {
   resizeMode: 'stretch',
   interpolation: 'cubic',
   normalizeOpts: { alpha: 1 / 255, beta: 0 },
 };
 
-const sequence = RangeDim(2, 1024);
-const hiddenSize = 512;
-const embeddingSize = 768;
-const maxSamples = 179360;
-const minSamples = 161;
-const imageToken = 258880;
-const audioToken = 258881;
-const videoToken = 258884;
+const MAX_SEQUENCE_LENGTH = 1024;
+const SEQUENCE = RangeDim(2, MAX_SEQUENCE_LENGTH);
+const HIDDEN_SIZE = 512;
+const EMBEDDING_SIZE = 768;
+const MAX_SAMPLES = 179360; // The audio frontend holds 1,120 mel frames.
+const MIN_SAMPLES = 161; // Shortest PCM input that produces one valid frame.
+const IMAGE_TOKEN_ID = 258880;
+const AUDIO_TOKEN_ID = 258881;
+const VIDEO_TOKEN_ID = 258884; // Reserved by the tokenizer and rejected by this task.
 
-const visionInput = [f32(1, 630, 768), i64(1, 630, 2)];
-const audioInput = [f32(1, 1120, 128), i32(1, 1120)];
+const VISION_INPUT = [f32(1, 630, 768), i64(1, 630, 2)];
+const AUDIO_INPUT = [f32(1, 1120, 128), i32(1, 1120)];
 
-export const gemmaEmbeddingSpec = {
+export const GEMMA_EMBEDDING_SPEC = {
   ...method(
     'forward',
-    [i64(1, sequence), i32(1, sequence), f32(1, sequence, hiddenSize)],
-    [f32(1, embeddingSize)],
+    [i64(1, SEQUENCE), i32(1, SEQUENCE), f32(1, SEQUENCE, HIDDEN_SIZE)],
+    [f32(1, EMBEDDING_SIZE)],
     [
       constraint.equality(
         { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
@@ -48,10 +49,10 @@ export const gemmaEmbeddingSpec = {
       ),
     ]
   ),
-  ...method('preprocess_vision', [f32(1, rgbElements), i32(2)], visionInput),
-  ...method('preprocess_audio', [f32(1, maxSamples), i32(1)], audioInput),
-  ...method('encode_vision', visionInput, [f32(1, 70, hiddenSize), i32(1, 70)]),
-  ...method('encode_audio', audioInput, [f32(1, 280, hiddenSize), i32(1, 280)]),
+  ...method('preprocess_vision', [f32(1, RGB_ELEMENTS), i32(2)], VISION_INPUT),
+  ...method('preprocess_audio', [f32(1, MAX_SAMPLES), i32(1)], AUDIO_INPUT),
+  ...method('encode_vision', VISION_INPUT, [f32(1, 70, HIDDEN_SIZE), i32(1, 70)]),
+  ...method('encode_audio', AUDIO_INPUT, [f32(1, 280, HIDDEN_SIZE), i32(1, 280)]),
 };
 
 /**
@@ -116,9 +117,9 @@ function readMediaFeatures(token: number, tFeatures: Tensor, tMask: Tensor): Med
 
   for (let i = 0; i < mask.length; i++) {
     if (mask[i]) {
-      const start = i * hiddenSize;
-      features.copyWithin(length, start, start + hiddenSize);
-      length += hiddenSize;
+      const start = i * HIDDEN_SIZE;
+      features.copyWithin(length, start, start + HIDDEN_SIZE);
+      length += HIDDEN_SIZE;
     }
   }
 
@@ -141,7 +142,7 @@ function prepareBackboneInputs(
   const tokens = tokenizer.encode(text);
   const length = tokens.length + 2;
 
-  if (length > 1024) {
+  if (length > MAX_SEQUENCE_LENGTH) {
     throw RnExecuTorchError(
       'INVALID_ARGUMENT',
       'Gemma prompt exceeds 1024 tokens after media expansion.'
@@ -152,24 +153,24 @@ function prepareBackboneInputs(
   ids[0] = bos;
   ids[length - 1] = eos;
   const attention = new Int32Array(length).fill(1);
-  const aligned = new Float32Array(length * hiddenSize);
+  const aligned = new Float32Array(length * HIDDEN_SIZE);
 
   let mediaIndex = 0;
   let row = 0;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i]!;
     ids[i + 1] = BigInt(token);
-    if (token === videoToken) {
+    if (token === VIDEO_TOKEN_ID) {
       throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma prompts do not support video.');
     }
-    if (token !== imageToken && token !== audioToken) continue;
+    if (token !== IMAGE_TOKEN_ID && token !== AUDIO_TOKEN_ID) continue;
 
     const item = media[mediaIndex];
     if (!item || item.token !== token) {
       throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma media token has no matching prompt part.');
     }
-    aligned.set(item.rows.subarray(row, row + hiddenSize), (i + 1) * hiddenSize);
-    row += hiddenSize;
+    aligned.set(item.rows.subarray(row, row + HIDDEN_SIZE), (i + 1) * HIDDEN_SIZE);
+    row += HIDDEN_SIZE;
     if (row === item.rows.length) {
       row = 0;
       mediaIndex++;
@@ -189,16 +190,16 @@ function getImageSize(width: number, height: number) {
   if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) {
     throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma image has invalid dimensions.');
   }
-  const scale = Math.sqrt(pixelBudget / (width * height));
-  let targetWidth = Math.floor((scale * width) / sideMultiple) * sideMultiple;
-  let targetHeight = Math.floor((scale * height) / sideMultiple) * sideMultiple;
-  const maxSide = pixelBudget / sideMultiple;
+  const scale = Math.sqrt(PIXEL_BUDGET / (width * height));
+  let targetWidth = Math.floor((scale * width) / SIDE_MULTIPLE) * SIDE_MULTIPLE;
+  let targetHeight = Math.floor((scale * height) / SIDE_MULTIPLE) * SIDE_MULTIPLE;
+  const maxSide = PIXEL_BUDGET / SIDE_MULTIPLE;
   if (targetWidth === 0) {
-    targetWidth = sideMultiple;
-    targetHeight = Math.min(Math.floor(height / width) * sideMultiple, maxSide);
+    targetWidth = SIDE_MULTIPLE;
+    targetHeight = Math.min(Math.floor(height / width) * SIDE_MULTIPLE, maxSide);
   } else if (targetHeight === 0) {
-    targetWidth = Math.min(Math.floor(width / height) * sideMultiple, maxSide);
-    targetHeight = sideMultiple;
+    targetWidth = Math.min(Math.floor(width / height) * SIDE_MULTIPLE, maxSide);
+    targetHeight = SIDE_MULTIPLE;
   }
 
   return { targetHeight, targetWidth };
@@ -207,10 +208,10 @@ function getImageSize(width: number, height: number) {
 function copyAudioInput(samples: Float32Array, tPcm: Tensor, tSampleCount: Tensor): void {
   'worklet';
 
-  if (samples.length < minSamples || samples.length > maxSamples) {
+  if (samples.length < MIN_SAMPLES || samples.length > MAX_SAMPLES) {
     throw RnExecuTorchError(
       'INVALID_ARGUMENT',
-      `Gemma audio requires ${minSamples} to ${maxSamples} samples of mono 16 kHz PCM.`
+      `Gemma audio requires ${MIN_SAMPLES} to ${MAX_SAMPLES} samples of mono 16 kHz PCM.`
     );
   }
 
@@ -243,27 +244,27 @@ export async function createGemmaEmbedder(
     const { modelPath, tokenizerPath } = config;
     const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath));
 
-    validateSpec(model.schema, { fused: gemmaEmbeddingSpec });
+    validateSpec(model.schema, { fused: GEMMA_EMBEDDING_SPEC });
     const tokenizer = scope.track(await wrapAsync(loadTokenizer, runtime)(tokenizerPath));
     const bos = BigInt(tokenizer.tokenToId('<bos>'));
     const eos = BigInt(tokenizer.tokenToId('<eos>'));
 
     const tensors = [
-      tensor('float32', [1, rgbElements]), // tPixels
+      tensor('float32', [1, RGB_ELEMENTS]), // tPixels
       tensor('int32', [2]), // tImageSize
       tensor('float32', [1, 630, 768]), // tPatches
       tensor('int64', [1, 630, 2]), // tPositions
-      tensor('float32', [1, 70, hiddenSize]), // tVisionFeatures
+      tensor('float32', [1, 70, HIDDEN_SIZE]), // tVisionFeatures
       tensor('int32', [1, 70]), // tVisionMask
 
-      tensor('float32', [1, maxSamples]), // tPcm
+      tensor('float32', [1, MAX_SAMPLES]), // tPcm
       tensor('int32', [1]), // tSampleCount
       tensor('float32', [1, 1120, 128]), // tMel
       tensor('int32', [1, 1120]), // tAudioInputMask
-      tensor('float32', [1, 280, hiddenSize]), // tAudioFeatures
+      tensor('float32', [1, 280, HIDDEN_SIZE]), // tAudioFeatures
       tensor('int32', [1, 280]), // tAudioMask
 
-      tensor('float32', [1, embeddingSize]), // tEmbedding
+      tensor('float32', [1, EMBEDDING_SIZE]), // tEmbedding
     ] as const;
 
     tensors.forEach(scope.track);
@@ -299,7 +300,7 @@ export async function createGemmaEmbedder(
             break;
           case 'image': {
             const { targetHeight, targetWidth } = getImageSize(part.image.width, part.image.height);
-            const preprocessor = createImagePreprocessor(imageOptions, [
+            const preprocessor = createImagePreprocessor(IMAGE_OPTIONS, [
               3,
               targetHeight,
               targetWidth,
@@ -317,9 +318,9 @@ export async function createGemmaEmbedder(
             model.execute('preprocess_vision', [tPixels, tImageSize], [tPatches, tPositions]);
             model.execute('encode_vision', [tPatches, tPositions], [tVisionFeatures, tVisionMask]);
 
-            const encoded = readMediaFeatures(imageToken, tVisionFeatures, tVisionMask);
+            const encoded = readMediaFeatures(IMAGE_TOKEN_ID, tVisionFeatures, tVisionMask);
             media.push(encoded);
-            text += '<|image>' + '<|image|>'.repeat(encoded.rows.length / hiddenSize) + '<image|>';
+            text += '<|image>' + '<|image|>'.repeat(encoded.rows.length / HIDDEN_SIZE) + '<image|>';
             break;
           }
           case 'audio': {
@@ -327,9 +328,9 @@ export async function createGemmaEmbedder(
             model.execute('preprocess_audio', [tPcm, tSampleCount], [tMel, tAudioInputMask]);
             model.execute('encode_audio', [tMel, tAudioInputMask], [tAudioFeatures, tAudioMask]);
 
-            const encoded = readMediaFeatures(audioToken, tAudioFeatures, tAudioMask);
+            const encoded = readMediaFeatures(AUDIO_TOKEN_ID, tAudioFeatures, tAudioMask);
             media.push(encoded);
-            text += '<|audio>' + '<|audio|>'.repeat(encoded.rows.length / hiddenSize) + '<audio|>';
+            text += '<|audio>' + '<|audio|>'.repeat(encoded.rows.length / HIDDEN_SIZE) + '<audio|>';
             break;
           }
           default:
@@ -346,7 +347,7 @@ export async function createGemmaEmbedder(
         const inputTensors = [
           tensor('int64', [1, length]), // tIds
           tensor('int32', [1, length]), // tAttention
-          tensor('float32', [1, length, hiddenSize]), // tAligned
+          tensor('float32', [1, length, HIDDEN_SIZE]), // tAligned
         ] as const;
 
         inputTensors.forEach(inputScope.track);
@@ -358,7 +359,7 @@ export async function createGemmaEmbedder(
 
         model.execute('forward', [tIds, tAttention, tAligned], [tEmbedding]);
 
-        return tEmbedding.getData(new Float32Array(embeddingSize));
+        return tEmbedding.getData(new Float32Array(EMBEDDING_SIZE));
       } finally {
         inputScope.dispose();
       }

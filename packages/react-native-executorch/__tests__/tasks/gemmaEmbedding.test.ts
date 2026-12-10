@@ -1,6 +1,6 @@
 import {
   createGemmaEmbedder,
-  gemmaEmbeddingSpec,
+  GEMMA_EMBEDDING_SPEC,
 } from '../../src/extensions/nlp/tasks/gemmaEmbedding';
 import { fakeJsi } from '../support/fakeJsi';
 import type { FakeTensor } from '../support/fakeTensor';
@@ -19,7 +19,7 @@ describe('createGemmaEmbedder', () => {
   it('adds BOS and EOS and runs text with zero media rows', async () => {
     register(() => [10, 11]);
     fakeJsi.registerModel(modelPath, {
-      schema: exported(gemmaEmbeddingSpec),
+      schema: exported(GEMMA_EMBEDDING_SPEC),
       execute: (name, args, outputs) => {
         expect(name).toBe('forward');
         const [ids, mask, media] = args as [FakeTensor, FakeTensor, FakeTensor];
@@ -46,7 +46,7 @@ describe('createGemmaEmbedder', () => {
     });
     const methods: string[] = [];
     fakeJsi.registerModel(modelPath, {
-      schema: exported(gemmaEmbeddingSpec),
+      schema: exported(GEMMA_EMBEDDING_SPEC),
       execute: (name, args, outputs) => {
         methods.push(name);
         const [features, valid] = outputs;
@@ -104,7 +104,7 @@ describe('createGemmaEmbedder', () => {
 
   it('rejects a video placeholder in a text prompt', async () => {
     register(() => [258884]);
-    fakeJsi.registerModel(modelPath, { schema: exported(gemmaEmbeddingSpec) });
+    fakeJsi.registerModel(modelPath, { schema: exported(GEMMA_EMBEDDING_SPEC) });
 
     const runner = tracked(await createGemmaEmbedder(config));
 
@@ -113,13 +113,13 @@ describe('createGemmaEmbedder', () => {
 
   it('rejects a prompt that exceeds the exported sequence range', async () => {
     register(() => Array(1023).fill(10));
-    fakeJsi.registerModel(modelPath, { schema: exported(gemmaEmbeddingSpec) });
+    fakeJsi.registerModel(modelPath, { schema: exported(GEMMA_EMBEDDING_SPEC) });
     const runner = tracked(await createGemmaEmbedder(config));
     await expect(runner.embed('too long')).rejects.toThrow(/exceeds 1024 tokens/);
   });
 
   it('releases the model if the tokenizer fails to load', async () => {
-    fakeJsi.registerModel(modelPath, { schema: exported(gemmaEmbeddingSpec) });
+    fakeJsi.registerModel(modelPath, { schema: exported(GEMMA_EMBEDDING_SPEC) });
     await expect(createGemmaEmbedder(config)).rejects.toThrow();
     expect(fakeJsi.liveModels()).toEqual([]);
   });
