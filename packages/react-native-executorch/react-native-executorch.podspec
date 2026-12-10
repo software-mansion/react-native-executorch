@@ -1,6 +1,5 @@
 require "fileutils"
 require "json"
-require_relative "third-party/common/phonemis/phonemis_sources"
 
 package = JSON.parse(File.read(File.join(__dir__, "package.json")))
 
@@ -19,6 +18,18 @@ enable_phonemis = rne_build_config["enablePhonemis"] != false
 enable_xnnpack  = rne_build_config["enableXnnpack"]  != false
 enable_coreml   = rne_build_config["enableCoreml"]   != false
 enable_mlx      = rne_build_config["enableMlx"]      != false
+
+# Phonemis is a submodule with Verbalis nested in it. The npm tarball ships
+# both; a git checkout needs a recursive init, and without one the build only
+# fails at compile time on a missing <verbalis/...> header.
+phonemis_dir = File.join(__dir__, "third-party/common/phonemis")
+phonemis_missing = !File.exist?(File.join(phonemis_dir, "phonemis_sources.rb")) ||
+  (enable_phonemis && !File.exist?(File.join(phonemis_dir, "third-party/verbalis/cpp/include/verbalis/verbalizer.h")))
+if phonemis_missing
+  raise "[react-native-executorch] Phonemis sources are missing. In a git checkout, run:\n" \
+        "  git submodule update --init --recursive packages/react-native-executorch/third-party/common/phonemis"
+end
+require_relative "third-party/common/phonemis/phonemis_sources"
 
 # The native artifacts are not in the npm tarball - `package.json` excludes
 # them and `scripts/download-libs.js` fetches them from the matching GitHub
