@@ -111,6 +111,7 @@ type MediaFeatures = {
   readonly rows: Float32Array;
 };
 
+// Use the encoder mask to keep only valid feature rows.
 function readMediaFeatures(token: number, tFeatures: Tensor, tMask: Tensor): MediaFeatures {
   'worklet';
 
@@ -133,6 +134,7 @@ function readMediaFeatures(token: number, tFeatures: Tensor, tMask: Tensor): Med
   return { token, rows: features.subarray(0, length) };
 }
 
+// Tokenize the prompt and align media features with their placeholder tokens.
 function prepareBackboneInputs(
   tokenizer: Tokenizer,
   text: string,
@@ -187,6 +189,7 @@ function prepareBackboneInputs(
   return { ids, attention, aligned };
 }
 
+// Fit the image to the patch budget and align its sides for vision pooling.
 function getImageSize(width: number, height: number) {
   'worklet';
 
@@ -208,6 +211,7 @@ function getImageSize(width: number, height: number) {
   return { targetHeight, targetWidth };
 }
 
+// Zero-pad PCM to the input tensor size and store the original sample count.
 function copyAudioInput(samples: Float32Array, tPcm: Tensor, tSampleCount: Tensor): void {
   'worklet';
 
