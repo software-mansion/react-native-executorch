@@ -202,7 +202,8 @@ Each case's first repeat also runs once, untimed, on a real photo and speech
 clip (`quality-inputs/`) and records a small output summary. This scores it
 against references (transcript WER, translation chrF, embedding ranking, audible
 TTS) and, given a baseline, against the same variant's previous output. Exits 1
-on any failure; LLM checks only warn. `--no-quality` skips the pass.
+on any failure, on a baseline case the candidate did not score, or when nothing
+was scored; LLM checks only warn. `--no-quality` skips the pass.
 
 ## Publishing to the docs
 

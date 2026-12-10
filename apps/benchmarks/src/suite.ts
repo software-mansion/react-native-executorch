@@ -123,6 +123,16 @@ function linkedBackends(): string[] | null {
 }
 
 /**
+ * Whether this device can run QNN files, by the registry's rule in
+ * `models.ts`: a linked backend is not enough, the SoC must be a Hexagon
+ * version the published files target with its skel reachable, which the
+ * runtime reports as `qnnHtpArch`. Without it the registry falls back to the
+ * `v81` file, which would only fail to load.
+ * @returns True when the runtime reports a usable Hexagon version.
+ */
+const qnnUsable = (): boolean => (globalThis as any).__rnexecutorch_jsi__?.qnnHtpArch !== undefined;
+
+/**
  * Selects the cases to run and the variants deliberately left out.
  * @param options The run's filters.
  * @returns The runnable cases in registry order, plus the skipped variants.
@@ -164,6 +174,10 @@ export function selectCases(options: SelectOptions): Selection {
         variant,
         reason: `${variant.backend} is not linked in this build`,
       });
+      continue;
+    }
+    if (variant.backend === 'qnn' && !qnnUsable()) {
+      skipped.push({ id: variant.id, variant, reason: 'no usable Hexagon HTP on this device' });
       continue;
     }
     if (options.maxBytes > 0 && variant.bytes > options.maxBytes) {

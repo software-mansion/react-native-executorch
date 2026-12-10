@@ -12,8 +12,11 @@
  * Drift checks compare the same variant across two runs, which is what catches
  * a runtime or export change that breaks a model without crashing it.
  *
- * Exits 1 when any check fails. LLM checks only warn: greedy decoding with EOS
- * ignored legitimately repeats itself once the answer is done.
+ * Exits 1 when any check fails, when a case scored in the baseline has no
+ * summary in the candidate (it failed, or quality was off), or when nothing at
+ * all was scored. A kind with only drift checks (labels, boxes, maps...) is
+ * reported as not scored without a baseline. LLM checks only warn: greedy
+ * decoding with EOS ignored legitimately repeats itself once the answer is done.
  */
 
 import { loadRun } from './results.mjs';
@@ -39,6 +42,8 @@ export const LIMITS = {
   minConfidence: 0.3,
   /** Largest mean landmark shift, as a share of the box diagonal. */
   landmarkShift: 0.05,
+  /** Largest relative change in a matched instance's mask area. */
+  maskAreaDrift: 0.2,
   /** Lowest share of agreeing cells in a 32x32 label map. */
   labelAgreement: 0.9,
   /** Lowest chrF between OCR text and its baseline. */
@@ -329,6 +334,17 @@ export function score(q, base) {
       const keep = (list) => list.filter((entry) => entry.confidence >= LIMITS.minConfidence);
       const { f1, pairs } = matchDetections(keep(q.detections), keep(base.detections));
       check(f1 >= LIMITS.boxF1, `box F1 ${fixed(f1)}`);
+      // A box can survive while its mask collapses, so instance masks are
+      // compared by area too.
+      const areaShifts = pairs
+        .filter(([now, was]) => now.maskArea !== undefined && was.maskArea !== undefined)
+        .map(([now, was]) =>
+          was.maskArea ? Math.abs(now.maskArea / was.maskArea - 1) : now.maskArea ? Infinity : 0
+        );
+      if (areaShifts.length) {
+        const worst = Math.max(...areaShifts);
+        check(worst <= LIMITS.maskAreaDrift, `mask area ${fixed(100 * worst, 0)}% off`);
+      }
       const shifts = [];
       for (const [now, was] of pairs) {
         if (!now.landmarks) continue;
@@ -358,7 +374,14 @@ export function score(q, base) {
     }
     case 'texts': {
       if (!drift) break;
-      const value = chrf(q.texts.join(' '), base.texts.join(' '));
+      const now = q.texts.join(' ').trim();
+      const was = base.texts.join(' ').trim();
+      // chrF of two empty strings is 0, but no text twice is no change.
+      if (!now && !was) {
+        check(true, 'no text in either run');
+        break;
+      }
+      const value = chrf(now, was);
       check(value >= LIMITS.ocrDrift, `chrF vs baseline ${fixed(value, 1)}`);
       break;
     }
@@ -442,33 +465,70 @@ export function score(q, base) {
 const firstRepeat = (run) =>
   new Map(run.cases.filter((entry) => entry.quality).map((entry) => [entry.id, entry.quality]));
 
-function main(argv) {
-  const [candidatePath, baselinePath] = argv;
-  if (!candidatePath) {
-    console.error('usage: compare-quality.mjs <run.jsonl> [baseline.jsonl]');
-    process.exit(2);
-  }
-  const candidate = firstRepeat(loadRun(candidatePath));
-  const baseline = baselinePath ? firstRepeat(loadRun(baselinePath)) : new Map();
-  const counts = { ok: 0, warn: 0, fail: 0 };
+/**
+ * Scores a candidate run against an optional baseline.
+ * @param candidateRun The run being checked, as `loadRun` returns it.
+ * @param baselineRun The run it is compared with, or undefined.
+ * @returns One `{ level, id, kind, text }` row per case, and the counts per
+ * level. `none` means the case had nothing it could be scored on.
+ */
+export function compareRuns(candidateRun, baselineRun) {
+  const candidate = firstRepeat(candidateRun);
+  const baseline = baselineRun ? firstRepeat(baselineRun) : new Map();
+  const rows = [];
   for (const [id, q] of candidate) {
     const findings = score(q, baseline.get(id));
     const level = findings.some((f) => f.level === 'fail')
       ? 'fail'
       : findings.some((f) => f.level === 'warn')
         ? 'warn'
-        : 'ok';
-    counts[level]++;
+        : findings.length
+          ? 'ok'
+          : 'none';
     const text = findings.map((f) => (f.level === 'ok' ? f.text : `${f.text} [${f.level}]`));
-    console.log(
-      `${level.toUpperCase().padEnd(4)} ${id}  ${q.kind}  ${text.join('; ') || 'no baseline'}`
+    rows.push({ level, id, kind: q.kind, text: text.join('; ') || 'needs a baseline' });
+  }
+  // A case the baseline scored and the candidate did not is a regression,
+  // whether the candidate failed to load it or ran it without the check.
+  for (const [id, was] of baseline) {
+    if (candidate.has(id)) continue;
+    const entry = candidateRun.cases.find((c) => c.id === id && (c.progress?.repeat ?? 1) === 1);
+    const text = !entry
+      ? 'not in the candidate run'
+      : entry.status !== 'ok'
+        ? `${entry.status}: ${entry.error ?? 'no detail'}`
+        : 'ran without a quality summary';
+    rows.push({ level: 'fail', id, kind: was.kind, text });
+  }
+  const counts = { ok: 0, warn: 0, fail: 0, none: 0 };
+  for (const row of rows) counts[row.level]++;
+  return { rows, counts };
+}
+
+function main(argv) {
+  const [candidatePath, baselinePath] = argv;
+  if (!candidatePath) {
+    console.error('usage: compare-quality.mjs <run.jsonl> [baseline.jsonl]');
+    process.exit(2);
+  }
+  const { rows, counts } = compareRuns(
+    loadRun(candidatePath),
+    baselinePath ? loadRun(baselinePath) : undefined
+  );
+  for (const row of rows) {
+    console.log(`${row.level.toUpperCase().padEnd(4)} ${row.id}  ${row.kind}  ${row.text}`);
+  }
+  console.log(
+    `\n${counts.ok} ok, ${counts.warn} warn, ${counts.fail} fail, ${counts.none} not scored`
+  );
+  const scored = counts.ok + counts.warn + counts.fail;
+  if (scored === 0) {
+    console.error(
+      'nothing was scored: no quality summaries' +
+        (counts.none ? ' with a check that runs alone' : '')
     );
+    process.exit(1);
   }
-  if (baselinePath) {
-    const missing = [...baseline.keys()].filter((id) => !candidate.has(id));
-    for (const id of missing) console.log(`MISS ${id}  in baseline only`);
-  }
-  console.log(`\n${counts.ok} ok, ${counts.warn} warn, ${counts.fail} fail`);
   process.exit(counts.fail ? 1 : 0);
 }
 

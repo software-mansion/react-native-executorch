@@ -609,6 +609,9 @@ async function main() {
       if (body.repeats !== Number(options.repeats)) {
         stale.push(`repeats ${body.repeats} != ${options.repeats}`);
       }
+      if (Boolean(body.settings?.quality) !== options.quality) {
+        stale.push(`quality ${Boolean(body.settings?.quality)} != ${options.quality}`);
+      }
       if (stale.length > 0) {
         fatal(
           `the app is running a stale bundle (${stale.join(', ')}).\n` +
@@ -657,7 +660,26 @@ async function main() {
           );
         }
       }
+      const qualitySpec = body.settings?.quality;
+      if (existing.header?.settings?.quality && !qualitySpec) {
+        fatal(`${paths.jsonl} was measured with quality checks; resume without --no-quality.`, 3);
+      }
       onDisk = new Set(existing.cases.map(writeKeyOf));
+      // Only repeat 1 checks quality, so a repeat 1 recorded without a summary
+      // (quality was off) or with an older spec would never get one. Dropping
+      // its key re-measures it; the newer row wins when the run is read back.
+      const lastOk = new Map();
+      for (const entry of existing.cases) {
+        if (entry.status === 'ok' && (entry.progress?.repeat ?? 1) === 1)
+          lastOk.set(entry.id, entry);
+      }
+      const backfill = qualitySpec
+        ? (body.qualityCases ?? []).filter((id) => {
+            const entry = lastOk.get(id);
+            return entry && entry.quality?.v !== qualitySpec;
+          })
+        : [];
+      for (const id of backfill) onDisk.delete(`${id}#1`);
       header = runHeader;
       mkdirSync(dirname(paths.jsonl), { recursive: true });
       append(runHeader);
@@ -683,6 +705,11 @@ async function main() {
           `[bench] --resume found no measurements in ${paths.jsonl}\n` +
             '        Every case will be measured again. If that is not what you meant, ' +
             'check --label and --out point at the existing results file.'
+        );
+      }
+      if (backfill.length > 0) {
+        console.log(
+          `[bench] re-measuring repeat 1 of ${backfill.length} cases recorded without a current quality summary`
         );
       }
       console.log(`[bench] appending to ${paths.jsonl}\n`);

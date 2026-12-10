@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { chrf, matchDetections, repetition, score, segmentIou, wer } from './compare-quality.mjs';
+import {
+  chrf,
+  compareRuns,
+  matchDetections,
+  repetition,
+  score,
+  segmentIou,
+  wer,
+} from './compare-quality.mjs';
 import { decodeWav, squareResize } from './quality-inputs.mjs';
 
 const JFK =
@@ -55,6 +63,33 @@ test('score flags a drifted embedding and an inverted ranking', () => {
   const levels = score(drifted, base).map((f) => f.level);
   assert.deepEqual(levels, ['fail', 'fail']);
   assert.ok(score(base, base).every((f) => f.level === 'ok'));
+});
+
+test('score fails a collapsed instance mask under an unchanged box', () => {
+  const det = { label: 'person', confidence: 0.9, box: [10, 10, 110, 110], maskArea: 10000 };
+  const base = { v: 1, kind: 'detections', detections: [det] };
+  const collapsed = { ...base, detections: [{ ...det, maskArea: 0 }] };
+  assert.ok(score(base, base).every((f) => f.level === 'ok'));
+  assert.ok(score(collapsed, base).some((f) => f.level === 'fail'));
+});
+
+test('score treats two empty OCR outputs as unchanged', () => {
+  const empty = { v: 1, kind: 'texts', texts: [] };
+  assert.ok(score(empty, empty).every((f) => f.level === 'ok'));
+});
+
+test('compareRuns fails a baseline case the candidate did not score', () => {
+  const quality = { v: 1, kind: 'labels', top: [{ label: 'cat' }] };
+  const baseline = { cases: [{ id: 'a', status: 'ok', quality }] };
+  const failed = { cases: [{ id: 'a', status: 'error', error: 'load failed' }] };
+  const { rows, counts } = compareRuns(failed, baseline);
+  assert.equal(counts.fail, 1);
+  assert.match(rows[0].text, /load failed/);
+});
+
+test('compareRuns leaves a drift-only kind not scored without a baseline', () => {
+  const run = { cases: [{ id: 'a', status: 'ok', quality: { v: 1, kind: 'labels', top: [] } }] };
+  assert.deepEqual(compareRuns(run).counts, { ok: 0, warn: 0, fail: 0, none: 1 });
 });
 
 test('quality inputs: square resize and WAV decode', () => {

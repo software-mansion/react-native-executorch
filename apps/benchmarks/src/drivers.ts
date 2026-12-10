@@ -486,7 +486,6 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
   let lastTtftMs = 0;
   let lastPrefillMs = 0;
   let lastPromptTokens = 0;
-  let lastText = '';
 
   return {
     create: async (config: LLMModel) => {
@@ -523,7 +522,6 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
             runner.reset();
             const started = performance.now();
             let timeToFirstTokenMs = -1;
-            let text = '';
             const generation = runner.generate(
               input,
               {
@@ -531,12 +529,11 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
                 temperature: 0,
                 ignoreEos: true,
               },
-              (token: string) => {
+              () => {
                 if (timeToFirstTokenMs < 0) timeToFirstTokenMs = performance.now() - started;
-                text += token;
               }
             );
-            return { ...generation, timeToFirstTokenMs, text };
+            return { ...generation, timeToFirstTokenMs };
           }, defaultWorkletRuntime)(prompt);
           if (
             stats.numTokens !== LLM_MAX_NEW_TOKENS ||
@@ -550,7 +547,6 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
           lastTtftMs = stats.timeToFirstTokenMs;
           lastPrefillMs = stats.prefill.durationMs;
           lastPromptTokens = stats.prefill.numTokens;
-          lastText = stats.text;
           return stats.numTokens;
         } finally {
           preprocessor.clear();
@@ -562,8 +558,29 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
       prefillMs: lastPrefillMs,
       promptTokens: lastPromptTokens,
     }),
-    // Greedy and fixed-length, so the last timed generation is the output.
-    quality: async () => ({ kind: 'generation', prompt: LLM_PROMPT, text: lastText }),
+    // A separate, untimed generation with the timed one's settings, so
+    // collecting the text costs the timed iterations nothing.
+    quality: async ({ runner, preprocessor }) => {
+      const prompt = preprocessor.process([{ role: 'user', content: LLM_PROMPT }], 1);
+      try {
+        const text = await wrapAsync((input: llmApi.Prompt) => {
+          'worklet';
+          runner.reset();
+          let out = '';
+          runner.generate(
+            input,
+            { maxNewTokens: LLM_MAX_NEW_TOKENS, temperature: 0, ignoreEos: true },
+            (token: string) => {
+              out += token;
+            }
+          );
+          return out;
+        }, defaultWorkletRuntime)(prompt);
+        return { kind: 'generation', prompt: LLM_PROMPT, text };
+      } finally {
+        preprocessor.clear();
+      }
+    },
     note: `independent single-user chat prompt; KV cache reset each iteration; ${LLM_MAX_NEW_TOKENS} generated tokens with EOS ignored; multimodal models are driven text-only`,
   };
 }

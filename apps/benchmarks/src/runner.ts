@@ -19,7 +19,8 @@
  *    from pass 2 because reading total PSS on Android is milliseconds of work.
  * 4. **Quality.** On the first repeat only, one untimed call on real inputs
  *    describes the output (`src/quality.ts`). After the memory pass, so its
- *    allocations stay out of the peak.
+ *    allocations stay out of the peak. Its inputs are fetched once before the
+ *    first case, so they sit inside every baseline footprint.
  * 5. **Dispose.** Footprint is read once more, so a leak shows up as a case that
  *    never returns to its baseline.
  */
@@ -359,6 +360,7 @@ export async function runSuite(callbacks: RunnerEvents = {}): Promise<RunReport>
     cases: cases.map((benchCase) => benchCase.id),
     repeats,
     skipped: skipped.map((entry) => ({ id: entry.id, reason: entry.reason })),
+    qualityCases: cases.filter((benchCase) => benchCase.driver.quality).map(({ id }) => id),
     device,
     platform,
   });
@@ -367,6 +369,14 @@ export async function runSuite(callbacks: RunnerEvents = {}): Promise<RunReport>
   // suite takes many hours, and a phone that reboots on case 90 should carry on
   // from 90 rather than from 1.
   const completed = await fetchCompleted();
+
+  // Fetched before the first case samples its baseline footprint, so the
+  // decoded inputs (about 3 MiB, kept for the run) are not charged to that case
+  // as memory it failed to release. A failure here is retried and recorded by
+  // the case's own check.
+  if (config.measureQuality && cases.some((benchCase) => benchCase.driver.quality)) {
+    await qualityInputs().catch(() => undefined);
+  }
 
   const results: CaseResult[] = [];
   const emit = async (result: CaseResult) => {
