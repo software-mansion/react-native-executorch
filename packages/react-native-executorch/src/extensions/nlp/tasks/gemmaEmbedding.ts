@@ -257,6 +257,7 @@ export async function createGemmaEmbedder(
     const eos = BigInt(tokenizer.tokenToId('<eos>'));
 
     const tensors = [
+      // Vision: pack RGB pixels into patches and encode them.
       tensor('float32', [1, RGB_ELEMENTS]), // tPixels
       tensor('int32', [2]), // tImageSize
       tensor('float32', [1, 630, 768]), // tPatches
@@ -264,6 +265,7 @@ export async function createGemmaEmbedder(
       tensor('float32', [1, 70, HIDDEN_SIZE]), // tVisionFeatures
       tensor('int32', [1, 70]), // tVisionMask
 
+      // Audio: convert PCM to log-mel features and encode them.
       tensor('float32', [1, MAX_SAMPLES]), // tPcm
       tensor('int32', [1]), // tSampleCount
       tensor('float32', [1, 1120, 128]), // tMel
@@ -271,6 +273,7 @@ export async function createGemmaEmbedder(
       tensor('float32', [1, 280, HIDDEN_SIZE]), // tAudioFeatures
       tensor('int32', [1, 280]), // tAudioMask
 
+      // Backbone output: reuse the buffer for the final embedding.
       tensor('float32', [1, EMBEDDING_SIZE]), // tEmbedding
     ] as const;
 
@@ -352,6 +355,7 @@ export async function createGemmaEmbedder(
 
       try {
         const inputTensors = [
+          // Backbone inputs: size the tensors to the expanded prompt.
           tensor('int64', [1, length]), // tIds
           tensor('int32', [1, length]), // tAttention
           tensor('float32', [1, length, HIDDEN_SIZE]), // tAligned
