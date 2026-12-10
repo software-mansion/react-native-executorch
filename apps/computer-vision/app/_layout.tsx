@@ -35,13 +35,6 @@ export default function Layout() {
         }}
       />
       <Drawer.Screen
-        name="gemmaEmbeddings/index"
-        options={{
-          drawerLabel: 'EmbeddingGemma 2',
-          title: 'EmbeddingGemma 2',
-        }}
-      />
-      <Drawer.Screen
         name="detection/index"
         options={{
           drawerLabel: 'Object Detection',
