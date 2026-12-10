@@ -6665,6 +6665,7 @@ __metadata:
     expo-router: "npm:~57.0.26"
     react: "npm:19.2.3"
     react-native: "npm:0.86.3"
+    react-native-audio-api: "npm:0.13.6"
     react-native-blob-util: "npm:^0.25.0"
     react-native-drawer-layout: "npm:^4.2.2"
     react-native-executorch: "workspace:*"
@@ -7330,28 +7331,6 @@ __metadata:
   checksum: 10/a4cc1bd7204bdb3da063f1ad8103f9990e03da3d0dae0aaf75e1669f2c36a9ae807498c5b27eed61fa98d6b10baf7fe05ff6038a99a4a85a0285e623825253d6
   languageName: node
   linkType: hard
-
-"embedding-gemma-example@workspace:apps/embedding-gemma":
-  version: 0.0.0-use.local
-  resolution: "embedding-gemma-example@workspace:apps/embedding-gemma"
-  dependencies:
-    "@babel/core": "npm:^7.29.7"
-    "@react-native/metro-config": "npm:^0.86.0"
-    "@types/react": "npm:~19.2.0"
-    babel-preset-expo: "npm:~57.0.15"
-    expo: "npm:~57.0.28"
-    expo-build-properties: "npm:~57.0.22"
-    expo-keep-awake: "npm:~57.0.2"
-    react: "npm:19.2.3"
-    react-native: "npm:0.86.3"
-    react-native-blob-util: "npm:^0.25.0"
-    react-native-executorch: "workspace:*"
-    react-native-safe-area-context: "npm:~5.7.0"
-    react-native-worklets: "npm:0.13.0"
-    react-refresh: "npm:^0.14.0"
-    typescript: "npm:~5.9.2"
-  languageName: unknown
-  linkType: soft
 
 "emittery@npm:^0.13.1":
   version: 0.13.1

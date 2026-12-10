@@ -24,6 +24,9 @@ export default function Home() {
         <TouchableOpacity style={styles.button} onPress={() => router.navigate('imageEmbeddings/')}>
           <Text style={styles.buttonText}>Image Embeddings</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={styles.button} onPress={() => router.navigate('gemmaEmbeddings/')}>
+          <Text style={styles.buttonText}>EmbeddingGemma 2</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.button} onPress={() => router.navigate('detection/')}>
           <Text style={styles.buttonText}>Object Detection</Text>
         </TouchableOpacity>
