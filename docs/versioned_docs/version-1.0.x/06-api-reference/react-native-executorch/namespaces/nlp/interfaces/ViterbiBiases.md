@@ -4,7 +4,7 @@ Defined in: [extensions/nlp/utils/privacyFilterUtils.ts:26](https://github.com/s
 
 Six Viterbi transition biases matching the openai/privacy-filter
 `viterbi_calibration.json` schema (hosted at
-https://huggingface.co/software-mansion/openai-privacy-filter-ExecuTorch/blob/v1.0.0/viterbi_calibration.json).
+[Hugging Face](https://huggingface.co/software-mansion/openai-privacy-filter-ExecuTorch/blob/v1.0.0/viterbi_calibration.json)).
 Each value is added to the decoder score whenever the corresponding BIOES
 transition is taken. Positive values encourage the transition; negative
 values discourage it. Every field defaults to `0` (a neutral, validity-only
@@ -20,7 +20,7 @@ Defined in: [extensions/nlp/utils/privacyFilterUtils.ts:28](https://github.com/s
 
 `O -> O` (background persistence). Higher = stay in background more, fewer false positives.
 
----
+***
 
 ### backgroundToStart?
 
@@ -30,7 +30,7 @@ Defined in: [extensions/nlp/utils/privacyFilterUtils.ts:30](https://github.com/s
 
 `O -> B-x`/`S-x` (span entry). Lower (negative) = enter spans more eagerly, higher recall.
 
----
+***
 
 ### endToBackground?
 
@@ -40,7 +40,7 @@ Defined in: [extensions/nlp/utils/privacyFilterUtils.ts:32](https://github.com/s
 
 `E-x`/`S-x` `-> O` (span closure to background).
 
----
+***
 
 ### endToStart?
 
@@ -50,7 +50,7 @@ Defined in: [extensions/nlp/utils/privacyFilterUtils.ts:34](https://github.com/s
 
 `E-x`/`S-x` `-> B-y`/`S-y` (back-to-back spans).
 
----
+***
 
 ### insideToContinue?
 
@@ -60,7 +60,7 @@ Defined in: [extensions/nlp/utils/privacyFilterUtils.ts:36](https://github.com/s
 
 `B-x`/`I-x` `-> I-x` (span continuation). Higher = longer spans.
 
----
+***
 
 ### insideToEnd?
 
