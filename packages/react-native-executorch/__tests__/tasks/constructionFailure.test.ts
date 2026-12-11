@@ -19,7 +19,9 @@
  * kind of handle, not just that something leaked.
  */
 import { f32, method } from '../../src/core/schema';
+import { NSFW_LABELS } from '../../src/constants';
 import { createClassifier } from '../../src/extensions/cv/tasks/classification';
+import { createNsfwClassifier } from '../../src/extensions/cv/tasks/nsfwClassification';
 import { createImageEmbedder } from '../../src/extensions/cv/tasks/imageEmbedding';
 import { createInstanceSegmenter } from '../../src/extensions/cv/tasks/instanceSegmentation';
 import { createKeypointDetector } from '../../src/extensions/cv/tasks/keypointDetection';
@@ -87,6 +89,14 @@ const vadModel = {
  */
 const factories: Record<string, () => Promise<unknown>> = {
   classifier: () => createClassifier(cv),
+  // The NSFW pipeline validates its label vocabulary before delegating to the
+  // classifier, so it gets the canonical labels and the failure lands on the
+  // mismatched schema like every other factory here.
+  nsfwClassifier: () =>
+    createNsfwClassifier({
+      modelPath: MODEL_PATH,
+      modelOpts: { ...STRETCH_PREPROCESSING, labels: NSFW_LABELS },
+    }),
   objectDetector: () => createObjectDetector(cv),
   semanticSegmenter: () => createSemanticSegmenter(cv),
   styleTransfer: () => createStyleTransfer(cv),

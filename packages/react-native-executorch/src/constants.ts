@@ -1139,10 +1139,31 @@ export const COCO_CLASSES = [
 ] as const;
 
 /**
+ * Canonical five-class NSFW label array.
+ *
+ * This is the taxonomy of the widely used open NSFW classifiers (the GantMan
+ * `nsfw_model` checkpoints behind nsfw.js and the original Falconsai
+ * `nsfw_image_detection` export): safe drawings, sexual drawings, safe photos,
+ * pornographic photos, and suggestive photos. Order is positional — entry `i`
+ * has to be the class the exported model emits at output slot `i`, so a
+ * checkpoint whose `id2label` differs (binary `normal`/`nsfw` heads are
+ * common) passes its own order instead; see the NSFW classification pipeline,
+ * which recognises both vocabularies by label name.
+ * @category CV / Constants
+ */
+export const NSFW_LABELS = ['drawings', 'hentai', 'neutral', 'porn', 'sexy'] as const;
+
+/**
  * Type representing a valid ImageNet 1K label string.
  * @category CV / Types
  */
 export type ImageNet1KLabel = (typeof IMAGENET1K_LABELS)[number];
+
+/**
+ * Type representing a canonical NSFW label string.
+ * @category CV / Types
+ */
+export type NsfwLabel = (typeof NSFW_LABELS)[number];
 
 /**
  * Type representing a valid Pascal VOC label string.

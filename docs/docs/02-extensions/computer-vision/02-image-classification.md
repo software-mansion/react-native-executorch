@@ -159,12 +159,60 @@ match this pipeline, see [Exporting Custom
 Models](../../03-core-and-advanced/07-exporting-custom-models.md#using-a-built-in-pipeline).
 :::
 
+## NSFW Detection
+
+EfficientNetV2-S above is pre-trained on ImageNet-1k. Its 1,000 categories
+contain no NSFW classes, so on an explicit image its most confident answer is
+still an object label — it cannot be used for content moderation, however
+accurate it is on ImageNet.
+
+NSFW detection needs a checkpoint fine-tuned for content moderation, exported
+to `.pte`. The library ships no hosted NSFW model yet (there is no verified
+export to point the registry at), but [`createNsfwClassifier`](../../06-api-reference/functions/createNsfwClassifier.md)
+and the [`useNsfwClassifier`](../../06-api-reference/functions/useNsfwClassifier.md)
+hook run one: they reuse the classifier pipeline and fold its per-class
+probabilities into a single NSFW probability — the mass on `hentai`, `porn`
+and `sexy` for five-class exports, or on `nsfw` for binary heads — compared
+against a per-call `threshold` (default `0.5`).
+
+```tsx
+import { useNsfwClassifier } from 'react-native-executorch';
+
+function ModerationScreen() {
+  const nsfw = useNsfwClassifier({
+    modelPath: 'https://example.com/my-nsfw-model.pte',
+    modelOpts: {
+      resizeMode: 'stretch',
+      interpolation: 'linear',
+      // Must match the exporting checkpoint's processor, e.g. mean/std 0.5:
+      normalizeOpts: { alpha: 1 / 127.5, beta: -1.0 },
+      // Must match the export's output order. The canonical five-class
+      // taxonomy is NSFW_LABELS; binary heads pass ['normal', 'nsfw'].
+      labels: ['normal', 'nsfw'],
+    },
+  });
+
+  // const { isNsfw, nsfwConfidence, label, classifications } =
+  //   await nsfw.classifyNsfw(imageBuffer, { threshold: 0.5 });
+}
+```
+
+Accuracy comes from the checkpoint and its quantization, not from this
+pipeline: evaluate the exact `.pte` you ship on a representative, lawfully
+obtained test set before relying on it, and tune `threshold` there. Labels
+that are not a recognised NSFW/safe vocabulary are rejected with
+`INVALID_ARGUMENT` at load, so an ImageNet model passed by mistake fails
+loudly instead of returning meaningless scores. To prepare your own export,
+see [Exporting Custom Models](../../03-core-and-advanced/07-exporting-custom-models.md#using-a-built-in-pipeline).
+
 ## API Reference
 
 ### Hooks & Pipelines
 
 - [`useClassifier()`](../../06-api-reference/functions/useClassifier.md) — React hook for model downloading, inference state, and automatic memory cleanup.
 - [`createClassifier()`](../../06-api-reference/functions/createClassifier.md) — Imperative factory for background jobs, services, and worklet execution.
+- [`useNsfwClassifier()`](../../06-api-reference/functions/useNsfwClassifier.md) — React hook variant that folds an NSFW checkpoint's probabilities into one thresholded verdict.
+- [`createNsfwClassifier()`](../../06-api-reference/functions/createNsfwClassifier.md) — Imperative NSFW factory; see [NSFW Detection](#nsfw-detection).
 
 ### Types & Options
 
@@ -173,6 +221,8 @@ Models](../../03-core-and-advanced/07-exporting-custom-models.md#using-a-built-i
 - [`ClassifyOptions`](../../06-api-reference/type-aliases/ClassifyOptions.md) — Configuration options for the `classify` call (`topk`).
 - [`ClassifierModel`](../../06-api-reference/type-aliases/ClassifierModel.md) — Model configuration spec for custom and preset models.
 - [`ClassifierOptions`](../../06-api-reference/type-aliases/ClassifierOptions.md) — Preprocessing and label vocabulary configuration.
+- [`NsfwClassification`](../../06-api-reference/type-aliases/NsfwClassification.md) — Aggregated NSFW result (`isNsfw`, `nsfwConfidence`, plus the per-class breakdown).
+- [`NSFW_LABELS`](../../06-api-reference/variables/NSFW_LABELS.md) — Canonical five-class NSFW vocabulary (`drawings`, `hentai`, `neutral`, `porn`, `sexy`).
 - [`ImageBuffer`](../../06-api-reference/react-native-executorch/namespaces/cv/type-aliases/ImageBuffer.md) — Input image buffer structure (`data`, `width`, `height`, `format`).
 
 ### Model Presets

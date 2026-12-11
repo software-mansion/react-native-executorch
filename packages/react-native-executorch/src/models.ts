@@ -2776,7 +2776,9 @@ export const models = {
      * EfficientNetV2-S image classification model pre-trained on ImageNet-1k
      * (1000 categories, see {@link IMAGENET1K_LABELS}). Compact and efficient
      * architecture providing high accuracy for general-purpose image
-     * classification.
+     * classification. Its ImageNet vocabulary has no NSFW classes, so it
+     * cannot detect NSFW content — for moderation, use
+     * {@link createNsfwClassifier} with a checkpoint fine-tuned for it.
      */
     // int8 keeps its squeeze-excitation blocks fp32: 75.0% top-1 on 1000
     // ImageNetV2 images against fp32's 75.8%, still 2.2x faster than fp32.

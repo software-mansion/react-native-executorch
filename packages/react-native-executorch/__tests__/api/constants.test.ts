@@ -17,6 +17,7 @@ const VOCABULARIES = {
   PASCAL_VOC_LABELS: 21,
   COCO_CLASSES: 91,
   COCO_CLASSES_YOLO: 80,
+  NSFW_LABELS: 5,
 } as const;
 
 const vocabulary = (name: keyof typeof VOCABULARIES): readonly string[] => constants[name];
@@ -73,6 +74,14 @@ describe('dataset label arrays', () => {
   it('has no duplicates in the deduplicated detection vocabularies', () => {
     expect(new Set(constants.COCO_CLASSES_YOLO).size).toBe(constants.COCO_CLASSES_YOLO.length);
     expect(new Set(constants.PASCAL_VOC_LABELS).size).toBe(constants.PASCAL_VOC_LABELS.length);
+  });
+
+  it('keeps the canonical NSFW vocabulary unique and lowercase', () => {
+    // The NSFW pipeline buckets classes by label name, so a duplicated or
+    // misspelled entry would silently move probability mass between the
+    // safe and NSFW totals.
+    expect(new Set(constants.NSFW_LABELS).size).toBe(constants.NSFW_LABELS.length);
+    for (const label of constants.NSFW_LABELS) expect(label).toBe(label.toLowerCase());
   });
 });
 

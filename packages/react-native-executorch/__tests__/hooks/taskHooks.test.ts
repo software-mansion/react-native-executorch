@@ -9,6 +9,7 @@ import type { ModelSource } from '../../src/core/model';
 import { RangeDim, constraint, f32, i64, method } from '../../src/core/schema';
 import { setTelemetryEnabled } from '../../src/fetcher/telemetry';
 import { useClassifier } from '../../src/hooks/useClassifier';
+import { useNsfwClassifier } from '../../src/hooks/useNsfwClassifier';
 import { useColbertEmbedder } from '../../src/hooks/useColbertEmbedder';
 import { useTokenizer } from '../../src/hooks/useTokenizer';
 import { deferred, fakeNet } from '../support/blobUtilMock';
@@ -202,6 +203,48 @@ describe('useClassifier', () => {
     await waitFor(() => expect(result.current.resource?.modelPath).toBe(cachePathFor(otherUrl)));
 
     expect(fakeJsi.liveModels()).toEqual([cachePathFor(otherUrl)]);
+  });
+});
+
+describe('useNsfwClassifier', () => {
+  const nsfwConfig = {
+    modelPath: MODEL_URL,
+    modelOpts: { ...STRETCH_PREPROCESSING, labels: ['normal', 'nsfw'] as const },
+  };
+
+  it('loads, classifies, and releases the model on unmount', async () => {
+    registerModelAtCachePath();
+    const { result, unmount } = await renderHook(() => useNsfwClassifier(nsfwConfig));
+    await waitFor(() => expect(result.current.isReady).toBe(true));
+
+    expect(result.current.labels).toEqual(['normal', 'nsfw']);
+    expect(result.current.classifyNsfw).toBeInstanceOf(Function);
+    expect(result.current.classifyNsfwWorklet).toBeInstanceOf(Function);
+
+    const classification = await result.current.classifyNsfw!(imageBuffer(8, 8));
+    expect(classification.label).toBe('nsfw');
+    expect(classification.isNsfw).toBe(true);
+    // e^5 / (1 + e^5) for the scripted logits [0, 5].
+    expect(classification.nsfwConfidence).toBeCloseTo(0.9933, 3);
+
+    await unmount();
+    expect(fakeJsi.liveModels()).toEqual([]);
+    expect(fakeJsi.liveTensors()).toBe(0);
+  });
+
+  it('reports not-ready while the download is still in flight', async () => {
+    registerModelAtCachePath();
+    const gate = deferred();
+    fakeNet.serve(MODEL_URL, { gate: gate.promise });
+
+    const { result } = await renderHook(() => useNsfwClassifier(nsfwConfig));
+
+    expect(result.current.isReady).toBe(false);
+    expect(result.current.classifyNsfw).toBeUndefined();
+    expect(result.current.labels).toEqual(['normal', 'nsfw']);
+
+    gate.resolve();
+    await waitFor(() => expect(result.current.isReady).toBe(true));
   });
 });
 

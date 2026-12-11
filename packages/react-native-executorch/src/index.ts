@@ -45,6 +45,7 @@
 
 // Hooks — primary API for app developers
 export * from './hooks/useClassifier';
+export * from './hooks/useNsfwClassifier';
 export * from './hooks/useStyleTransfer';
 export * from './hooks/useDepthEstimator';
 export * from './hooks/useInpainter';
@@ -76,6 +77,7 @@ export * from './constants';
 
 // Task APIs — for developers needing manual lifetime/disposal control
 export * from './extensions/cv/tasks/classification';
+export * from './extensions/cv/tasks/nsfwClassification';
 export * from './extensions/cv/tasks/styleTransfer';
 export * from './extensions/cv/tasks/depthEstimation';
 export * from './extensions/cv/tasks/inpainting';
