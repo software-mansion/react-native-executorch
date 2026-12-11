@@ -491,12 +491,27 @@ export async function createCohereTranscribeSpeechToText(
     const splitWords = (text: string, noSpace: boolean): string[] => {
       'worklet';
       if (!noSpace) return text.split(/\s+/).filter((word) => word !== '');
-      return Array.from(tokenizer.encode(text), (token) => {
+      // A character outside the vocabulary is several byte-fallback pieces
+      // ("<0xE6>", "<0x8D>", "<0xA8>"), which only decode together: a run of
+      // them gives its characters, each one a word.
+      const words: string[] = [];
+      let byteRun: number[] = [];
+      const closeByteRun = () => {
+        if (byteRun.length === 0) return;
+        words.push(...tokenizer.decode(Int32Array.from(byteRun)));
+        byteRun = [];
+      };
+      for (const token of tokenizer.encode(text)) {
         const piece = tokenizer.idToToken(token);
-        // A lone byte of a longer character decodes to U+FFFD, which has no label.
-        if (/^<0x[0-9A-Fa-f]{2}>$/.test(piece)) return '\uFFFD';
-        return piece.replace(/▁/g, ' ').replace(/^ /, '');
-      });
+        if (/^<0x[0-9A-Fa-f]{2}>$/.test(piece)) {
+          byteRun.push(token);
+          continue;
+        }
+        closeByteRun();
+        words.push(piece.replace(/▁/g, ' ').replace(/^ /, ''));
+      }
+      closeByteRun();
+      return words;
     };
 
     // Times the words of `text` on `blocks`, in seconds from its start.

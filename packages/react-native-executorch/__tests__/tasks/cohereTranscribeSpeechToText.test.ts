@@ -35,13 +35,18 @@ const config = {
   },
 } as const;
 
+// Two characters in neither vocabulary: each is written as the three pieces
+// of its UTF-8 bytes, which only decode together.
+const RARE_A = ['<0xE6>', '<0x8D>', '<0xA8>']; // 捨
+const RARE_B = ['<0xE9>', '<0x8F>', '<0xA1>']; // 鏡
+
 // prettier-ignore
 const TOKENS = [
   '<|endoftext|>', '▁', '<|startofcontext|>', '<|startoftranscript|>', '<|pnc|>',
   '<|verbatim|>', '<|clean|>', '<|unklang|>',
   '<|ar|>', '<|de|>', '<|el|>', '<|en|>', '<|es|>', '<|fr|>', '<|it|>', '<|ja|>', '<|ko|>',
   '<|nl|>', '<|pl|>', '<|pt|>', '<|vi|>', '<|zh|>',
-  'hello', 'world',
+  'hello', 'world', ...RARE_A, ...RARE_B,
 ];
 const ID = Object.fromEntries(TOKENS.map((t, i) => [t, i]));
 const EOS = ID['<|endoftext|>']!;
@@ -69,8 +74,10 @@ type Calls = {
 };
 
 const ALIGN_TOKENIZER_PATH = '/models/alignment_tokenizer.json';
-// The word timestamp head's vocabulary; the word-start marker is its blank.
-const ALIGN_TOKENS = ['hello', 'world', '▁'];
+// The word timestamp head's vocabulary; the word-start marker is its blank,
+// the last class.
+const ALIGN_TOKENS = ['hello', 'world', ...RARE_A, ...RARE_B, '▁'];
+const ALIGN_BLANK = ALIGN_TOKENS.length - 1;
 const TIMED_SCHEMA = exported({
   ...SCHEMA,
   ...method(
@@ -100,7 +107,10 @@ const register = (
         for (let f = 0; f < lp.shape[0]!; f++) {
           const heard = ALIGN_TOKENS.indexOf(ctc!(f));
           for (let c = 0; c < ALIGN_TOKENS.length; c++) {
-            lp.setElement(f * ALIGN_TOKENS.length + c, c === (heard < 0 ? 2 : heard) ? 0 : -10);
+            lp.setElement(
+              f * ALIGN_TOKENS.length + c,
+              c === (heard < 0 ? ALIGN_BLANK : heard) ? 0 : -10
+            );
           }
         }
         for (let i = 0; i < boundary.shape[0]! * 2; i++) boundary.setElement(i, -1);
@@ -126,8 +136,12 @@ const register = (
     },
   });
   fakeJsi.registerModel(VAD_PATH, { schema: VAD_SCHEMA });
-  fakeJsi.registerTokenizer(TOKENIZER_PATH, { tokens: TOKENS, specialIds: [0, 2, 3, 4, 5, 6, 7] });
-  fakeJsi.registerTokenizer(ALIGN_TOKENIZER_PATH, { tokens: ALIGN_TOKENS });
+  fakeJsi.registerTokenizer(TOKENIZER_PATH, {
+    tokens: TOKENS,
+    specialIds: [0, 2, 3, 4, 5, 6, 7],
+    byteFallback: true,
+  });
+  fakeJsi.registerTokenizer(ALIGN_TOKENIZER_PATH, { tokens: ALIGN_TOKENS, byteFallback: true });
   return calls;
 };
 
@@ -387,6 +401,46 @@ describe('createCohereTranscribeSpeechToText', () => {
     expect(words[2]!.end - words[2]!.start).toBeCloseTo(0.16);
     stt.dispose();
   });
+
+  it.each([
+    {
+      where: 'inside the text',
+      // What the head hears in each 80 ms frame: one label per byte piece.
+      frames: ['hello', 'hello', '▁', ...RARE_A, ...RARE_B, '▁', 'world', 'world'],
+      text: 'hello 捨鏡 world',
+      words: [
+        { text: 'hello', start: 0, end: 0.16 },
+        { text: '捨', start: 0.24, end: 0.48 },
+        { text: '鏡', start: 0.48, end: 0.72 },
+        { text: 'world', start: 0.8, end: 0.96 },
+      ],
+    },
+    {
+      where: 'at its end',
+      frames: ['hello', 'hello', '▁', ...RARE_A],
+      text: 'hello 捨',
+      words: [
+        { text: 'hello', start: 0, end: 0.16 },
+        { text: '捨', start: 0.24, end: 0.48 },
+      ],
+    },
+  ])(
+    'times the characters of a run of byte-fallback pieces $where',
+    async ({ frames, text, words }) => {
+      // The decoder writes each label once, after the Japanese prompt.
+      const said = frames.filter((label, f) => label !== '▁' && label !== frames[f - 1]);
+      register(
+        Object.fromEntries(said.map((token, i) => [said[i - 1] ?? '<|ja|>', { [token]: 1 }])),
+        (f) => frames[f] ?? '▁'
+      );
+      const stt = await createCohereTranscribeSpeechToText(timedConfig);
+
+      const result = await stt.transcribeWithTimestamps(speech(1), { language: 'ja' });
+
+      expect(result).toEqual({ text, words });
+      stt.dispose();
+    }
+  );
 
   it('keeps transcribing with a model or config that cannot time words', async () => {
     register(HELLO_WORLD);
