@@ -519,38 +519,40 @@ export async function createQwen3AsrSpeechToText(
     const transcribe = wrapAsync(transcribeWorklet, runtime);
     const transcribeStop = () => isCancelled.setBlocking(true);
 
-    let isStreaming = false;
-    let audioBuffer = new Float32Array(0);
-    let signal: (() => void) | null = null;
+    // The stream being fed. Each `stream` call owns its audio and its wake-up,
+    // so one that was stopped cannot go on with the stream started after it.
+    type StreamState = { audioBuffer: Float32Array; signal: (() => void) | null };
+    let live: StreamState | null = null;
 
     const streamInsert = (audioChunk: Float32Array): void => {
-      if (!isStreaming) return;
+      if (!live) return;
 
-      const next = new Float32Array(audioBuffer.length + audioChunk.length);
-      next.set(audioBuffer);
-      next.set(audioChunk, audioBuffer.length);
-      audioBuffer = next;
-      signal?.();
-      signal = null;
+      const next = new Float32Array(live.audioBuffer.length + audioChunk.length);
+      next.set(live.audioBuffer);
+      next.set(audioChunk, live.audioBuffer.length);
+      live.audioBuffer = next;
+      live.signal?.();
+      live.signal = null;
     };
 
     const streamStop = (): void => {
-      if (!isStreaming) return;
+      const stopped = live;
+      if (!stopped) return;
 
-      isStreaming = false;
-      signal?.();
-      signal = null;
+      live = null;
+      stopped.signal?.();
+      stopped.signal = null;
     };
 
     async function* stream(
       options?: Qwen3AsrStreamOptions
     ): AsyncGenerator<{ committed: string; nonCommitted: string }> {
-      if (isStreaming) {
+      if (live) {
         throw RnExecuTorchError('INVALID_STATE', 'Streaming is already in progress');
       }
       resolveLanguage(options);
-      isStreaming = true;
-      audioBuffer = new Float32Array(0);
+      const own: StreamState = { audioBuffer: new Float32Array(0), signal: null };
+      live = own;
 
       voiceDetector.resetStream();
 
@@ -564,19 +566,19 @@ export async function createQwen3AsrSpeechToText(
           committedText += (committedText ? ' ' : '') + currentText;
           currentText = '';
         }
-        audioBuffer = audioBuffer.slice(processedLength);
+        own.audioBuffer = own.audioBuffer.slice(processedLength);
         processedLength = 0;
       };
 
       try {
-        while (isStreaming) {
-          if (audioBuffer.length - processedLength < STRIDE_SIZE) {
-            await new Promise<void>((resolve) => (signal = resolve));
+        while (live === own) {
+          if (own.audioBuffer.length - processedLength < STRIDE_SIZE) {
+            await new Promise<void>((resolve) => (own.signal = resolve));
             continue;
           }
 
-          const newSamples = audioBuffer.slice(processedLength);
-          processedLength = audioBuffer.length;
+          const newSamples = own.audioBuffer.slice(processedLength);
+          processedLength = own.audioBuffer.length;
 
           const event = voiceDetector.detectVoiceOnStream(newSamples, options?.vadOptions);
           switch (event) {
@@ -585,34 +587,34 @@ export async function createQwen3AsrSpeechToText(
               break;
             case 'speechEnd':
               isSpeaking = false;
-              currentText = await transcribe(audioBuffer.slice(0, processedLength), options);
+              currentText = await transcribe(own.audioBuffer.slice(0, processedLength), options);
               commit();
               yield { committed: committedText, nonCommitted: '' };
               continue;
           }
 
           if (isSpeaking) {
-            currentText = await transcribe(audioBuffer.slice(0, processedLength), options);
+            currentText = await transcribe(own.audioBuffer.slice(0, processedLength), options);
             if (processedLength >= maxSamples) commit();
             yield { committed: committedText, nonCommitted: currentText };
           } else {
-            const retainSamples = Math.min(audioBuffer.length, STRIDE_SIZE);
-            audioBuffer = audioBuffer.slice(audioBuffer.length - retainSamples);
-            processedLength = audioBuffer.length;
+            const retainSamples = Math.min(own.audioBuffer.length, STRIDE_SIZE);
+            own.audioBuffer = own.audioBuffer.slice(own.audioBuffer.length - retainSamples);
+            processedLength = own.audioBuffer.length;
             yield { committed: committedText, nonCommitted: '' };
           }
         }
 
-        if (isSpeaking && audioBuffer.length > 0) {
-          currentText = await transcribe(audioBuffer, options);
+        if (isSpeaking && own.audioBuffer.length > 0) {
+          currentText = await transcribe(own.audioBuffer, options);
           commit();
           yield { committed: committedText, nonCommitted: '' };
         }
       } finally {
-        signal = null;
-        isStreaming = false;
-        voiceDetector.resetStream();
-        audioBuffer = new Float32Array(0);
+        own.signal = null;
+        if (live === own) live = null;
+        // The detector's state belongs to the stream started since, if any.
+        if (!live) voiceDetector.resetStream();
       }
     }
 
