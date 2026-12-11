@@ -190,7 +190,7 @@ import { createCohereTranscribeSpeechToText, download, models } from 'react-nati
 const BASE =
   'https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch/resolve/v1.1.0-dev';
 const model = await download({
-  name: 'cohere-transcribe',
+  name: 'cohere-transcribe' as const,
   modelPath: `${BASE}/xnnpack/cohere_transcribe_2_0_nano_xnnpack_8da4w_mixed.pte`,
   tokenizerPath: `${BASE}/tokenizer.json`,
   vadModel: models.voiceActivityDetection.FSMN_VAD.DEFAULT,
