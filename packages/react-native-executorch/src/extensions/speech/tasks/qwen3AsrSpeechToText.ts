@@ -487,9 +487,11 @@ export async function createQwen3AsrSpeechToText(
       return !inTranscript && transcript.startsWith('language ') ? '' : transcript;
     };
 
+    // `stream` passes its options through, so the speech check below follows
+    // the same `vadOptions` as the detection that started the transcription.
     const transcribeWorklet = (
       audio: Float32Array,
-      options?: Qwen3AsrSttOptions,
+      options?: Qwen3AsrStreamOptions,
       onToken?: (token: string) => void
     ): string => {
       'worklet';
@@ -497,7 +499,7 @@ export async function createQwen3AsrSpeechToText(
       const language = resolveLanguage(options);
 
       const parts: string[] = [];
-      const speech = detectVoiceWorklet(audio);
+      const speech = detectVoiceWorklet(audio, options?.vadOptions);
       for (const [start, end] of splitAtSpeechGaps(audio, speech, maxSamples)) {
         if (isCancelled.getBlocking()) break;
         const part = transcribePiece(audio.subarray(start, end), language, onToken);

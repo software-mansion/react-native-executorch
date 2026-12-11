@@ -313,6 +313,16 @@ describe('createQwen3AsrSpeechToText stream', () => {
     return heard;
   };
 
+  /** Registers a VAD that gives every frame a speech probability of 0.4. */
+  const registerQuietVad = () =>
+    fakeJsi.registerModel(VAD_PATH, {
+      schema: VAD_SCHEMA,
+      execute: (_, inputs, outputs) => {
+        const rows = (inputs[0] as FakeTensor).shape[0]!;
+        for (let r = 0; r < rows; r++) outputs[0]!.setElement(r * 2, 0.6);
+      },
+    });
+
   /** The results a stopped stream still has to give. */
   const rest = async (results: Results) => {
     const left = [];
@@ -332,6 +342,21 @@ describe('createQwen3AsrSpeechToText stream', () => {
       clearTimeout(timer);
     }
   };
+
+  it("checks a transcription for speech with the stream's vadOptions", async () => {
+    registerHelloWorld();
+    registerQuietVad();
+    const stt = await createQwen3AsrSpeechToText(config);
+
+    const results = stt.stream({ vadOptions: { speechThreshold: 0.3 } });
+    const first = results.next();
+    stt.streamInsert(speech(1));
+
+    expect((await first).value).toEqual({ committed: '', nonCommitted: 'hello world' });
+    stt.streamStop();
+    expect(await rest(results)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    stt.dispose();
+  });
 
   it('starts a new stream right after streamStop()', async () => {
     const heard = registerHelloWorld();

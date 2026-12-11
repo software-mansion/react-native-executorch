@@ -1,5 +1,6 @@
 /**
- * Whisper live streaming: what each `stream` call owns.
+ * Whisper live streaming: what each `stream` call owns, and which options
+ * reach the transcriptions it starts.
  *
  * The decode loop depends on real weights and is not what these tests are
  * about (see `remainingTasks.test.ts`): the fake decoder writes "hello world"
@@ -111,6 +112,21 @@ const answer = async <T>(next: Promise<T>) => {
 };
 
 describe('createWhisperSpeechToText stream', () => {
+  it("checks a transcription for speech with the stream's vadOptions", async () => {
+    registerHelloWorld();
+    registerVad(0.4);
+    const stt = await createWhisperSpeechToText(config);
+
+    const results = stt.stream({ language: 'en', vadOptions: { speechThreshold: 0.3 } });
+    const first = results.next();
+    stt.streamInsert(speech(1));
+
+    expect((await first).value).toEqual({ committed: '', nonCommitted: 'hello world' });
+    stt.streamStop();
+    expect(await rest(results)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    stt.dispose();
+  });
+
   it('starts a new stream right after streamStop()', async () => {
     const heard = registerHelloWorld();
     registerVad();

@@ -251,9 +251,11 @@ export async function createWhisperSpeechToText<L extends WhisperLanguage = Whis
       return tLogits.through(argmax, tArgmax).getData(new Int32Array(1))[0]!;
     };
 
+    // `stream` passes its options through, so the speech check below follows
+    // the same `vadOptions` as the detection that started the transcription.
     const transcribeWorklet = (
       audio: Float32Array,
-      options: WhisperSttOptions<L>,
+      options: WhisperStreamOptions<L>,
       onToken?: (token: string) => void
     ): string => {
       'worklet';
@@ -278,7 +280,7 @@ export async function createWhisperSpeechToText<L extends WhisperLanguage = Whis
       const maxNewTokens = MAX_SEQ_LEN - promptTokens.length;
 
       let text = '';
-      const speech = detectVoiceWorklet(audio);
+      const speech = detectVoiceWorklet(audio, options.vadOptions);
 
       for (const [start, end] of splitAtSpeechGaps(audio, speech, BUFFER_SIZE)) {
         if (isCancelled.getBlocking()) break;
