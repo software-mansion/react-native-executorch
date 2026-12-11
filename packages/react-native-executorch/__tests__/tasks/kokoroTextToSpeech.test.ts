@@ -511,6 +511,26 @@ describe('createKokoroTextToSpeech — padded models', () => {
     const pauseSamples = (200 * KOKORO_SAMPLE_RATE) / 1000;
     expect(chunk!.audio).toHaveLength(3 * 8 * TICKS_PER_DURATION + pauseSamples);
   });
+
+  it.each([
+    // A trailing combining mark is part of the spoken vowel
+    ['ab\u0303', 4, 0],
+    // Every trailing punctuation mark is cut, and the longest pause among them wins
+    ['ab?!', 3, 500],
+    ['ab.\u201d', 3, 375],
+  ])('trims %j after its last spoken token', async (text, spokenTokens, pauseMs) => {
+    fakeJsi.registerModel(PREDICTOR_PATH, {
+      schema: paddedPredictor,
+      execute: predictsDurations(8),
+    });
+    fakeJsi.registerModel(SYNTHESIZER_PATH, { schema: paddedSynthesizer, execute: emitsTone });
+    const tts = tracked(await createKokoroTextToSpeech(config));
+
+    const [chunk] = await collect(tts.synthesize(text, { voice: 'af_heart', phonemize: false }));
+
+    const pauseSamples = (pauseMs * KOKORO_SAMPLE_RATE) / 1000;
+    expect(chunk!.audio).toHaveLength(spokenTokens * 8 * TICKS_PER_DURATION + pauseSamples);
+  });
 });
 
 describe('createKokoroTextToSpeech — word timings', () => {

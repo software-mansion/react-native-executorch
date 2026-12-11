@@ -55,8 +55,6 @@ const MIN_SPEED = 0.1;
 const MAX_SPEED = 3.0;
 const SILENCE_PADDING_MS = 50; // silence kept at both edges of a synthesized chunk
 
-// Distinguishes spoken phonemes from punctuation and suprasegmental markers.
-const LETTER_PATTERN = /\p{L}/u;
 // Phonemes a word's timing is measured over, leaving out its punctuation.
 const SPOKEN_PATTERN = /[\p{L}\p{M}]/u;
 
@@ -440,13 +438,15 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
         // stripped of the remaining silence.
         let audio: Float32Array = tAudio.getData(new Float32Array(tAudio.numel));
 
-        const lastPhoneme = phonemes[phonemes.length - 1] ?? '';
-
         if (padIndex > 1) {
-          // Skip the closing PAD token, as well as any punctuation just before it.
-          // Checks the last encoded phoneme: the tokenizer drops unknown ones.
-          const lastEncoded = phonemes[phonemeIndices[padIndex - 1]!] ?? '';
-          const lastTokenIndex = LETTER_PATTERN.test(lastEncoded) ? padIndex - 1 : padIndex - 2;
+          // Skip the closing PAD token, as well as all punctuation just before it
+          let lastTokenIndex = padIndex - 1;
+          while (
+            lastTokenIndex > 0 &&
+            !SPOKEN_PATTERN.test(phonemes[phonemeIndices[lastTokenIndex]!] ?? '')
+          ) {
+            lastTokenIndex--;
+          }
 
           let lastTimestamp = 0;
           for (let i = 0; i <= lastTokenIndex; i++) lastTimestamp += tokenDurations[i]!;
@@ -473,7 +473,11 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
         }
 
         // 6. Append a natural pause matching the chunk's ending punctuation
-        const pauseSamples = (KOKORO_PAUSE_MS[lastPhoneme] ?? 0) * SAMPLES_PER_MS;
+        let pauseMs = 0;
+        for (let i = phonemes.length - 1; i >= 0 && !SPOKEN_PATTERN.test(phonemes[i]!); i--) {
+          pauseMs = Math.max(pauseMs, KOKORO_PAUSE_MS[phonemes[i]!] ?? 0);
+        }
+        const pauseSamples = pauseMs * SAMPLES_PER_MS;
         const result = new Float32Array(audio.length + pauseSamples);
         result.set(audio);
 
