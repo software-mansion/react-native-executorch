@@ -17,7 +17,7 @@ React Native ExecuTorch supports only the [New Architecture](https://reactnative
     <thead>
       <tr>
         <th rowSpan={2}>React Native ExecuTorch</th>
-        <th colSpan={11}>React Native version</th>
+        <th colSpan={12}>React Native version</th>
       </tr>
       <tr>
         <th>0.78</th>
@@ -31,6 +31,7 @@ React Native ExecuTorch supports only the [New Architecture](https://reactnative
         <th>0.86</th>
         <th>0.87</th>
         <th>0.88</th>
+        <th>0.89</th>
       </tr>
     </thead>
     <tbody>
@@ -44,6 +45,7 @@ React Native ExecuTorch supports only the [New Architecture](https://reactnative
         <td><div className={styles.supported}>yes</div></td>
         <td><div className={styles.supported}>yes</div></td>
         <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.partial}>untested&#8224;</div></td>
         <td><div className={styles.partial}>untested&#8224;</div></td>
         <td><div className={styles.partial}>untested&#8224;</div></td>
         <td><div className={styles.partial}>untested&#8224;</div></td>
@@ -61,6 +63,7 @@ React Native ExecuTorch supports only the [New Architecture](https://reactnative
         <td><div className={styles.partial}>untested&#8224;</div></td>
         <td><div className={styles.partial}>untested&#8224;</div></td>
         <td><div className={styles.partial}>untested&#8224;</div></td>
+        <td><div className={styles.partial}>untested&#8224;</div></td>
       </tr>
       <tr>
         <td><div className={styles.version}>0.10.x</div></td>
@@ -75,6 +78,22 @@ React Native ExecuTorch supports only the [New Architecture](https://reactnative
         <td><div className={styles.supported}>yes</div></td>
         <td><div className={styles.partial}>untested&#8225;</div></td>
         <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.notSupported}>no&#167;</div></td>
+      </tr>
+      <tr>
+        <td><div className={styles.version}>1.1.x</div></td>
+        <td><div className={styles.notSupported}>no</div></td>
+        <td><div className={styles.notSupported}>no</div></td>
+        <td><div className={styles.notSupported}>no</div></td>
+        <td><div className={styles.notSupported}>no*</div></td>
+        <td><div className={styles.notSupported}>no*</div></td>
+        <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.supported}>yes</div></td>
+        <td><div className={styles.supported}>yes&#167;</div></td>
       </tr>
     </tbody>
   </table>
@@ -82,9 +101,8 @@ React Native ExecuTorch supports only the [New Architecture](https://reactnative
 
 <div className={styles.footnote}>
 
-**\*** `react-native-executorch` 0.10 needs `react-native-worklets`
-`>=0.10.0 <0.14.0`, and worklets 0.10 is the first release to serialize an
-`ArrayBufferView` natively ([reanimated
+**\*** Versions 0.10.x and 1.1.x require `react-native-worklets` 0.10 or newer.
+Worklets 0.10 is the first release to serialize an `ArrayBufferView` natively ([reanimated
 #9475](https://github.com/software-mansion/react-native-reanimated/pull/9475));
 older ones rebuild the view over its whole backing buffer, losing `byteOffset`
 and `length`. Worklets 0.10 in turn requires React Native 0.83+, which is what
@@ -93,14 +111,14 @@ rules out 0.81 and 0.82.
 **†** Not verified. 0.8.x and 0.9.x were released before React Native 0.86 and
 are maintained on the `legacy` dist-tag only.
 
-**‡** Not covered by CI. React Native 0.88 is verified through Expo SDK 58.
+**‡** Not covered by 0.10.x CI. React Native 0.88 is verified through Expo SDK 58.
 
-</div>
-
-The current library accepts Worklets 0.14.x. For React Native 0.89, use Worklets
-0.14.x and create bare iOS apps with the Community CLI
+**§** React Native 0.89 requires Worklets 0.14.x, which is outside the 0.10.x
+peer range. For new bare iOS apps, pass the Community CLI
 [`--skip-spm` option](https://reactnative.dev/blog/2026/12/09/react-native-0.89#swift-package-manager-default-for-new-projects)
 to use CocoaPods.
+
+</div>
 
 ## Expo SDK
 
