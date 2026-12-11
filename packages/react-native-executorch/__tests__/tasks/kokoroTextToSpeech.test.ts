@@ -513,11 +513,16 @@ describe('createKokoroTextToSpeech — padded models', () => {
   });
 
   it.each([
-    // A trailing combining mark is part of the spoken vowel
+    // Combining marks and tone arrows belong to the syllable before them
     ['ab\u0303', 4, 0],
+    ['ma↘', 4, 0],
+    ['mau→.', 5, 375],
     // Every trailing punctuation mark is cut, and the longest pause among them wins
     ['ab?!', 3, 500],
     ['ab.\u201d', 3, 375],
+    // Characters outside the vocabulary still set the pause
+    ['ab।', 3, 375],
+    ['-', 1, 200],
   ])('trims %j after its last spoken token', async (text, spokenTokens, pauseMs) => {
     fakeJsi.registerModel(PREDICTOR_PATH, {
       schema: paddedPredictor,
@@ -530,6 +535,23 @@ describe('createKokoroTextToSpeech — padded models', () => {
 
     const pauseSamples = (pauseMs * KOKORO_SAMPLE_RATE) / 1000;
     expect(chunk!.audio).toHaveLength(spokenTokens * 8 * TICKS_PER_DURATION + pauseSamples);
+  });
+
+  it('times a word through its trailing tone arrow', async () => {
+    fakeJsi.registerModel(PREDICTOR_PATH, {
+      schema: paddedPredictor,
+      execute: predictsDurations(8),
+    });
+    fakeJsi.registerModel(SYNTHESIZER_PATH, { schema: paddedSynthesizer, execute: emitsTone });
+    const tts = tracked(await createKokoroTextToSpeech(config));
+
+    const [chunk] = await collect(tts.synthesize('mau→.', { voice: 'af_heart', phonemize: false }));
+
+    // After the leading pad, through `m`, `a`, `u` and `→`
+    const tokenSeconds = (8 * TICKS_PER_DURATION) / KOKORO_SAMPLE_RATE;
+    expect(chunk!.words).toEqual([
+      expect.objectContaining({ start: tokenSeconds, end: 5 * tokenSeconds }),
+    ]);
   });
 });
 

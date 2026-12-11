@@ -55,8 +55,9 @@ const MIN_SPEED = 0.1;
 const MAX_SPEED = 3.0;
 const SILENCE_PADDING_MS = 50; // silence kept at both edges of a synthesized chunk
 
-// Phonemes a word's timing is measured over, leaving out its punctuation.
-const SPOKEN_PATTERN = /[\p{L}\p{M}]/u;
+// Punctuation and spaces: the only tokens that are not spoken. Everything else,
+// including combining marks and tone arrows, is part of a pronounced syllable.
+const SILENT_PATTERN = /[\p{P}\p{Z}]/u;
 
 // Token counts a Kokoro sub-model accepts. A padded model takes one count and
 // one only, so its bounds collapse onto that single constant.
@@ -438,20 +439,18 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
         // stripped of the remaining silence.
         let audio: Float32Array = tAudio.getData(new Float32Array(tAudio.numel));
 
-        if (padIndex > 1) {
-          // Skip the closing PAD token, as well as all punctuation just before it
-          let lastTokenIndex = padIndex - 1;
-          while (
-            lastTokenIndex > 0 &&
-            !SPOKEN_PATTERN.test(phonemes[phonemeIndices[lastTokenIndex]!] ?? '')
-          ) {
-            lastTokenIndex--;
-          }
-
-          let lastTimestamp = 0;
-          for (let i = 0; i <= lastTokenIndex; i++) lastTimestamp += tokenDurations[i]!;
-          audio = audio.subarray(0, Math.min(lastTimestamp * TICKS_PER_DURATION, audio.length));
+        // The last spoken token: skips the closing PAD token and all punctuation before it
+        let lastTokenIndex = padIndex - 1;
+        while (
+          lastTokenIndex > 0 &&
+          SILENT_PATTERN.test(phonemes[phonemeIndices[lastTokenIndex]!] ?? '')
+        ) {
+          lastTokenIndex--;
         }
+
+        let lastTimestamp = 0;
+        for (let i = 0; i <= lastTokenIndex; i++) lastTimestamp += tokenDurations[i]!;
+        audio = audio.subarray(0, Math.min(lastTimestamp * TICKS_PER_DURATION, audio.length));
 
         const unstripped = audio;
         audio = stripAudio(audio, SILENCE_PADDING_MS * SAMPLES_PER_MS);
@@ -472,9 +471,11 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
           tick = nextTick;
         }
 
-        // 6. Append a natural pause matching the chunk's ending punctuation
+        // 6. Append a natural pause matching the chunk's ending punctuation: the
+        // longest one after the last spoken token, including characters the
+        // tokenizer dropped
         let pauseMs = 0;
-        for (let i = phonemes.length - 1; i >= 0 && !SPOKEN_PATTERN.test(phonemes[i]!); i--) {
+        for (let i = phonemeIndices[lastTokenIndex]! + 1; i < phonemes.length; i++) {
           pauseMs = Math.max(pauseMs, KOKORO_PAUSE_MS[phonemes[i]!] ?? 0);
         }
         const pauseSamples = pauseMs * SAMPLES_PER_MS;
@@ -621,7 +622,7 @@ function timeWord(
   let end = -Infinity;
   let offset = word.phonemeOffset;
   for (const phoneme of phonemes.slice(offset, offset + word.phonemeLength)) {
-    if (SPOKEN_PATTERN.test(phoneme) && !Number.isNaN(phonemeStarts[offset]!)) {
+    if (!SILENT_PATTERN.test(phoneme) && !Number.isNaN(phonemeStarts[offset]!)) {
       start = Math.min(start, phonemeStarts[offset]!);
       end = Math.max(end, phonemeEnds[offset]!);
     }
