@@ -443,8 +443,10 @@ export async function createKokoroTextToSpeech<K extends PropertyKey>(
         const lastPhoneme = phonemes[phonemes.length - 1] ?? '';
 
         if (padIndex > 1) {
-          // Skip the closing PAD token, as well as any punctuation just before it
-          const lastTokenIndex = LETTER_PATTERN.test(lastPhoneme) ? padIndex - 1 : padIndex - 2;
+          // Skip the closing PAD token, as well as any punctuation just before it.
+          // Checks the last encoded phoneme: the tokenizer drops unknown ones.
+          const lastEncoded = phonemes[phonemeIndices[padIndex - 1]!] ?? '';
+          const lastTokenIndex = LETTER_PATTERN.test(lastEncoded) ? padIndex - 1 : padIndex - 2;
 
           let lastTimestamp = 0;
           for (let i = 0; i <= lastTokenIndex; i++) lastTimestamp += tokenDurations[i]!;

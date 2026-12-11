@@ -495,6 +495,22 @@ describe('createKokoroTextToSpeech — padded models', () => {
     // Cut after `b`, the last spoken token
     expect(chunk!.audio).toHaveLength(3 * 8 * TICKS_PER_DURATION);
   });
+
+  it('keeps the last spoken token when a trailing phoneme is not in the vocabulary', async () => {
+    fakeJsi.registerModel(PREDICTOR_PATH, {
+      schema: paddedPredictor,
+      execute: predictsDurations(8),
+    });
+    fakeJsi.registerModel(SYNTHESIZER_PATH, { schema: paddedSynthesizer, execute: emitsTone });
+    const tts = tracked(await createKokoroTextToSpeech(config));
+
+    // The tokenizer drops `-`, so `b` is still the last token before the closing pad
+    const [chunk] = await collect(tts.synthesize('ab-', { voice: 'af_heart', phonemize: false }));
+
+    // Cut after `b`, then the 200 ms pause `-` asks for
+    const pauseSamples = (200 * KOKORO_SAMPLE_RATE) / 1000;
+    expect(chunk!.audio).toHaveLength(3 * 8 * TICKS_PER_DURATION + pauseSamples);
+  });
 });
 
 describe('createKokoroTextToSpeech — word timings', () => {
