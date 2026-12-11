@@ -2180,7 +2180,7 @@ const PRIVACY_FILTER_NEMOTRON_MLX_INT8: PrivacyFilterModel<PrivacyFilterNemotron
 // =============================================================================
 // EmbeddingGemma
 // =============================================================================
-const EMBEDDINGGEMMA_2_BASE_URL = `${BASE_URL}/embeddinggemma-2-ExecuTorch/resolve/v1.1.0`;
+const EMBEDDINGGEMMA_2_BASE_URL = `${BASE_URL}/embeddinggemma-2-ExecuTorch/${NEXT_VERSION_TAG}`;
 const EMBEDDINGGEMMA_2_TOKENIZER = `${EMBEDDINGGEMMA_2_BASE_URL}/tokenizer.json`;
 const EMBEDDINGGEMMA_2_XNNPACK_8DA4W: GemmaEmbedderModel = {
   modelPath: `${EMBEDDINGGEMMA_2_BASE_URL}/xnnpack/embeddinggemma_2_xnnpack_8da4w.pte`,
