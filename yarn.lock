@@ -6090,11 +6090,14 @@ __metadata:
   dependencies:
     "@babel/core": "npm:^7.29.7"
     "@react-native/metro-config": "npm:^0.86.0"
+    "@types/jest": "npm:^29.5.14"
     "@types/react": "npm:~19.2.0"
     babel-preset-expo: "npm:~57.0.15"
     expo: "npm:~57.0.28"
     expo-build-properties: "npm:~57.0.22"
     expo-keep-awake: "npm:~57.0.2"
+    jest: "npm:^29.7.0"
+    jpeg-js: "npm:^0.4.4"
     react: "npm:19.2.3"
     react-native: "npm:0.86.3"
     react-native-blob-util: "npm:^0.25.0"
@@ -10284,6 +10287,13 @@ __metadata:
   version: 0.16.1
   resolution: "jimp-compact@npm:0.16.1"
   checksum: 10/c9645d159e187383483673a68a444486177b2ee18d6a404ff33fac79bd069610dd043740c4414ba92b3785a1a4daf1c97aee055be6cdcdf5a8623a8327da3c98
+  languageName: node
+  linkType: hard
+
+"jpeg-js@npm:^0.4.4":
+  version: 0.4.4
+  resolution: "jpeg-js@npm:0.4.4"
+  checksum: 10/30bb6e16e79db4bd6edbecf1140039bbab326de876f2d20685f04a38d03f70ef9fada1886f0bf58832a4dba4aa179311fc4be7df3d756cab8f1c74d745542f38
   languageName: node
   linkType: hard
 

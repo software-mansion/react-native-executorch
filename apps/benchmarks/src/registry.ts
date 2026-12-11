@@ -21,6 +21,7 @@ import SIZES from '../scripts/variant-sizes.json';
 const PLATFORM_OF_BACKEND: Record<string, readonly ('ios' | 'android')[]> = {
   coreml: ['ios'],
   mlx: ['ios'],
+  qnn: ['android'],
   vulkan: ['android'],
   xnnpack: ['ios', 'android'],
 };
@@ -116,11 +117,14 @@ function caseId(task: string, model: string, variant: string): string {
  * The first path wins and the rest are recorded as aliases.
  * @returns The variant list, in declaration order.
  */
-function collect(): RegistryVariant[] {
+function collect(): { variants: RegistryVariant[]; unrecognized: UnrecognizedNode[] } {
   const byFiles = new Map<string, { variant: RegistryVariant; aliases: string[] }>();
+  const unrecognized: UnrecognizedNode[] = [];
 
-  const walk = (node: unknown, path: string[]): void => {
-    if (!node || typeof node !== 'object' || Array.isArray(node)) return;
+  // Returns how many variants (including aliases) were found below `node`.
+  const walk = (node: unknown, path: string[]): number => {
+    if (!node || typeof node !== 'object' || Array.isArray(node)) return 0;
+    let found = 0;
 
     for (const [key, child] of Object.entries(node as Record<string, unknown>)) {
       if (key === 'DEFAULT') continue;
@@ -135,6 +139,7 @@ function collect(): RegistryVariant[] {
         const registryPath = [...path, key].join('.');
         const fileKey = files.join('|');
         const seen = byFiles.get(fileKey);
+        found++;
         if (seen) {
           seen.aliases.push(registryPath);
           continue;
@@ -159,14 +164,40 @@ function collect(): RegistryVariant[] {
         continue;
       }
 
-      walk(child, [...path, key]);
+      const before = unrecognized.length;
+      const below = walk(child, [...path, key]);
+      found += below;
+      // Files with no variant below them: a backend this registry does not
+      // know, so the variant never reaches a suite. Reported once, at the
+      // topmost such node.
+      if (below === 0 && files.length > 0) {
+        unrecognized.length = before;
+        unrecognized.push({ registryPath: [...path, key].join('.'), files });
+      }
     }
+    return found;
   };
 
   for (const [task, node] of Object.entries(models)) walk(node, [task]);
 
-  return [...byFiles.values()].map(({ variant, aliases }) => ({ ...variant, aliases }));
+  return {
+    variants: [...byFiles.values()].map(({ variant, aliases }) => ({ ...variant, aliases })),
+    unrecognized,
+  };
 }
 
+/** A registry node that holds model files but is not a variant this harness recognizes. */
+export interface UnrecognizedNode {
+  /** Dotted path into `models`. */
+  readonly registryPath: string;
+  /** The remote URLs it reaches. */
+  readonly files: readonly string[];
+}
+
+const collected = collect();
+
 /** Every distinct variant the registry publishes. */
-export const REGISTRY_VARIANTS: readonly RegistryVariant[] = collect();
+export const REGISTRY_VARIANTS: readonly RegistryVariant[] = collected.variants;
+
+/** Registry nodes with model files under a backend key this harness does not know. */
+export const UNRECOGNIZED_NODES: readonly UnrecognizedNode[] = collected.unrecognized;

@@ -21,6 +21,7 @@ import type { ThermalPeak } from './thermalWatch';
 import type { Stats } from './stats';
 import { config } from './config';
 import { INPUT_SPEC_VERSION } from './inputs';
+import { QUALITY_SPEC_VERSION } from './quality';
 
 /** Prefix that makes result lines greppable in a log stream. */
 export const LOG_PREFIX = 'RNE_BENCH';
@@ -82,6 +83,11 @@ export interface CaseResult {
   readonly units?: number;
   /** Per-task extras, e.g. an LLM's time to first token. */
   readonly detail?: Record<string, number>;
+  /**
+   * The output on real inputs, first repeat only. `kind` says how
+   * `scripts/compare-quality.mjs` scores it; see `src/quality.ts`.
+   */
+  readonly quality?: { readonly v: number; readonly kind: string } & Record<string, unknown>;
   /** What the thermal gate did before this measurement. */
   readonly gate?: GateResult;
   /**
@@ -139,6 +145,8 @@ export interface RunSettings {
   readonly maxBytes: number;
   /** Published URLs swapped for local builds. Empty for a registry run. */
   readonly urlMap: Readonly<Record<string, string>>;
+  /** `QUALITY_SPEC_VERSION` when quality is checked, absent with `--no-quality`. */
+  readonly quality?: number;
 }
 
 /**
@@ -157,6 +165,7 @@ export function runSettings(): RunSettings {
     maxTempC: config.maxTempC,
     maxBytes: config.maxBytes,
     urlMap: config.urlMap,
+    ...(config.measureQuality ? { quality: QUALITY_SPEC_VERSION } : {}),
   };
 }
 
@@ -253,6 +262,8 @@ export async function reportStart(plan: {
   readonly cases: readonly string[];
   readonly repeats: number;
   readonly skipped: readonly { readonly id: string; readonly reason: string }[];
+  /** Cases whose driver writes a quality summary, so a resume can backfill them. */
+  readonly qualityCases: readonly string[];
   readonly device: BenchDeviceInfo;
   readonly platform: string;
 }): Promise<void> {

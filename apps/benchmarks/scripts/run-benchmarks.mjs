@@ -41,6 +41,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { qualityInputs } from './quality-inputs.mjs';
 import { headerMismatches, parseJsonl } from './results.mjs';
 
 const APP_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -78,6 +79,7 @@ function parseArgs(argv) {
     ...DEFAULTS,
     launch: true,
     memory: true,
+    quality: true,
     resume: false,
     keepModels: false,
     order: 'registry',
@@ -88,6 +90,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--no-launch') options.launch = false;
     else if (arg === '--no-memory') options.memory = false;
+    else if (arg === '--no-quality') options.quality = false;
     else if (arg === '--resume') options.resume = true;
     else if (arg === '--keep-models') options.keepModels = true;
     else if (arg === '--order') options.order = argv[++i];
@@ -535,6 +538,18 @@ async function main() {
       return;
     }
 
+    if (request.url?.startsWith('/quality/')) {
+      // Real inputs for the untimed quality check; see scripts/quality-inputs.mjs.
+      const bytes = qualityInputs().get(request.url.slice('/quality/'.length));
+      if (!bytes) {
+        response.writeHead(404).end();
+        return;
+      }
+      response.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+      response.end(bytes);
+      return;
+    }
+
     if (request.url === '/completed') {
       // Successes on disk (from a resume or earlier in this run, before a
       // relaunch) plus whatever the app crashed on in this run.
@@ -594,6 +609,9 @@ async function main() {
       if (body.repeats !== Number(options.repeats)) {
         stale.push(`repeats ${body.repeats} != ${options.repeats}`);
       }
+      if (Boolean(body.settings?.quality) !== options.quality) {
+        stale.push(`quality ${Boolean(body.settings?.quality)} != ${options.quality}`);
+      }
       if (stale.length > 0) {
         fatal(
           `the app is running a stale bundle (${stale.join(', ')}).\n` +
@@ -642,7 +660,26 @@ async function main() {
           );
         }
       }
+      const qualitySpec = body.settings?.quality;
+      if (existing.header?.settings?.quality && !qualitySpec) {
+        fatal(`${paths.jsonl} was measured with quality checks; resume without --no-quality.`, 3);
+      }
       onDisk = new Set(existing.cases.map(writeKeyOf));
+      // Only repeat 1 checks quality, so a repeat 1 recorded without a summary
+      // (quality was off) or with an older spec would never get one. Dropping
+      // its key re-measures it; the newer row wins when the run is read back.
+      const lastOk = new Map();
+      for (const entry of existing.cases) {
+        if (entry.status === 'ok' && (entry.progress?.repeat ?? 1) === 1)
+          lastOk.set(entry.id, entry);
+      }
+      const backfill = qualitySpec
+        ? (body.qualityCases ?? []).filter((id) => {
+            const entry = lastOk.get(id);
+            return entry && entry.quality?.v !== qualitySpec;
+          })
+        : [];
+      for (const id of backfill) onDisk.delete(`${id}#1`);
       header = runHeader;
       mkdirSync(dirname(paths.jsonl), { recursive: true });
       append(runHeader);
@@ -668,6 +705,11 @@ async function main() {
           `[bench] --resume found no measurements in ${paths.jsonl}\n` +
             '        Every case will be measured again. If that is not what you meant, ' +
             'check --label and --out point at the existing results file.'
+        );
+      }
+      if (backfill.length > 0) {
+        console.log(
+          `[bench] re-measuring repeat 1 of ${backfill.length} cases recorded without a current quality summary`
         );
       }
       console.log(`[bench] appending to ${paths.jsonl}\n`);
@@ -814,6 +856,7 @@ async function main() {
     EXPO_PUBLIC_BENCH_KEEP_MODELS: options.keepModels ? '1' : '0',
     EXPO_PUBLIC_BENCH_ORDER: options.order,
     EXPO_PUBLIC_BENCH_MEMORY: options.memory ? '1' : '0',
+    EXPO_PUBLIC_BENCH_QUALITY: options.quality ? '1' : '0',
     EXPO_PUBLIC_BENCH_SINK: sink,
     EXPO_PUBLIC_BENCH_AUTOSTART: '1',
   };

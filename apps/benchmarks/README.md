@@ -64,7 +64,7 @@ environment to start it with.
 Options: `--suite quick|full|everything|llm-rewind`, `--only <ids>`, `--tasks <names>`,
 `--backends <tags>`, `--order registry|size`, `--repeats N`, `--max-temp-c C`,
 `--gate-timeout-s N`, `--max-bytes N`, `--keep-models`, `--iterations N`,
-`--warmup N`, `--load-iterations N`, `--memory-iterations N`, `--no-memory`,
+`--warmup N`, `--load-iterations N`, `--memory-iterations N`, `--no-memory`, `--no-quality`,
 `--resume`, `--port N`, `--dev-port N`, `--host <ip>`, `--out <path>`,
 `--build-type release|debug`, `--unplug`, `--pin-clocks off|auto|on` (off by
 default; see Clocks), `--url-map <json|file>`.
@@ -191,6 +191,19 @@ a bump changes, and they are far steadier than any metric with TypeScript
 post-processing in it.
 
 `results/` is gitignored; keep a run you care about outside the repo.
+
+## Checking output quality
+
+```bash
+yarn bench:quality results/after.jsonl results/before.jsonl
+```
+
+Each case's first repeat also runs once, untimed, on a real photo and speech
+clip (`quality-inputs/`) and records a small output summary. This scores it
+against references (transcript WER, translation chrF, embedding ranking, audible
+TTS) and, given a baseline, against the same variant's previous output. Exits 1
+on any failure, on a baseline case the candidate did not score, or when nothing
+was scored; LLM checks only warn. `--no-quality` skips the pass.
 
 ## Publishing to the docs
 
@@ -329,7 +342,8 @@ each variant to the driver for its task in `src/drivers.ts`.
 That split is what keeps the suite honest at this scale. A variant added to the
 registry is benchmarked without touching the harness; a variant removed stops
 being benchmarked the same way; and a task added with no driver is reported as
-`skipped` with that reason rather than silently disappearing. Hand-listing
+`skipped` with that reason rather than silently disappearing. `yarn test`, which CI runs,
+also fails on any published variant with no driver or an unknown backend key. Hand-listing
 hundreds of variants would guarantee the list went stale, and a model that is quietly never
 measured is the exact failure this harness exists to prevent.
 
