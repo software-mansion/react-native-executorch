@@ -76,7 +76,7 @@ function MyChatComponent() {
 ```
 
 :::tip Full Interactive Example in Gallery App
-See [`src/app/(screens)/llm-chat.tsx`](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/102ef3afeb99c36337dd8e7bc0f0d87e8908edad/src/app/(screens)/llm-chat.tsx>) in the [React Native ExecuTorch Gallery](https://github.com/software-mansion-labs/react-native-executorch-gallery) for a complete, runnable chat UI with streamed responses, conversation context, and tool calls you can inspect.
+See [`src/app/(screens)/llm-chat.tsx`](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/v0.2.0/src/app/(screens)/llm-chat.tsx>) in the [React Native ExecuTorch Gallery](https://github.com/software-mansion-labs/react-native-executorch-gallery/tree/v0.2.0) for a complete, runnable chat UI with streamed responses, conversation context, and tool calls you can inspect.
 :::
 
 :::tip Answering From Your Own Documents
@@ -149,7 +149,7 @@ For independent requests, call [`session.reset()`](../../06-api-reference/type-a
 
 <TaskShowcase task="llm-multimodal-input" />
 
-The gallery's [image descriptions screen](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/102ef3afeb99c36337dd8e7bc0f0d87e8908edad/src/app/(screens)/image-description.tsx>) sends a photo and a question in one message, then streams the model's answer. The showcase uses [`LFM3_VL_2B`](../../06-api-reference/variables/models.md#llmlfm3_vl_2b) to describe the performer in the sample photo.
+The gallery's [image descriptions screen](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/v0.2.0/src/app/(screens)/image-description.tsx>) sends a photo and a question in one message, then streams the model's answer. The showcase uses [`LFM3_VL_2B`](../../06-api-reference/variables/models.md#llmlfm3_vl_2b) to describe the performer in the sample photo.
 
 Vision-Language Models (such as Liquid AI's [`LFM2_5_VL_450M`](../../06-api-reference/variables/models.md#llmlfm2_5_vl_450m) and [`LFM2_5_VL_1_6B`](../../06-api-reference/variables/models.md#llmlfm2_5_vl_1_6b)) process interleaved text and visual payloads:
 
@@ -185,7 +185,7 @@ The session automatically embeds the model's sentinel vision tokens, resizes and
 
 The LLM chat session supports automated, multi-turn tool calling (function calling). When tool definitions and a parser are supplied, the session automatically invokes tool callbacks, feeds their results back into the conversation, and returns the final assistant answer.
 
-See the gallery's [local chat screen](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/102ef3afeb99c36337dd8e7bc0f0d87e8908edad/src/app/(screens)/llm-chat.tsx>) for a working conversation with calculator, unit conversion and device-clock tools. Expand a tool call to inspect its arguments and returned value.
+See the gallery's [local chat screen](<https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/v0.2.0/src/app/(screens)/llm-chat.tsx>) for a working conversation with calculator, unit conversion and device-clock tools. Expand a tool call to inspect its arguments and returned value.
 
 <TaskShowcase task="llm-tool-calling" />
 
@@ -298,7 +298,7 @@ Supported tokenizers use ByteLevel BPE or SentencePiece BPE with the space-marke
 
 The sampler calls `constraints` on the worklet thread before sampling each token. The optional `onToken` streaming callback (the second argument to `sendMessage()`) runs on the React Native thread.
 
-If you write your own `constraints` callback, mark it with `'worklet';` and make sure any helpers it calls can run in that runtime. Keep incremental grammar state in worklet-compatible storage and create fresh state for each `sendMessage()` so each response starts at the beginning of the grammar. The gallery’s [widget builder grammar](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/102ef3afeb99c36337dd8e7bc0f0d87e8908edad/src/lib/widget-builder/app-builder-grammar.ts) uses `createSynchronizable` for this.
+If you write your own `constraints` callback, mark it with `'worklet';` and make sure any helpers it calls can run in that runtime. Keep incremental grammar state in worklet-compatible storage and create fresh state for each `sendMessage()` so each response starts at the beginning of the grammar. The gallery’s [widget builder grammar](https://github.com/software-mansion-labs/react-native-executorch-gallery/blob/v0.2.0/src/lib/widget-builder/app-builder-grammar.ts) uses `createSynchronizable` for this.
 
 <TaskShowcase task="llm-structured-output" />
 

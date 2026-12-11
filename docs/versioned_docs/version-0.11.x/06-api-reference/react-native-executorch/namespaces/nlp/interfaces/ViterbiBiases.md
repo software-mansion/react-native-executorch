@@ -4,7 +4,7 @@ Defined in: [extensions/nlp/utils/privacyFilterUtils.ts:26](https://github.com/s
 
 Six Viterbi transition biases matching the openai/privacy-filter
 `viterbi_calibration.json` schema (hosted at
-https://huggingface.co/software-mansion/react-native-executorch-privacy-filter-openai/blob/182f231651acee34a84d33d6f9965acdd10c0767/viterbi_calibration.json).
+[Hugging Face](https://huggingface.co/software-mansion/openai-privacy-filter-ExecuTorch/blob/v0.11.0/viterbi_calibration.json)).
 Each value is added to the decoder score whenever the corresponding BIOES
 transition is taken. Positive values encourage the transition; negative
 values discourage it. Every field defaults to `0` (a neutral, validity-only

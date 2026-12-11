@@ -6,4 +6,4 @@ Defined in: [constants.ts:1364](https://github.com/software-mansion/react-native
 
 Label space for the OpenMed/privacy-filter-nemotron model (55 entity types,
 221 labels). Source:
-https://huggingface.co/OpenMed/privacy-filter-nemotron/blob/3f13b59a1822638b61c565b9a47fd48a19c45551/config.json
+[config.json](https://huggingface.co/OpenMed/privacy-filter-nemotron/blob/61f8bf42a3da3a7400dc52f9aaa4f4aa7e4cb7c6/config.json)
