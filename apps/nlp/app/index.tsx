@@ -20,6 +20,9 @@ export default function Home() {
         <TouchableOpacity style={styles.button} onPress={() => router.navigate('colbert/')}>
           <Text style={styles.buttonText}>ColBERT Retrieval</Text>
         </TouchableOpacity>
+        <TouchableOpacity style={styles.button} onPress={() => router.navigate('gemma-search/')}>
+          <Text style={styles.buttonText}>EmbeddingGemma Search</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.button} onPress={() => router.navigate('privacy-filter/')}>
           <Text style={styles.buttonText}>Privacy Filter</Text>
         </TouchableOpacity>

@@ -40,6 +40,10 @@ const TASKS = {
     doc: '02-extensions/natural-language/06-colbert-retrieval.md',
     bench: 'colbert-embeddings',
   },
+  gemmaEmbeddings: {
+    title: 'Multimodal Embeddings',
+    doc: '02-extensions/natural-language/08-gemma-embeddings.md',
+  },
   privacyFilter: {
     title: 'Privacy Filter (PII detection)',
     doc: '02-extensions/natural-language/04-privacy-filter.md',

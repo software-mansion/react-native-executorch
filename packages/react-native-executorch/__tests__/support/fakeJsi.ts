@@ -90,6 +90,8 @@ class FakeModel {
 export type FakeVocabulary = {
   /** Token strings, indexed by id. */
   tokens: readonly string[];
+  /** Optional encoder for tests that need added tokens to match without whitespace. */
+  encode?: (text: string) => readonly number[];
   /** Optional raw decoded bytes per id, for testing split UTF-8 tokens. */
   tokenBytes?: readonly (readonly number[])[];
   /** Ids prepended to every `encode` result (e.g. a BOS token). */
@@ -174,6 +176,7 @@ function createFakeTokenizer(path: string, vocabulary: FakeVocabulary) {
      */
     encode: (text: string): Int32Array => {
       assertLive('encode');
+      if (vocabulary.encode) return Int32Array.from(vocabulary.encode(text));
       const words = text.split(/\s+/).filter(Boolean);
       const ids = words.map((word) => {
         const id = vocabulary.tokens.indexOf(word);
