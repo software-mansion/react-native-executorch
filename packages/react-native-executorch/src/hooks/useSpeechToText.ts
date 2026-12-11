@@ -145,8 +145,45 @@ export function useSpeechToText(
 };
 
 /**
+ * React hook to load and run Whisper or Qwen3-ASR, for callers that pick the
+ * model at runtime from a list mixing the two. The methods take the options
+ * both pipelines accept, such as the languages they share.
+ * @category Hooks
+ * @param config A Whisper or Qwen3-ASR model configuration.
+ * @param options Load and caching options. See {@link ResourceOptions}.
+ * @returns The runner of whichever pipeline `config` names, combined with
+ * loading state and download progress.
+ */
+export function useSpeechToText<L extends WhisperLanguage = WhisperLanguage>(
+  config: WhisperSttModel<L> | Qwen3AsrSttModel,
+  options?: ResourceOptions
+): {
+  /** Whether the model is loaded and ready to transcribe. */
+  isReady: boolean;
+  /** The download or load error, if any. */
+  error: Error | undefined;
+  /** Download progress across every asset, in percent. */
+  downloadProgress: number;
+  /** The config with every remote URL resolved to a local path. */
+  resource: WhisperSttModel<L> | Qwen3AsrSttModel | undefined;
+
+  // Offline transcription methods
+  transcribe: (WhisperSpeechToText<L> | Qwen3AsrSpeechToText)['transcribe'] | undefined;
+  transcribeStop: (WhisperSpeechToText<L> | Qwen3AsrSpeechToText)['transcribeStop'] | undefined;
+  transcribeWorklet:
+    | (WhisperSpeechToText<L> | Qwen3AsrSpeechToText)['transcribeWorklet']
+    | undefined;
+
+  // Live-streaming transcription methods
+  stream: (WhisperSpeechToText<L> | Qwen3AsrSpeechToText)['stream'] | undefined;
+  streamStop: (WhisperSpeechToText<L> | Qwen3AsrSpeechToText)['streamStop'] | undefined;
+  streamInsert: (WhisperSpeechToText<L> | Qwen3AsrSpeechToText)['streamInsert'] | undefined;
+};
+
+/**
  * React hook to load and run any speech-to-text pipeline, for callers that
- * pick the model at runtime (e.g. from a list mixing Whisper and Qwen3-ASR).
+ * pick the model at runtime from a list that includes Cohere Transcribe. The
+ * methods take the options all three pipelines accept.
  * @category Hooks
  * @param config A Whisper, Qwen3-ASR or Cohere Transcribe model configuration.
  * @param options Load and caching options. See {@link ResourceOptions}.
