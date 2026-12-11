@@ -30,6 +30,13 @@
       "id": "rn-0-88",
       "reactNative": "0.88.1",
       "blobUtil": "1.0.0"
+    },
+    {
+      "id": "rn-0-89",
+      "reactNative": "0.89.0",
+      "blobUtil": "1.0.0",
+      "cli": "21.1.2",
+      "skipSpm": true
     }
   ],
   "expo": [
@@ -95,6 +102,10 @@
     {
       "version": "0.13.0",
       "reactNative": ["0.86", "0.87", "0.88"]
+    },
+    {
+      "version": "0.14.1",
+      "reactNative": ["0.87", "0.88", "0.89"]
     }
   ],
   "integrations": {

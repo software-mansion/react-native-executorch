@@ -33,20 +33,21 @@ test('default coverage includes Expo SDKs, Windows, runtime smoke and integratio
 test('the full matrix builds every declared compatible pair on both platforms', () => {
   const { matrix } = createMatrix('full');
   const { bare, expo } = createProfiles();
-  assert.equal(bare.length, 16);
+  assert.equal(bare.length, 19);
   assert.deepEqual(
     expo.map((p) => p.id),
     ['expo-55', 'expo-56', 'expo-57', 'expo-58']
   );
-  assert.equal(matrix.include.length, 45);
+  assert.equal(matrix.include.length, 51);
   assert.equal(matrix.include.filter((cell) => cell.profile.startsWith('expo-')).length, 13);
   const expected = {
     0.83: ['0.10', '0.11', '0.12'],
     0.84: ['0.10', '0.11', '0.12'],
     0.85: ['0.10', '0.11', '0.12'],
     0.86: ['0.10', '0.11', '0.12', '0.13'],
-    0.87: ['0.12', '0.13'],
-    0.88: ['0.13'],
+    0.87: ['0.12', '0.13', '0.14'],
+    0.88: ['0.13', '0.14'],
+    0.89: ['0.14'],
   };
   const minor = (version) => version.split('.').slice(0, 2).join('.');
   for (const [rn, worklets] of Object.entries(expected)) {
@@ -74,14 +75,14 @@ test('bare expansion does not depend on JSON entry ordering', () => {
 
 test('invalid declarations fail instead of silently dropping compatibility coverage', () => {
   const unknown = readCompatibility();
-  unknown.worklets[0].reactNative.push('0.89');
+  unknown.worklets[0].reactNative.push('0.90');
   assert.throws(() => createProfiles(unknown), /Invalid RN declaration/);
   const uncovered = readCompatibility();
   for (const worklets of uncovered.worklets)
     worklets.reactNative = worklets.reactNative.filter((rn) => rn !== '0.83');
   assert.throws(() => createProfiles(uncovered), /No compatible Worklets for rn-0-83/);
   const expo = readCompatibility();
-  expo.expo[0].worklets = '0.14.0';
+  expo.expo[0].worklets = '0.14.1';
   assert.throws(() => createProfiles(expo), /Unsupported Expo RN\/Worklets pair/);
 });
 
@@ -95,6 +96,9 @@ test('profile lookup supplies its family and pinned CLI, and rejects typos', () 
   assert.equal(findProfile('rn-0-83-worklets-0-10').family, 'bare');
   for (const sdk of [55, 56, 57, 58]) assert.equal(findProfile(`expo-${sdk}`).family, 'expo');
   assert.match(findProfile('rn-0-88-worklets-0-13').cli, /^\d+\.\d+\.\d+$/);
+  const rn089 = findProfile('rn-0-89-worklets-0-14');
+  assert.equal(rn089.cli, '21.1.2');
+  assert.equal(rn089.skipSpm, true);
   assert.throws(() => findProfile('rn-0-89'), /Unknown consumer profile/);
   assert.throws(() => createMatrix('typo'), /Unknown matrix scope/);
 });
