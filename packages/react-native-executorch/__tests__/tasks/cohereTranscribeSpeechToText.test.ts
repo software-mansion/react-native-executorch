@@ -169,8 +169,8 @@ const HELLO_WORLD = {
 const seconds = (s: number) => new Float32Array(Math.round(s * 16000));
 const speech = (s: number) => seconds(s).map((_, i) => (i % 2 ? 0.5 : -0.5));
 
-/** Registers a VAD that hears speech in every frame that is not all zeros. */
-const registerVad = () =>
+/** Registers a VAD that hears speech, with this probability, in every frame that is not all zeros. */
+const registerVad = (probability = 1) =>
   fakeJsi.registerModel(VAD_PATH, {
     schema: VAD_SCHEMA,
     execute: (_, inputs, outputs) => {
@@ -179,7 +179,7 @@ const registerVad = () =>
       for (let r = 0; r < rows; r++) {
         let silent = true;
         for (let c = 0; c < width && silent; c++) silent = frames.getElement(r * width + c) === 0;
-        outputs[0]!.setElement(r * 2, silent ? 1 : 0);
+        outputs[0]!.setElement(r * 2, silent ? 1 : 1 - probability);
       }
     },
   });
@@ -514,6 +514,21 @@ describe('createCohereTranscribeSpeechToText stream', () => {
    * these tests stay under.
    */
   const registerHelloWorld = () => register(HELLO_WORLD, undefined, schema(50));
+
+  it("checks a transcription for speech with the stream's vadOptions", async () => {
+    registerHelloWorld();
+    registerVad(0.4);
+    const stt = await createCohereTranscribeSpeechToText(config);
+
+    const results = stt.stream({ vadOptions: { speechThreshold: 0.3 } });
+    const first = results.next();
+    stt.streamInsert(speech(1));
+
+    expect((await first).value).toEqual({ committed: '', nonCommitted: 'hello world' });
+    stt.streamStop();
+    expect(await rest(results)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    stt.dispose();
+  });
 
   it('starts a new stream right after streamStop()', async () => {
     const calls = registerHelloWorld();

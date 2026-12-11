@@ -607,9 +607,11 @@ export async function createCohereTranscribeSpeechToText(
       }));
     };
 
+    // `stream` passes its options through, so the speech check below follows
+    // the same `vadOptions` as the detection that started the transcription.
     const run = (
       audio: Float32Array,
-      options: CohereTranscribeSttOptions | undefined,
+      options: CohereTranscribeStreamOptions | undefined,
       onToken: ((token: string) => void) | undefined,
       withTimestamps: boolean
     ): CohereTranscription => {
@@ -623,7 +625,7 @@ export async function createCohereTranscribeSpeechToText(
       isCancelled.setBlocking(false);
       const prompt = resolvePrompt(options);
 
-      const speech = detectVoiceWorklet(audio);
+      const speech = detectVoiceWorklet(audio, options?.vadOptions);
       if (speech.length === 0) return { text: '', words: [] };
       // Audio that fits the model's window goes in whole; longer audio is
       // split at pauses, its silence dropped.
@@ -655,7 +657,7 @@ export async function createCohereTranscribeSpeechToText(
 
     const transcribeWorklet = (
       audio: Float32Array,
-      options?: CohereTranscribeSttOptions,
+      options?: CohereTranscribeStreamOptions,
       onToken?: (token: string) => void
     ): string => {
       'worklet';
