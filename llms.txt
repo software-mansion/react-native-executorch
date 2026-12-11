@@ -1,6 +1,6 @@
 # React Native ExecuTorch
 
-> Latest stable release: v1.0.x (npm `react-native-executorch`); this file was generated 2026-12-08.
+> Latest stable release: v1.0.x (npm `react-native-executorch`); this file was generated 2026-12-11.
 > 84 pre-exported models across 19 tasks, listed under "Supported Models" below.
 > Backends: XNNPACK (CPU, iOS and Android), Core ML (iOS), MLX (iOS), Vulkan (Android GPU), QNN (Android NPU, opt-in). Precisions: fp32, fp16, bf16, int8, 8da8w, 8da4w, int4, spinquant, coreml_int4, coreml_int8, coreml_fp16, vulkan_int4, a16w8, a8w8.
 > New in v1.0.x: `models.llm.LFM3_1_7B`, `models.llm.LFM3_VL_2B`, `models.llm.LFM3_AUDIO_2B`, `models.translation.OPUS_MT_EN_DE`, `models.translation.OPUS_MT_DE_EN`, `models.translation.OPUS_MT_EN_ES`, `models.translation.OPUS_MT_ES_EN`, `models.translation.OPUS_MT_EN_FR`, `models.translation.OPUS_MT_FR_EN`, `models.translation.EUROLLM_1_7B`, `models.translation.HY_MT2_1_8B`, `models.speechToText.QWEN3_ASR`, `models.semanticSegmentation.U2NETP`.
