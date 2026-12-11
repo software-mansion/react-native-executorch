@@ -57,16 +57,21 @@ const MAX_BLOCKS = 25; // 2 s windows keep the split test small
 const MAX_TOKENS = 16;
 
 const FRAMES = RangeDim(MIN_BLOCKS, MAX_BLOCKS);
-const SCHEMA = exported({
-  ...method(
-    'encode',
-    [f32(RangeDim(MIN_BLOCKS * BLOCK, MAX_BLOCKS * BLOCK, BLOCK))],
-    [f32(2, 1, FRAMES, 2)]
-  ),
-  ...method('decode', [i64(1, 1), i64(1), f32(2, 1, FRAMES, 2)], [f32(1, VOCAB)]),
-  ...method('get_max_tokens', [], [{ kind: 'Int' }]),
-  ...method('get_eos_id', [], [{ kind: 'Int' }]),
-});
+/** The model's schema, for a window of `maxBlocks` encoder frames. */
+const schema = (maxBlocks: number) => {
+  const frames = RangeDim(MIN_BLOCKS, maxBlocks);
+  return exported({
+    ...method(
+      'encode',
+      [f32(RangeDim(MIN_BLOCKS * BLOCK, maxBlocks * BLOCK, BLOCK))],
+      [f32(2, 1, frames, 2)]
+    ),
+    ...method('decode', [i64(1, 1), i64(1), f32(2, 1, frames, 2)], [f32(1, VOCAB)]),
+    ...method('get_max_tokens', [], [{ kind: 'Int' }]),
+    ...method('get_eos_id', [], [{ kind: 'Int' }]),
+  });
+};
+const SCHEMA = schema(MAX_BLOCKS);
 
 type Calls = {
   encode: { samples: number; frames: number }[];
@@ -87,20 +92,24 @@ const TIMED_SCHEMA = exported({
   ),
 });
 
+/** Runs once, inside the next transcription: what happens while it is running. */
+let duringTranscription: (() => void) | undefined;
+
 /**
  * Registers the model. `next` maps a fed token to the logits that follow it,
  * as `{ token: score }`; a token without an entry is followed by EOS. With
  * `ctc`, the model also exports `align`, whose CTC head reads `ctc[frame]` as
  * the word heard in that 80 ms frame (blank otherwise), with flat boundary
- * scores.
+ * scores. Without it, `untimed` is the schema of the model.
  */
 const register = (
   next: Record<string, Record<string, number>>,
-  ctc?: (frame: number) => string
+  ctc?: (frame: number) => string,
+  untimed = SCHEMA
 ) => {
   const calls: Calls = { encode: [], decode: [] };
   fakeJsi.registerModel(MODEL_PATH, {
-    schema: ctc ? TIMED_SCHEMA : SCHEMA,
+    schema: ctc ? TIMED_SCHEMA : untimed,
     execute: (name, inputs, outputs) => {
       if (name === 'align') {
         const [lp, boundary] = outputs as [FakeTensor, FakeTensor];
@@ -123,6 +132,9 @@ const register = (
           samples: (inputs[0] as FakeTensor).shape[0]!,
           frames: outputs[0]!.shape[2]!,
         });
+        const run = duringTranscription;
+        duringTranscription = undefined;
+        run?.();
       } else if (name === 'decode') {
         const token = TOKENS[Number((inputs[0] as FakeTensor).getElement(0))]!;
         calls.decode.push({ token, position: Number((inputs[1] as FakeTensor).getElement(0)) });
@@ -467,5 +479,105 @@ describe('createCohereTranscribeSpeechToText', () => {
       code: 'INVALID_STATE',
     });
     untimed.dispose();
+  });
+});
+
+describe('createCohereTranscribeSpeechToText stream', () => {
+  type Results = AsyncGenerator<{ committed: string; nonCommitted: string }>;
+
+  /** The results a stopped stream still has to give. */
+  const rest = async (results: Results) => {
+    const left = [];
+    for await (const result of results) left.push(result);
+    return left;
+  };
+
+  /** Resolves to 'nothing' for a stream that does not answer within a second. */
+  const answer = async <T>(next: Promise<T>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const nothing = new Promise<'nothing'>((resolve) => {
+      timer = setTimeout(resolve, 1000, 'nothing');
+    });
+    try {
+      return await Promise.race([next, nothing]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  /** The length in seconds of each audio the model was given. */
+  const heard = (calls: Calls) => calls.encode.map((call) => Math.round(call.samples / 16000));
+
+  /**
+   * Registers a model that writes "hello world" for any audio. Its window is
+   * 4 s: a stream commits by itself once its audio fills the window, which
+   * these tests stay under.
+   */
+  const registerHelloWorld = () => register(HELLO_WORLD, undefined, schema(50));
+
+  it('starts a new stream right after streamStop()', async () => {
+    const calls = registerHelloWorld();
+    registerVad();
+    const stt = await createCohereTranscribeSpeechToText(config);
+
+    const stopped = stt.stream();
+    const stoppedNext = stopped.next(); // a consumer waiting for audio
+    stt.streamStop();
+    const restarted = stt.stream();
+    const first = restarted.next();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    stt.streamInsert(speech(2));
+
+    expect(await answer(first)).toEqual({
+      done: false,
+      value: { committed: '', nonCommitted: 'hello world' },
+    });
+    // The audio was not the stopped stream's: it ended without a result.
+    expect(await answer(stoppedNext)).toEqual({ done: true, value: undefined });
+    expect(heard(calls)).toEqual([2]);
+
+    stt.streamStop();
+    expect(await rest(restarted)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    stt.dispose();
+  });
+
+  it('keeps a stream stopped during a transcription apart from the one started next', async () => {
+    const calls = registerHelloWorld();
+    registerVad();
+    const stt = await createCohereTranscribeSpeechToText(config);
+
+    const stopped = stt.stream();
+    const stoppedFirst = stopped.next();
+    let restarted!: Results;
+    let first!: ReturnType<Results['next']>;
+    duringTranscription = () => {
+      stt.streamStop();
+      restarted = stt.stream();
+      first = restarted.next();
+    };
+    stt.streamInsert(speech(1));
+    expect((await stoppedFirst).value).toEqual({ committed: '', nonCommitted: 'hello world' });
+
+    stt.streamInsert(speech(2)); // the new stream's audio
+    expect(await answer(first)).toEqual({
+      done: false,
+      value: { committed: '', nonCommitted: 'hello world' },
+    });
+    // The stopped stream commits its own second, and nothing of the new audio.
+    expect(await answer(rest(stopped))).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    expect(heard(calls)).toEqual([1, 2, 1]);
+
+    // It ended while the new stream was hearing speech: the pause that follows
+    // still ends the new stream's phrase.
+    const afterPause = restarted.next();
+    stt.streamInsert(seconds(1));
+    expect(await answer(afterPause)).toEqual({
+      done: false,
+      value: { committed: 'hello world', nonCommitted: '' },
+    });
+
+    stt.streamStop();
+    expect(await rest(restarted)).toEqual([]);
+    stt.dispose();
   });
 });
