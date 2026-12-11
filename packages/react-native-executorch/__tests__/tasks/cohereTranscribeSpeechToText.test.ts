@@ -442,6 +442,16 @@ describe('createCohereTranscribeSpeechToText', () => {
     }
   );
 
+  it("rejects an alignment tokenizer that is not the word timestamp head's", async () => {
+    register(HELLO_WORLD, () => '▁');
+
+    // The transcript's own tokenizer has the word-start marker too, but not as
+    // the head's blank.
+    await expect(
+      createCohereTranscribeSpeechToText({ ...config, alignmentTokenizerPath: TOKENIZER_PATH })
+    ).rejects.toMatchObject({ code: 'LOAD_FAILED' });
+  });
+
   it('keeps transcribing with a model or config that cannot time words', async () => {
     register(HELLO_WORLD);
     const plain = await createCohereTranscribeSpeechToText(timedConfig);

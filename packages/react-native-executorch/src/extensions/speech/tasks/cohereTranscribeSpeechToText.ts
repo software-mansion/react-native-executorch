@@ -282,9 +282,10 @@ const cohereTranscribeTimedSpec = {
  * execution.
  * @returns A promise resolving to the instantiated
  * {@link CohereTranscribeSpeechToText} runner.
- * @throws {RnExecuTorchError} With code `LOAD_FAILED` if the model, tokenizer,
- * or VAD fails to load, or `SCHEMA_MISMATCH` if the model's schema does not
- * match the Cohere Transcribe specification.
+ * @throws {RnExecuTorchError} With code `LOAD_FAILED` if the model, a tokenizer,
+ * or the VAD fails to load or a tokenizer is not the model's, or
+ * `SCHEMA_MISMATCH` if the model's schema does not match the Cohere Transcribe
+ * specification.
  */
 export async function createCohereTranscribeSpeechToText(
   config: CohereTranscribeSttModel,
@@ -338,6 +339,14 @@ export async function createCohereTranscribeSpeechToText(
     const [ctcClasses] = alignTokenizer ? dims.constant('CtcClasses') : [0];
     // The word-start marker alone is the CTC blank.
     const alignBlank = alignTokenizer ? lookUp(alignTokenizer, NO_SPEECH_TOKEN) : -1;
+    // The blank is the head's last class. Any other tokenizer (the transcript's
+    // own has the marker too) would label the frames with the wrong classes.
+    if (alignTokenizer && alignBlank !== ctcClasses - 1) {
+      throw RnExecuTorchError(
+        'LOAD_FAILED',
+        `The alignment tokenizer's "${NO_SPEECH_TOKEN}" is not the last of the model's ${ctcClasses} word timestamp classes; is it Cohere Transcribe's alignment tokenizer?`
+      );
+    }
     const noSpeechToken = id(NO_SPEECH_TOKEN);
     const promptHead = [
       noSpeechToken, // the decoder start token
