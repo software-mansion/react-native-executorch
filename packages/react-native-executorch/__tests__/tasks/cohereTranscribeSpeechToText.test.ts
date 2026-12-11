@@ -222,7 +222,11 @@ describe('createCohereTranscribeSpeechToText', () => {
     const calls = register({ ...HELLO_WORLD, '<|unklang|>': { '▁': 2, 'hello': 1 } });
     const stt = await createCohereTranscribeSpeechToText(config);
 
-    expect(await stt.transcribe(speech(1))).toBe('hello world');
+    const streamed: string[] = [];
+    expect(await stt.transcribe(speech(1), undefined, (t) => streamed.push(t))).toBe('hello world');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The discarded "no speech" pass streams nothing.
+    expect(streamed).toEqual(['hello', ' world']);
     // One encode; the second pass replays the prompt against the same audio.
     expect(calls.encode).toHaveLength(1);
     expect(calls.decode.map((c) => c.token)).toEqual([
@@ -293,9 +297,12 @@ describe('createCohereTranscribeSpeechToText', () => {
     // 1.5 s of speech, a 0.5 s pause, then 1.5 s more: 3.5 s exceeds the 2 s window.
     const audio = speech(3.5);
     audio.fill(0, 1.5 * 16000, 2 * 16000);
-    const text = await stt.transcribe(audio);
+    const streamed: string[] = [];
+    const text = await stt.transcribe(audio, undefined, (t) => streamed.push(t));
 
     expect(text).toBe('hello world hello world');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(streamed.join('')).toBe(text);
     expect(calls.encode).toHaveLength(2);
     for (const { samples } of calls.encode) expect(samples).toBeLessThanOrEqual(MAX_BLOCKS * BLOCK);
     stt.dispose();
@@ -309,6 +316,29 @@ describe('createCohereTranscribeSpeechToText', () => {
       code: 'INVALID_ARGUMENT',
     });
     stt.dispose();
+  });
+
+  it('rejects options named like Object.prototype keys', async () => {
+    register(HELLO_WORLD);
+    const stt = await createCohereTranscribeSpeechToText(config);
+
+    for (const options of [{ language: 'constructor' }, { transcriptMode: 'toString' }]) {
+      await expect(stt.transcribe(speech(1), options as never)).rejects.toMatchObject({
+        code: 'INVALID_ARGUMENT',
+      });
+    }
+    stt.dispose();
+  });
+
+  it('rejects a tokenizer without the Cohere special tokens', async () => {
+    register(HELLO_WORLD);
+    fakeJsi.registerTokenizer(TOKENIZER_PATH, {
+      tokens: TOKENS.filter((t) => t !== '<|unklang|>'),
+    });
+
+    await expect(createCohereTranscribeSpeechToText(config)).rejects.toMatchObject({
+      code: 'LOAD_FAILED',
+    });
   });
 
   it('rejects a model without the encode/decode methods', async () => {

@@ -51,6 +51,15 @@ const BOUNDARY_PENALTY = 0.05;
 const MIN_WORD_FRAMES = 6;
 const NO_SPACE_LANGUAGES: readonly string[] = ['ja', 'zh'];
 
+// Whether text is written without spaces: by the language when it is given,
+// else by the script of `text`.
+const isNoSpace = (language: string | undefined, text: string): boolean => {
+  'worklet';
+  return language !== undefined
+    ? NO_SPACE_LANGUAGES.includes(language)
+    : isChineseOrJapaneseScript(text);
+};
+
 /**
  * Language codes supported by Cohere Transcribe.
  * @category Speech / Constants
@@ -310,7 +319,17 @@ export async function createCohereTranscribeSpeechToText(
     const [maxTokens] = model.execute('get_max_tokens', [], []) as [number];
     const [eosToken] = model.execute('get_eos_id', [], []) as [number];
 
-    const id = (token: string) => tokenizer.tokenToId(token);
+    const lookUp = (vocabulary: typeof tokenizer, token: string): number => {
+      try {
+        return vocabulary.tokenToId(token);
+      } catch {
+        throw RnExecuTorchError(
+          'LOAD_FAILED',
+          `The tokenizer has no "${token}" token; is it Cohere Transcribe's?`
+        );
+      }
+    };
+    const id = (token: string) => lookUp(tokenizer, token);
     // Word timing needs the `align` method and the head's own vocabulary.
     const alignTokenizer =
       match.variant === 'timed' && config.alignmentTokenizerPath !== undefined
@@ -318,7 +337,7 @@ export async function createCohereTranscribeSpeechToText(
         : undefined;
     const [ctcClasses] = alignTokenizer ? dims.constant('CtcClasses') : [0];
     // The word-start marker alone is the CTC blank.
-    const alignBlank = alignTokenizer ? alignTokenizer.tokenToId(NO_SPEECH_TOKEN) : -1;
+    const alignBlank = alignTokenizer ? lookUp(alignTokenizer, NO_SPEECH_TOKEN) : -1;
     const noSpeechToken = id(NO_SPEECH_TOKEN);
     const promptHead = [
       noSpeechToken, // the decoder start token
@@ -335,14 +354,17 @@ export async function createCohereTranscribeSpeechToText(
     const resolvePrompt = (options?: CohereTranscribeSttOptions): number[] => {
       'worklet';
       const language = options?.language;
-      if (language !== undefined && languageTokens[language] === undefined) {
+      // Own keys only: `toString` and the like are on every object.
+      const has = (tokens: object, key: string) =>
+        Object.prototype.hasOwnProperty.call(tokens, key);
+      if (language !== undefined && !has(languageTokens, language)) {
         throw RnExecuTorchError(
           'INVALID_ARGUMENT',
           `Language "${language}" is not supported by Cohere Transcribe.`
         );
       }
       const mode = options?.transcriptMode ?? 'verbatim';
-      if (modeTokens[mode] === undefined) {
+      if (!has(modeTokens, mode)) {
         throw RnExecuTorchError('INVALID_ARGUMENT', `Unknown transcript mode "${mode}".`);
       }
       return [
@@ -384,7 +406,8 @@ export async function createCohereTranscribeSpeechToText(
       tKv: Tensor,
       prompt: number[],
       banFirst: boolean,
-      onToken?: (token: string) => void
+      onToken?: (token: string) => void,
+      lead = ''
     ): number[] => {
       'worklet';
       let next = 0;
@@ -401,11 +424,18 @@ export async function createCohereTranscribeSpeechToText(
       while (next !== eosToken && position < maxTokens) {
         if (isCancelled.getBlocking()) break;
         generated.push(next);
-        if (onToken) {
+        // Start tokens before the first word are not streamed: alone they are
+        // the "no speech" answer, which is decoded again.
+        const leading = previous === undefined && pending.length === 0 && next === noSpeechToken;
+        if (onToken && !leading) {
           pending.push(next);
           const text = decodeStreamed(tokenizer, previous, Int32Array.from(pending), true);
           if (text !== undefined) {
-            if (text) scheduleOnRN(onToken, text);
+            // `lead` separates this piece from the one streamed before it.
+            if (text) {
+              scheduleOnRN(onToken, lead + text);
+              lead = '';
+            }
             previous = Int32Array.from(pending);
             pending = [];
           }
@@ -431,7 +461,8 @@ export async function createCohereTranscribeSpeechToText(
     const transcribePiece = (
       blocks: Float32Array,
       prompt: number[],
-      onToken?: (token: string) => void
+      onToken?: (token: string) => void,
+      lead = ''
     ): string => {
       'worklet';
       const frames = blocks.length / block;
@@ -439,13 +470,13 @@ export async function createCohereTranscribeSpeechToText(
       const tKv = tensor('float32', [kvTensors, heads, frames, headDim]);
       try {
         model.execute('encode', [tAudio], [tKv]);
-        let generated = decodePiece(tKv, prompt, false, onToken);
+        let generated = decodePiece(tKv, prompt, false, onToken, lead);
         // The model answers "no speech" with its start token alone. On quiet
         // speech that answer can edge out the first word by a hair; since the
         // VAD heard speech here, decode once more without it.
         const noSpeech = generated.every((token) => token === noSpeechToken);
         if (noSpeech && !isCancelled.getBlocking()) {
-          generated = decodePiece(tKv, prompt, true, onToken);
+          generated = decodePiece(tKv, prompt, true, onToken, lead);
         }
         return tokenizer.decode(Int32Array.from(generated)).trim();
       } finally {
@@ -454,11 +485,12 @@ export async function createCohereTranscribeSpeechToText(
       }
     };
 
-    // The words to time: split at spaces, or for text written without them
-    // (Chinese, Japanese) the tokenizer's pieces, as Cohere's processor does.
+    // The words to time, as written: split at whitespace, or for text written
+    // without it (Chinese, Japanese) the tokenizer's pieces, as Cohere's
+    // processor does.
     const splitWords = (text: string, noSpace: boolean): string[] => {
       'worklet';
-      if (!noSpace) return text.normalize('NFKC').split(' ');
+      if (!noSpace) return text.split(/\s+/).filter((word) => word !== '');
       return Array.from(tokenizer.encode(text), (token) => {
         const piece = tokenizer.idToToken(token);
         // A lone byte of a longer character decodes to U+FFFD, which has no label.
@@ -511,6 +543,9 @@ export async function createCohereTranscribeSpeechToText(
       }
       const path = forcedAlign(logProbs, frames * split, ctcClasses, labels, alignBlank);
       const spans = mergeTokens(path, alignBlank);
+      // A span per label, unless no full path got through (scores of -inf or
+      // NaN); then the piece goes untimed.
+      if (spans.length !== labels.length) return [];
       // Each word from its first label's start to its last label's end, on
       // the 10 ms mel frames.
       const step = MEL_FRAMES_PER_BLOCK / split;
@@ -577,15 +612,12 @@ export async function createCohereTranscribeSpeechToText(
       for (const [start, end] of pieces) {
         if (isCancelled.getBlocking()) break;
         const blocks = toBlocks(audio.subarray(start, end));
-        const part = transcribePiece(blocks, prompt, onToken);
+        const lead = parts.length === 0 || isNoSpace(options?.language, parts.join('')) ? '' : ' ';
+        const part = transcribePiece(blocks, prompt, onToken, lead);
         if (!part) continue;
         parts.push(part);
         if (!withTimestamps || isCancelled.getBlocking()) continue;
-        const language = options?.language;
-        const noSpace =
-          language !== undefined
-            ? NO_SPACE_LANGUAGES.includes(language)
-            : isChineseOrJapaneseScript(part);
+        const noSpace = isNoSpace(options?.language, part);
         const offset = start / COHERE_TRANSCRIBE_SAMPLE_RATE_HZ;
         for (const word of alignPiece(blocks, part, noSpace)) {
           // Times are whole 10 ms frames: rounding only removes float noise.
@@ -593,10 +625,7 @@ export async function createCohereTranscribeSpeechToText(
           words.push({ text: word.text, start: round(word.start), end: round(word.end) });
         }
       }
-      const noSpaceText =
-        options?.language !== undefined
-          ? NO_SPACE_LANGUAGES.includes(options.language)
-          : isChineseOrJapaneseScript(parts.join(''));
+      const noSpaceText = isNoSpace(options?.language, parts.join(''));
       return { text: parts.join(noSpaceText ? '' : ' ').trim(), words };
     };
 
@@ -664,7 +693,9 @@ export async function createCohereTranscribeSpeechToText(
 
       const commit = () => {
         if (currentText !== '') {
-          committedText += (committedText ? ' ' : '') + currentText;
+          const separator =
+            !committedText || isNoSpace(options?.language, committedText + currentText) ? '' : ' ';
+          committedText += separator + currentText;
           currentText = '';
         }
         audioBuffer = audioBuffer.slice(processedLength);

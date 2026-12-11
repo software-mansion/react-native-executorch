@@ -272,9 +272,9 @@ export function isChineseOrJapaneseScript(text: string): boolean {
  * The removals of Cohere's alignment tokenizer normalizer, applied in
  * JavaScript: whitespace runs to one space, an Arabic decimal separator
  * between digits to `.`, then every control, punctuation and symbol character
- * dropped except a `.` between digits. The native tokenizer skips the
- * `[[...]&&[^.]]` class intersection this normalizer is written with, which
- * would leave an apostrophe as a label.
+ * dropped except a `.` between digits. The native tokenizer applies the same
+ * rules since libs 0.11.6 (`&&` class intersections); doing it here as well
+ * keeps the labels pinned to Cohere's reference by the fixtures.
  * @param text A word, NFKC-normalized and case-folded.
  * @returns The text the word timestamp head labels.
  */
