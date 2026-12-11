@@ -33,6 +33,7 @@ export function createProfiles(config = readCompatibility()) {
   for (const rn of config.bare) {
     requireVersion(rn.reactNative, `${rn.id}.reactNative`);
     requireVersion(rn.blobUtil, `${rn.id}.blobUtil`);
+    if (rn.cli !== undefined) requireVersion(rn.cli, `${rn.id}.cli`);
     if (rnMinors.has(minor(rn.reactNative)))
       throw new Error(`Duplicate RN minor: ${rn.reactNative}`);
     rnMinors.add(minor(rn.reactNative));
@@ -63,7 +64,7 @@ export function createProfiles(config = readCompatibility()) {
       return compatible.map((worklets) => {
         const id = `${rn.id}-worklets-${minor(worklets.version).replaceAll('.', '-')}`;
         requireId(id);
-        return { ...rn, id, worklets: worklets.version, family: 'bare', cli: config.cli };
+        return { ...rn, id, worklets: worklets.version, family: 'bare', cli: rn.cli ?? config.cli };
       });
     });
   const expo = config.expo.map((profile) => {
