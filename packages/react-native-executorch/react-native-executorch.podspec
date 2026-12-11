@@ -27,7 +27,8 @@ phonemis_missing = !File.exist?(File.join(phonemis_dir, "phonemis_sources.rb")) 
   (enable_phonemis && !File.exist?(File.join(phonemis_dir, "third-party/verbalis/cpp/include/verbalis/verbalizer.h")))
 if phonemis_missing
   raise "[react-native-executorch] Phonemis sources are missing. In a git checkout, run:\n" \
-        "  git submodule update --init --recursive packages/react-native-executorch/third-party/common/phonemis"
+        "  git submodule update --init --recursive packages/react-native-executorch/third-party/common/phonemis\n" \
+        "Then rerun `pod install`"
 end
 require_relative "third-party/common/phonemis/phonemis_sources"
 
