@@ -1,7 +1,7 @@
 ---
 title: Speech-to-Text (STT)
 slug: /extensions/speech-to-text
-description: 'Transcribe spoken audio in real time on-device in React Native using OpenAI Whisper or Qwen3-ASR with integrated Voice Activity Detection.'
+description: 'Transcribe spoken audio in real time on-device in React Native using OpenAI Whisper, Qwen3-ASR or Cohere Transcribe with integrated Voice Activity Detection.'
 keywords:
   [
     react native,
@@ -10,6 +10,7 @@ keywords:
     asr,
     whisper,
     qwen3-asr,
+    cohere transcribe,
     voice recognition,
     transcription,
     vad,
@@ -23,7 +24,7 @@ import TaskShowcase from '@site/src/components/TaskShowcase';
 
 # Speech-to-Text (STT)
 
-The Speech-to-Text extension transcribes spoken audio into text directly on-device using OpenAI's Whisper or Alibaba's [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) paired with an integrated FSMN Voice Activity Detector (VAD).
+The Speech-to-Text extension transcribes spoken audio into text directly on-device using OpenAI's Whisper, Alibaba's [Qwen3-ASR](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) or [Cohere Transcribe](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) paired with an integrated FSMN Voice Activity Detector (VAD).
 
 The pipeline supports two primary workflows:
 
@@ -171,12 +172,49 @@ See [Worklets & Threading](../../03-core-and-advanced/06-worklets-and-threading.
 
 The library provides ready-to-use Whisper models from the [Software Mansion HuggingFace Whisper Collection](https://huggingface.co/collections/software-mansion/whisper), available in [`models.speechToText`](../../06-api-reference/variables/models.md#speechtotext):
 
-| Model Family       | Variants                                                                                                                                                                  | Size Range          | Supported Backends                                            | Languages                                                                                              | Notes                                                           |
-| :----------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------ | :------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------- |
-| **Whisper Tiny**   | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhispertiny), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperentiny)   | 57.1 MB – 221.8 MB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages) | Ultra-fast transcription with minimal RAM usage.                |
-| **Whisper Base**   | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhisperbase), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperenbase)   | 97.8 MB – 380.2 MB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages) | Balanced accuracy and speed for general voice dictation.        |
-| **Whisper Small**  | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhispersmall), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperensmall) | 276.0 MB – 1.05 GB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages) | High-capacity model for complex, noisy, or multi-speaker audio. |
-| **Qwen3-ASR 0.6B** | [`0.6B`](../../06-api-reference/variables/models.md#speechtotextqwen3_asr)                                                                                                | 707.7 MB – 808.1 MB | XNNPACK (CPU), Core ML + MLX (Apple)                          | [`QWEN3_ASR_LANGUAGES`](../../06-api-reference/variables/QWEN3_ASR_LANGUAGES.md) (30 languages)        | Detects the language; pass `language` only to force one.        |
+| Model Family                   | Variants                                                                                                                                                                  | Size Range          | Supported Backends                                            | Languages                                                                                                       | Notes                                                               |
+| :----------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------ | :------------------------------------------------------------ | :-------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------ |
+| **Whisper Tiny**               | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhispertiny), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperentiny)   | 57.1 MB – 221.8 MB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages)          | Ultra-fast transcription with minimal RAM usage.                    |
+| **Whisper Base**               | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhisperbase), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperenbase)   | 97.8 MB – 380.2 MB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages)          | Balanced accuracy and speed for general voice dictation.            |
+| **Whisper Small**              | [`Multilingual`](../../06-api-reference/variables/models.md#speechtotextwhispersmall), [`English`](../../06-api-reference/variables/models.md#speechtotextwhisperensmall) | 276.0 MB – 1.05 GB  | XNNPACK (CPU), Core ML (Apple), MLX (Apple), Vulkan (Android) | English / [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) (99+ languages)          | High-capacity model for complex, noisy, or multi-speaker audio.     |
+| **Qwen3-ASR 0.6B**             | [`0.6B`](../../06-api-reference/variables/models.md#speechtotextqwen3_asr)                                                                                                | 707.7 MB – 808.1 MB | XNNPACK (CPU), Core ML + MLX (Apple)                          | [`QWEN3_ASR_LANGUAGES`](../../06-api-reference/variables/QWEN3_ASR_LANGUAGES.md) (30 languages)                 | Detects the language; pass `language` only to force one.            |
+| **Cohere Transcribe 2.0 nano** | [`nano`](https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch)                                                                                   | 321.8 MB            | XNNPACK (CPU)                                                 | [`COHERE_TRANSCRIBE_LANGUAGES`](../../06-api-reference/variables/COHERE_TRANSCRIBE_LANGUAGES.md) (14 languages) | Set `language` when known; `transcriptMode: 'clean'` drops fillers. |
+
+### Cohere Transcribe
+
+[Cohere Transcribe 2.0 nano](https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch) is not in the registry yet; point its config at the files directly:
+
+```typescript
+import { createCohereTranscribeSpeechToText, download, models } from 'react-native-executorch';
+
+const BASE =
+  'https://huggingface.co/software-mansion/cohere-transcribe-2.0-nano-ExecuTorch/resolve/v1.1.0-dev';
+const model = await download({
+  name: 'cohere-transcribe' as const,
+  modelPath: `${BASE}/xnnpack/cohere_transcribe_2_0_nano_xnnpack_8da4w_mixed.pte`,
+  tokenizerPath: `${BASE}/tokenizer.json`,
+  vadModel: models.voiceActivityDetection.FSMN_VAD.DEFAULT,
+});
+const stt = await createCohereTranscribeSpeechToText(model);
+const transcript = await stt.transcribe(audioData, { language: 'fr', transcriptMode: 'clean' });
+```
+
+The model answers audio with no speech in it with an empty transcript. Now and then it gives that answer on quiet speech too; when the VAD heard speech, the pipeline decodes once more without it.
+
+#### Word timestamps
+
+Give the runner the word timestamp head's tokenizer (`alignment_tokenizer/tokenizer.json` in the base model) and call `transcribeWithTimestamps`. Each word comes back with its start and end in seconds, aligned on the model's 80 ms frames and refined to 10 ms, as Cohere's own aligner does:
+
+```typescript
+const stt = await createCohereTranscribeSpeechToText({
+  ...model,
+  alignmentTokenizerPath: await download(`${BASE}/alignment_tokenizer.json`),
+});
+const { text, words } = await stt.transcribeWithTimestamps(audioData, { language: 'en' });
+// words: [{ text: 'Hello', start: 0.32, end: 0.61 }, ...]
+```
+
+It needs a model file that exports `align`; with one that does not, `transcribe` still works and `transcribeWithTimestamps` throws `INVALID_STATE`. Timing a clip costs about another encoder pass.
 
 ## API Reference
 
@@ -185,6 +223,7 @@ The library provides ready-to-use Whisper models from the [Software Mansion Hugg
 - [`useSpeechToText()`](../../06-api-reference/functions/useSpeechToText.md) — React hook for Whisper model loading, downloading, and live transcription state.
 - [`createWhisperSpeechToText()`](../../06-api-reference/functions/createWhisperSpeechToText.md) — Imperative factory for Whisper Speech-to-Text pipelines.
 - [`createQwen3AsrSpeechToText()`](../../06-api-reference/functions/createQwen3AsrSpeechToText.md) — Imperative factory for Qwen3-ASR Speech-to-Text pipelines.
+- [`createCohereTranscribeSpeechToText()`](../../06-api-reference/functions/createCohereTranscribeSpeechToText.md) — Imperative factory for Cohere Transcribe Speech-to-Text pipelines.
 
 ### Types & Options
 
@@ -194,12 +233,14 @@ The library provides ready-to-use Whisper models from the [Software Mansion Hugg
 - [`WhisperStreamOptions`](../../06-api-reference/type-aliases/WhisperStreamOptions.md) — Live microphone streaming options (`language`, `vadOptions`).
 - [`WhisperLanguage`](../../06-api-reference/type-aliases/WhisperLanguage.md) — Union of supported Whisper language codes.
 - [`Qwen3AsrSttModel`](../../06-api-reference/type-aliases/Qwen3AsrSttModel.md), [`Qwen3AsrSttOptions`](../../06-api-reference/type-aliases/Qwen3AsrSttOptions.md), [`Qwen3AsrLanguage`](../../06-api-reference/type-aliases/Qwen3AsrLanguage.md) — Qwen3-ASR counterparts.
+- [`CohereTranscribeSttModel`](../../06-api-reference/type-aliases/CohereTranscribeSttModel.md), [`CohereTranscribeSttOptions`](../../06-api-reference/type-aliases/CohereTranscribeSttOptions.md), [`CohereTranscribeLanguage`](../../06-api-reference/type-aliases/CohereTranscribeLanguage.md) — Cohere Transcribe counterparts (`transcriptMode`: `verbatim` or `clean`).
 
 ### Constants & Model Presets
 
 - [`WHISPER_SAMPLE_RATE_HZ`](../../06-api-reference/variables/WHISPER_SAMPLE_RATE_HZ.md) — Target audio sample rate expected by Whisper models (16000 Hz).
 - [`WHISPER_LANGUAGES`](../../06-api-reference/variables/WHISPER_LANGUAGES.md) — Array of 99+ supported language codes.
 - [`QWEN3_ASR_LANGUAGES`](../../06-api-reference/variables/QWEN3_ASR_LANGUAGES.md) — Language codes Qwen3-ASR can be forced to.
+- [`COHERE_TRANSCRIBE_LANGUAGES`](../../06-api-reference/variables/COHERE_TRANSCRIBE_LANGUAGES.md) — Language codes Cohere Transcribe supports.
 - [`models.speechToText`](../../06-api-reference/variables/models.md#speechtotext) — Pre-configured Whisper models registry.
 
 :::info Source Code

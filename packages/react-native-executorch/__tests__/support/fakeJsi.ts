@@ -115,7 +115,16 @@ export type FakeVocabulary = {
    * decoder chain ending in `Strip(start=1)` (e.g. EuroLLM).
    */
   stripStart?: boolean;
+  /**
+   * Byte fallback, as SentencePiece vocabularies have it: `encode` writes a
+   * word missing from `tokens` as the `<0xNN>` tokens of its UTF-8 bytes
+   * (which `tokens` must hold), and `decode` reads a run of them back as the
+   * text they spell.
+   */
+  byteFallback?: boolean;
 };
+
+const BYTE_TOKEN = /^<0x([0-9A-F]{2})>$/;
 
 const vocabularies = new Map<string, FakeVocabulary>();
 const liveTokenizers = new Set<string>();
@@ -159,10 +168,30 @@ function createFakeTokenizer(path: string, vocabulary: FakeVocabulary) {
         return undefined;
       }
     }
-    const text = ids
-      .map((id) => vocabulary.tokens[id] ?? '')
-      .filter(Boolean)
-      .join(vocabulary.concat ? '' : ' ');
+    const pieces: string[] = [];
+    let bytes: number[] = [];
+    // The trailing `undefined` closes a run of byte tokens that ends the text.
+    for (const id of [...ids, undefined]) {
+      const token = id === undefined ? '' : (vocabulary.tokens[id] ?? '');
+      const byte = vocabulary.byteFallback ? BYTE_TOKEN.exec(token) : null;
+      if (byte) {
+        bytes.push(parseInt(byte[1]!, 16));
+        continue;
+      }
+      if (bytes.length > 0) {
+        // A run cut inside a character is not text yet, as for `tokenBytes`.
+        try {
+          pieces.push(
+            new TextDecoder('utf-8', { fatal: streaming }).decode(Uint8Array.from(bytes))
+          );
+        } catch {
+          return undefined;
+        }
+        bytes = [];
+      }
+      pieces.push(token);
+    }
+    const text = pieces.filter(Boolean).join(vocabulary.concat ? '' : ' ');
     return vocabulary.stripStart ? text.replace(/^ /, '') : text;
   };
 
@@ -175,8 +204,13 @@ function createFakeTokenizer(path: string, vocabulary: FakeVocabulary) {
     encode: (text: string): Int32Array => {
       assertLive('encode');
       const words = text.split(/\s+/).filter(Boolean);
-      const ids = words.map((word) => {
+      const ids = words.flatMap((word) => {
         const id = vocabulary.tokens.indexOf(word);
+        if (id === -1 && vocabulary.byteFallback) {
+          return Array.from(new TextEncoder().encode(word), (byte) =>
+            vocabulary.tokens.indexOf(`<0x${byte.toString(16).toUpperCase().padStart(2, '0')}>`)
+          );
+        }
         if (id !== -1 || !vocabulary.open) return Math.max(0, id);
         return (vocabulary.tokens as string[]).push(word) - 1;
       });
