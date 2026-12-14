@@ -20,8 +20,9 @@ expands it across Android and iOS. One workflow plans, packs and builds them.
 | 0.84.1                       | 0.10.4, 0.11.4, 0.12.2                                       | 6                  |
 | 0.85.3                       | 0.10.4, 0.11.4, 0.12.2                                       | 6                  |
 | 0.86.3                       | 0.10.4, 0.11.4, 0.12.2, 0.13.0                               | 8                  |
-| 0.87.1                       | 0.12.2, 0.13.0                                               | 4                  |
-| 0.88.1                       | 0.13.0                                                       | 2                  |
+| 0.87.1                       | 0.12.2, 0.13.0, 0.14.1                                       | 6                  |
+| 0.88.1                       | 0.13.0, 0.14.1                                               | 4                  |
+| 0.89.0                       | 0.14.1                                                       | 2                  |
 | Expo 55.0.32 / RN 0.83.10    | 0.10.4                                                       | 2                  |
 | Expo 56.0.24 / RN 0.85.3     | 0.10.4                                                       | 2                  |
 | Expo 57.0.28 / RN 0.86.3     | 0.13.0                                                       | 2                  |
@@ -29,24 +30,27 @@ expands it across Android and iOS. One workflow plans, packs and builds them.
 | Latest Expo, Windows Android | Same versions as the latest SDK                              | 1                  |
 | Latest Expo, runtime smoke   | Same versions as the latest SDK                              | 2                  |
 | Latest Expo, integrations    | Sentry, Firebase, Vision Camera, audio-api                   | 2                  |
-| **Total**                    | **32 bare + 8 Expo + 1 Windows + 2 runtime + 2 integration** | **45**             |
+| **Total**                    | **38 bare + 8 Expo + 1 Windows + 2 runtime + 2 integration** | **51**             |
 
 - **Daily at 04:17 UTC:** thirteen app builds: eight SDK/platform builds,
   one additional Expo 58 Android build on Windows, and two latest-Expo runtime
   smoke apps (Android emulator on Linux, iOS simulator on macOS), plus two
   latest-Expo integration builds.
 - **Manual dispatch:** `expo` (the default) runs those thirteen builds; `full`
-  adds all 32 bare RN/Worklets builds for **45 app builds**. Use `full` for
+  adds all 38 bare RN/Worklets builds for **51 app builds**. Use `full` for
   releases, native changes and compatibility investigations.
 
 Each run also has one planning/test job and one shared library build/package job:
-**15 jobs for regular coverage, 47 for manual full coverage**. Matrix jobs can
+**15 jobs for regular coverage, 53 for manual full coverage**. Matrix jobs can
 run concurrently, subject to GitHub runner availability and organization limits. The table above shows the complete manual matrix.
 
 The compatibility rules match the pinned Worklets packages' published RN peer
-ranges. For example, Worklets 0.13 supports RN 0.86–0.88, whereas 0.12 supports
-0.83–0.87. The manual `full` scope builds every compatible combination of the declared pins;
-this does not test every patch release or expand support to Worklets 0.14.
+ranges. Worklets 0.13 supports RN 0.86–0.88, and Worklets 0.14 supports RN 0.87–0.89.
+The full scope builds every compatible combination of the declared pins.
+
+The RN 0.89 fixture uses Community CLI 21 and passes `--skip-spm` to exercise
+the CocoaPods integration on iOS.
+
 Expo RN/React/build-properties pins follow each SDK's `bundledNativeModules.json`.
 SDKs 55 and 56 bundle Worklets below this library's minimum; these fixtures
 explicitly install 0.10.4, as required by the integration documentation. SDKs 57

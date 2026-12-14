@@ -11,8 +11,9 @@ fi
 yarn generate-models
 yarn docusaurus docs:version $VERSION
 
+# HEAD identifies a commit in the ExecuTorch repository.
 find versioned_docs/version-$VERSION -type f \( -name "*.md" -o -name "*.mdx" \) \
-  -exec sed -i "" "s|/blob/main/|/blob/$SHA/|g" {} +
+  -exec sed -i "" "s|https://github\.com/software-mansion/react-native-executorch/blob/main/|https://github.com/software-mansion/react-native-executorch/blob/$SHA/|g" {} +
 
 yarn prettier-api-reference
 

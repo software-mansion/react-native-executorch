@@ -151,6 +151,8 @@ function STTContent() {
   const [committedText, setCommittedText] = useState('');
   const [nonCommittedText, setNonCommittedText] = useState('');
   const [isRecording, setIsRecording] = useState(false);
+  // A stopped stream is in progress until its loop has ended.
+  const [isStreamOpen, setIsStreamOpen] = useState(false);
   const [runError, setRunError] = useState<string | null>(null);
 
   const {
@@ -180,12 +182,13 @@ function STTContent() {
   }, [streamStop]);
 
   const startRecording = async () => {
-    if (!isSttReady || !stream || !streamInsert || isRecording) return;
+    if (!isSttReady || !stream || !streamInsert || isRecording || isStreamOpen) return;
     setRunError(null);
     setCommittedText('');
     setNonCommittedText('');
     setStatus('Streaming...');
     setIsRecording(true);
+    setIsStreamOpen(true);
 
     (async () => {
       try {
@@ -198,6 +201,8 @@ function STTContent() {
       } catch (err) {
         const errMsg = err instanceof Error ? err.message : String(err);
         setRunError(errMsg);
+      } finally {
+        setIsStreamOpen(false);
       }
     })();
 
@@ -232,7 +237,7 @@ function STTContent() {
   };
 
   const isModelBusy = status.includes('...');
-  const isMicDisabled = isSimulator || !isSttReady;
+  const isMicDisabled = isSimulator || !isSttReady || isStreamOpen;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
