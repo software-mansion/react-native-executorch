@@ -15,6 +15,7 @@ import { loadTokenizer } from '../../nlp/tokenizer';
 import {
   createFsmnVoiceActivityDetector,
   type FsmnVadModel,
+  type VadOptions,
   type VadStreamOptions,
 } from './fsmnVoiceActivityDetection';
 import { splitAtSpeechGaps } from '../utils/audioSplitting';
@@ -70,6 +71,12 @@ export type WhisperSttOptions<L extends WhisperLanguage = WhisperLanguage> = {
    * `supportedLanguages` list.
    */
   readonly language: L;
+  /**
+   * Thresholds for the speech check that runs before the model, which skips
+   * audio the voice-activity detector finds no speech in. Omit to use the VAD
+   * model's defaults.
+   */
+  readonly vadOptions?: VadOptions;
 };
 
 /**
@@ -80,7 +87,8 @@ export type WhisperSttOptions<L extends WhisperLanguage = WhisperLanguage> = {
 export type WhisperStreamOptions<L extends WhisperLanguage = WhisperLanguage> =
   WhisperSttOptions<L> & {
     /**
-     * Fine-tuning knobs forwarded to the voice-activity detector. Omit to use
+     * Fine-tuning knobs forwarded to the voice-activity detector, for the live
+     * detection and for the transcriptions the stream starts. Omit to use
      * built-in defaults.
      */
     readonly vadOptions?: VadStreamOptions;
@@ -158,9 +166,11 @@ export type WhisperSpeechToText<L extends WhisperLanguage = WhisperLanguage> = {
    * @param options Stream options (language and optional VAD tuning).
    * See {@link WhisperStreamOptions}.
    * @returns An AsyncGenerator yielding transcript updates.
-   * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` if the language is
-   * unsupported, `RESOURCE_BUSY` if the model is in use, or `RESOURCE_DISPOSED`
-   * if disposed.
+   * @throws {RnExecuTorchError} With code `INVALID_STATE` if a stream is still
+   * in progress, which includes one stopped with {@link streamStop} whose
+   * generator has not finished yet. With code `INVALID_ARGUMENT` if the
+   * language is unsupported, `RESOURCE_BUSY` if the model is in use, or
+   * `RESOURCE_DISPOSED` if disposed.
    */
   readonly stream: (
     options: WhisperStreamOptions<L>
@@ -168,13 +178,16 @@ export type WhisperSpeechToText<L extends WhisperLanguage = WhisperLanguage> = {
 
   /**
    * Signals the {@link stream} generator to finalize the current segment and
-   * return. Safe to call even when streaming is not active.
+   * return. The stream stays in progress until that generator has finished:
+   * wait for it before calling {@link stream} again. Safe to call even when
+   * streaming is not active.
    */
   readonly streamStop: () => void;
 
   /**
    * Appends a new PCM chunk to the live streaming buffer consumed by
-   * {@link stream}. Ignored when streaming is not active.
+   * {@link stream}. Ignored when streaming is not active, and after
+   * {@link streamStop}.
    * @param audioChunk The newly captured audio samples (16 kHz mono Float32
    * PCM).
    */
@@ -278,7 +291,7 @@ export async function createWhisperSpeechToText<L extends WhisperLanguage = Whis
       const maxNewTokens = MAX_SEQ_LEN - promptTokens.length;
 
       let text = '';
-      const speech = detectVoiceWorklet(audio);
+      const speech = detectVoiceWorklet(audio, options.vadOptions);
 
       for (const [start, end] of splitAtSpeechGaps(audio, speech, BUFFER_SIZE)) {
         if (isCancelled.getBlocking()) break;
@@ -316,12 +329,16 @@ export async function createWhisperSpeechToText<L extends WhisperLanguage = Whis
     const transcribe = wrapAsync(transcribeWorklet, runtime);
     const transcribeStop = () => isCancelled.setBlocking(true);
 
+    // A stopped stream stays in progress until its generator has finished: its
+    // last transcription and a new stream's detection would run the VAD model
+    // on two threads at once.
     let isStreaming = false;
+    let stopRequested = false;
     let audioBuffer = new Float32Array(0);
     let signal: (() => void) | null = null;
 
     const streamInsert = (audioChunk: Float32Array): void => {
-      if (!isStreaming) return;
+      if (!isStreaming || stopRequested) return;
 
       const next = new Float32Array(audioBuffer.length + audioChunk.length);
       next.set(audioBuffer);
@@ -334,7 +351,7 @@ export async function createWhisperSpeechToText<L extends WhisperLanguage = Whis
     const streamStop = (): void => {
       if (!isStreaming) return;
 
-      isStreaming = false;
+      stopRequested = true;
       signal?.();
       signal = null;
     };
@@ -346,6 +363,7 @@ export async function createWhisperSpeechToText<L extends WhisperLanguage = Whis
         throw RnExecuTorchError('INVALID_STATE', 'Streaming is already in progress');
       }
       isStreaming = true;
+      stopRequested = false;
       audioBuffer = new Float32Array(0);
 
       voiceDetector.resetStream();
@@ -365,7 +383,7 @@ export async function createWhisperSpeechToText<L extends WhisperLanguage = Whis
       };
 
       try {
-        while (isStreaming) {
+        while (!stopRequested) {
           if (audioBuffer.length - processedLength < STRIDE_SIZE) {
             await new Promise<void>((resolve) => (signal = resolve));
             continue;
