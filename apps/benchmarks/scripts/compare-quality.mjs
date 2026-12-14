@@ -11,11 +11,13 @@
  * paraphrase above an unrelated sentence, synthesized audio must be audible.
  * Drift checks compare the same variant across two runs, which is what catches
  * a runtime or export change that breaks a model without crashing it.
+ * Cross-backend checks compare each backend of a model with its XNNPACK
+ * variant in the same run, which catches a file broken since its first export.
  *
  * Exits 1 when any check fails, when a case scored in the baseline has no
  * summary in the candidate (it failed, or quality was off), or when nothing at
  * all was scored. A kind with only drift checks (labels, boxes, maps...) is
- * reported as not scored without a baseline. LLM checks only warn: greedy
+ * reported as not scored without a baseline or another backend. LLM checks only warn: greedy
  * decoding with EOS ignored legitimately repeats itself once the answer is done.
  */
 
@@ -27,6 +29,10 @@ export const LIMITS = {
   wer: 0.25,
   /** Largest WER increase over the baseline. */
   werDrift: 0.05,
+  /** Highest WER over the whole LibriSpeech set. */
+  corpusWer: 0.1,
+  /** Largest LibriSpeech WER increase over the baseline: about 3 of its 492 words. */
+  corpusWerDrift: 0.006,
   /** Lowest chrF against the reference translation. */
   chrf: 35,
   /** Largest chrF drop against the baseline. */
@@ -46,6 +52,8 @@ export const LIMITS = {
   maskAreaDrift: 0.2,
   /** Lowest share of agreeing cells in a 32x32 label map. */
   labelAgreement: 0.9,
+  /** Range of the photo a segmentation may label as anything but background. */
+  foreground: [0.3, 0.9],
   /** Lowest chrF between OCR text and its baseline. */
   ocrDrift: 80,
   /** A word OCR must read in the photo: the name tag on her uniform. */
@@ -100,6 +108,23 @@ export function wer(reference, hypothesis) {
     previous = row;
   }
   return ref.length ? previous[hyp.length] / ref.length : hyp.length ? 1 : 0;
+}
+
+/**
+ * WER over a set of utterances: all word edits over all reference words, so
+ * long utterances weigh more than short ones.
+ * @param items `{ reference, text }` pairs.
+ * @returns The rate and the reference word count.
+ */
+export function corpusWer(items) {
+  let edits = 0;
+  let total = 0;
+  for (const { reference, text } of items) {
+    const count = words(reference).length;
+    edits += wer(reference, text) * count;
+    total += count;
+  }
+  return { rate: total ? edits / total : 0, words: total };
 }
 
 /**
@@ -274,16 +299,21 @@ export function segmentIou(a, b) {
 
 const fixed = (value, digits = 2) =>
   Number.isFinite(value) ? value.toFixed(digits) : String(value);
+const percent = (value) => `${fixed(100 * value, 1)}%`;
 
 /**
  * Scores one summary.
  * @param q The candidate's quality summary.
  * @param base The baseline's summary for the same variant, or undefined.
- * @returns Findings: `{ level: 'ok' | 'warn' | 'fail', text }`.
+ * @param L The limits to apply. Cross-backend checks pass looser ones.
+ * @returns Findings: `{ level: 'ok' | 'warn' | 'fail', text, drift? }`, where
+ * `drift` marks a comparison with `base` rather than an absolute check.
  */
-export function score(q, base) {
+export function score(q, base, L = LIMITS) {
   const out = [];
   const check = (passed, text, level = 'fail') => out.push({ level: passed ? 'ok' : level, text });
+  const compare = (passed, text, level = 'fail') =>
+    out.push({ level: passed ? 'ok' : level, text, drift: true });
   if (q.kind === 'error') {
     check(false, `check threw: ${q.error}`);
     return out;
@@ -293,29 +323,47 @@ export function score(q, base) {
   switch (q.kind) {
     case 'transcript': {
       const value = wer(q.reference, q.text);
-      check(value <= LIMITS.wer, `WER ${fixed(value)}`);
+      check(value <= L.wer, `WER ${fixed(value)}`);
+      const quiet = q.quietText === undefined ? undefined : wer(q.reference, q.quietText);
+      if (quiet !== undefined) check(quiet <= L.wer, `quiet WER ${fixed(quiet)}`);
+      const corpus = q.corpus ? corpusWer(q.corpus) : undefined;
+      if (corpus) check(corpus.rate <= L.corpusWer, `LibriSpeech WER ${percent(corpus.rate)}`);
       if (drift) {
         const was = wer(base.reference, base.text);
-        check(value - was <= LIMITS.werDrift, `WER was ${fixed(was)}`);
+        compare(value - was <= L.werDrift, `WER ${fixed(value)}, was ${fixed(was)}`);
+        if (quiet !== undefined && base.quietText !== undefined) {
+          const wasQuiet = wer(base.reference, base.quietText);
+          compare(
+            quiet - wasQuiet <= L.werDrift,
+            `quiet WER ${fixed(quiet)}, was ${fixed(wasQuiet)}`
+          );
+        }
+        if (corpus && base.corpus) {
+          const wasCorpus = corpusWer(base.corpus).rate;
+          compare(
+            corpus.rate - wasCorpus <= L.corpusWerDrift,
+            `LibriSpeech WER ${percent(corpus.rate)}, was ${percent(wasCorpus)}`
+          );
+        }
       }
       break;
     }
     case 'translation': {
       const value = chrf(q.text, q.reference);
-      check(value >= LIMITS.chrf, `chrF ${fixed(value, 1)}`);
+      check(value >= L.chrf, `chrF ${fixed(value, 1)}`);
       if (drift) {
         const was = chrf(base.text, base.reference);
-        check(was - value <= LIMITS.chrfDrift, `chrF was ${fixed(was, 1)}`);
+        compare(was - value <= L.chrfDrift, `chrF was ${fixed(was, 1)}`);
       }
       break;
     }
     case 'generation': {
       const value = repetition(q.text);
-      check(value <= LIMITS.repetition, `repetition ${fixed(value)}`, 'warn');
+      check(value <= L.repetition, `repetition ${fixed(value)}`, 'warn');
       if (drift) {
         const similarity = chrf(q.text, base.text);
-        check(
-          similarity >= LIMITS.generationDrift,
+        compare(
+          similarity >= L.generationDrift,
           `chrF vs baseline ${fixed(similarity, 1)}`,
           'warn'
         );
@@ -326,16 +374,16 @@ export function score(q, base) {
       if (!drift) break;
       const was = base.top.map((entry) => entry.label);
       const now = q.top.map((entry) => entry.label);
-      check(now[0] === was[0], `top-1 ${now[0]}${now[0] === was[0] ? '' : ` (was ${was[0]})`}`);
+      compare(now[0] === was[0], `top-1 ${now[0]}${now[0] === was[0] ? '' : ` (was ${was[0]})`}`);
       const kept = now.filter((label) => was.includes(label)).length;
-      check(kept >= Math.min(LIMITS.topOverlap, was.length), `top-5 overlap ${kept}`);
+      compare(kept >= Math.min(L.topOverlap, was.length), `top-5 overlap ${kept}`);
       break;
     }
     case 'detections': {
       if (!drift) break;
-      const keep = (list) => list.filter((entry) => entry.confidence >= LIMITS.minConfidence);
+      const keep = (list) => list.filter((entry) => entry.confidence >= L.minConfidence);
       const { f1, pairs } = matchDetections(keep(q.detections), keep(base.detections));
-      check(f1 >= LIMITS.boxF1, `box F1 ${fixed(f1)}`);
+      compare(f1 >= L.boxF1, `box F1 ${fixed(f1)}`);
       // A box can survive while its mask collapses, so instance masks are
       // compared by area too.
       const areaShifts = pairs
@@ -345,7 +393,7 @@ export function score(q, base) {
         );
       if (areaShifts.length) {
         const worst = Math.max(...areaShifts);
-        check(worst <= LIMITS.maskAreaDrift, `mask area ${fixed(100 * worst, 0)}% off`);
+        compare(worst <= L.maskAreaDrift, `mask area ${fixed(100 * worst, 0)}% off`);
       }
       const shifts = [];
       for (const [now, was] of pairs) {
@@ -358,58 +406,66 @@ export function score(q, base) {
       }
       if (shifts.length) {
         const mean = shifts.reduce((a, b) => a + b, 0) / shifts.length;
-        check(mean <= LIMITS.landmarkShift, `landmark shift ${fixed(mean, 3)}`);
+        compare(mean <= L.landmarkShift, `landmark shift ${fixed(mean, 3)}`);
       }
       break;
     }
     case 'segmentation': {
+      // Every model here labels a person in front of a backdrop, so a mask
+      // that covers nearly all or none of the photo is broken without a
+      // baseline to say so.
+      const background = q.labels.indexOf('background');
+      if (background >= 0) {
+        const share = q.map.filter((i) => i >= 0 && i !== background).length / q.map.length;
+        check(share >= L.foreground[0] && share <= L.foreground[1], `foreground ${fixed(share)}`);
+      }
       if (!drift) break;
       let same = 0;
       for (let i = 0; i < q.map.length; i++) {
         if (q.labels[q.map[i]] === base.labels[base.map[i]]) same++;
       }
-      check(
-        same / q.map.length >= LIMITS.labelAgreement,
+      compare(
+        same / q.map.length >= L.labelAgreement,
         `label agreement ${fixed(same / q.map.length)}`
       );
       break;
     }
     case 'texts': {
       const now = q.texts.join(' ').trim();
-      check(now.toLowerCase().includes(LIMITS.ocrWord), `reads "${now}"`);
+      check(now.toLowerCase().includes(L.ocrWord), `reads "${now}"`);
       if (!drift) break;
       const was = base.texts.join(' ').trim();
       // chrF of two empty strings is 0, but no text twice is no change.
       if (!now && !was) {
-        check(true, 'no text in either run');
+        compare(true, 'no text in either run');
         break;
       }
       const value = chrf(now, was);
-      check(value >= LIMITS.ocrDrift, `chrF vs baseline ${fixed(value, 1)}`);
+      compare(value >= L.ocrDrift, `chrF vs baseline ${fixed(value, 1)}`);
       break;
     }
     case 'image': {
       if (!drift) break;
       const value = psnr(q.thumbnail, base.thumbnail);
-      check(value >= LIMITS.psnr, `PSNR ${fixed(value, 1)} dB`);
+      compare(value >= L.psnr, `PSNR ${fixed(value, 1)} dB`);
       break;
     }
     case 'map': {
       if (!drift) break;
       const value = pearson(q.map, base.map);
-      check(value >= LIMITS.correlation, `correlation ${fixed(value, 3)}`);
+      compare(value >= L.correlation, `correlation ${fixed(value, 3)}`);
       break;
     }
     case 'embedding': {
       if (q.paraphrase !== undefined) {
         check(
-          q.paraphrase - q.unrelated >= LIMITS.embeddingMargin,
+          q.paraphrase - q.unrelated >= L.embeddingMargin,
           `paraphrase ${fixed(q.paraphrase)} vs unrelated ${fixed(q.unrelated)}`
         );
       }
       if (drift) {
         const value = cosine(q.vector, base.vector);
-        check(value >= LIMITS.cosine, `cosine vs baseline ${fixed(value, 4)}`);
+        compare(value >= L.cosine, `cosine vs baseline ${fixed(value, 4)}`);
       }
       break;
     }
@@ -423,7 +479,7 @@ export function score(q, base) {
           Math.abs(q.relevant - base.relevant),
           Math.abs(q.unrelated - base.unrelated)
         );
-        check(moved <= LIMITS.scoreDrift, `score drift ${fixed(moved, 3)}`);
+        compare(moved <= L.scoreDrift, `score drift ${fixed(moved, 3)}`);
       }
       break;
     }
@@ -431,7 +487,7 @@ export function score(q, base) {
       check(q.spans.length > 0, `${q.spans.length} spans`);
       if (drift) {
         const value = spanF1(q.spans, base.spans);
-        check(value >= LIMITS.spanF1, `span F1 ${fixed(value)}`);
+        compare(value >= L.spanF1, `span F1 ${fixed(value)}`);
       }
       break;
     }
@@ -440,20 +496,20 @@ export function score(q, base) {
       check(voiced > 0, `${fixed(voiced, 1)} s voiced of ${fixed(q.durationS, 1)} s`);
       if (drift) {
         const value = segmentIou(q.segments, base.segments);
-        check(value >= LIMITS.segmentIou, `speech IoU ${fixed(value)}`);
+        compare(value >= L.segmentIou, `speech IoU ${fixed(value)}`);
       }
       break;
     }
     case 'audio': {
       check(
-        q.finite && q.durationS > 0 && q.rms >= LIMITS.minRms,
+        q.finite && q.durationS > 0 && q.rms >= L.minRms,
         `${fixed(q.durationS)} s, RMS ${fixed(q.rms, 3)}`
       );
       if (drift) {
         const length = Math.abs(q.durationS / base.durationS - 1);
         const loudness = Math.abs(q.rms / base.rms - 1);
-        check(length <= LIMITS.durationDrift, `duration ${fixed(100 * length, 0)}% off`);
-        check(loudness <= LIMITS.rmsDrift, `RMS ${fixed(100 * loudness, 0)}% off`);
+        compare(length <= L.durationDrift, `duration ${fixed(100 * length, 0)}% off`);
+        compare(loudness <= L.rmsDrift, `RMS ${fixed(100 * loudness, 0)}% off`);
       }
       break;
     }
@@ -463,6 +519,72 @@ export function score(q, base) {
   if (base && !drift)
     out.push({ level: 'warn', text: 'baseline not comparable (kind or version)' });
   return out;
+}
+
+/**
+ * Limits for comparing two backends of one model in the same run. Looser than
+ * run-to-run drift, since backends legitimately differ in precision.
+ */
+export const CROSS_LIMITS = {
+  ...LIMITS,
+  werDrift: 0.05,
+  corpusWerDrift: 0.02,
+  boxF1: 0.6,
+  // Low-confidence detections (a tie at 0.3-0.4) come and go between
+  // precisions; only confident ones are expected on every backend.
+  minConfidence: 0.5,
+  maskAreaDrift: 0.3,
+  landmarkShift: 0.08,
+  labelAgreement: 0.85,
+  psnr: 20,
+  correlation: 0.95,
+  cosine: 0.95,
+  scoreDrift: 0.1,
+  spanF1: 0.6,
+  segmentIou: 0.8,
+  durationDrift: 0.25,
+  rmsDrift: 0.5,
+};
+
+/** Kinds whose outputs may differ across backends without being wrong. */
+const NOT_CROSS_COMPARED = new Set(['generation', 'texts', 'translation']);
+
+/**
+ * Compares each backend of a model with its XNNPACK variant in the same run.
+ * A file broken from its first export passes run-to-run drift, because the
+ * baseline is broken too, but it still disagrees with the other backends.
+ * @param run A run, as `loadRun` returns it.
+ * @returns One row per compared variant.
+ */
+export function crossBackend(run) {
+  const groups = new Map();
+  for (const entry of run.cases) {
+    if (!entry.quality || entry.quality.kind === 'error' || !entry.model) continue;
+    if ((entry.progress?.repeat ?? 1) !== 1) continue;
+    const model = entry.model.split('.').slice(0, -1).join('.');
+    if (!groups.has(model)) groups.set(model, []);
+    groups.get(model).push(entry);
+  }
+  const rows = [];
+  for (const entries of groups.values()) {
+    const cpu = entries.filter((entry) => entry.backend === 'xnnpack');
+    const reference = cpu.find((entry) => /fp32/i.test(entry.precision ?? '')) ?? cpu[0];
+    if (!reference || NOT_CROSS_COMPARED.has(reference.quality.kind)) continue;
+    for (const entry of entries) {
+      if (entry === reference) continue;
+      const findings = score(entry.quality, reference.quality, CROSS_LIMITS).filter((f) => f.drift);
+      if (!findings.length) continue;
+      const level = findings.some((f) => f.level === 'fail') ? 'fail' : 'ok';
+      const text = findings.map((f) => (f.level === 'ok' ? f.text : `${f.text} [${f.level}]`));
+      rows.push({
+        level,
+        id: entry.id,
+        kind: entry.quality.kind,
+        text: `vs ${reference.id.split('/').pop()}: ${text.join('; ')}`,
+      });
+    }
+  }
+  return rows;
 }
 
 const firstRepeat = (run) =>
@@ -503,6 +625,7 @@ export function compareRuns(candidateRun, baselineRun) {
         : 'ran without a quality summary';
     rows.push({ level: 'fail', id, kind: was.kind, text });
   }
+  rows.push(...crossBackend(candidateRun));
   const counts = { ok: 0, warn: 0, fail: 0, none: 0 };
   for (const row of rows) counts[row.level]++;
   return { rows, counts };

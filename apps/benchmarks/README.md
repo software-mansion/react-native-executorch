@@ -199,9 +199,11 @@ yarn bench:quality results/after.jsonl results/before.jsonl
 ```
 
 Each case's first repeat also runs once, untimed, on a real photo and speech
-clip (`quality-inputs/`) and records a small output summary. This scores it
-against references (transcript WER, translation chrF, embedding ranking, audible
-TTS) and, given a baseline, against the same variant's previous output. Exits 1
+clips (`quality-inputs/`) and records a small output summary. This scores it
+against references (transcript WER on a clip, its quiet copy and 33 LibriSpeech
+utterances, translation chrF, embedding ranking, segmentation foreground share,
+audible TTS), against the model's XNNPACK variant in the same run, and, given a
+baseline, against the same variant's previous output. Exits 1
 on any failure, on a baseline case the candidate did not score, or when nothing
 was scored; LLM checks only warn. `--no-quality` skips the pass.
 

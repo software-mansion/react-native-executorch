@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import {
   chrf,
   compareRuns,
+  corpusWer,
+  crossBackend,
   matchDetections,
   repetition,
   score,
@@ -95,6 +97,52 @@ test('compareRuns fails a baseline case the candidate did not score', () => {
 test('compareRuns leaves a drift-only kind not scored without a baseline', () => {
   const run = { cases: [{ id: 'a', status: 'ok', quality: { v: 1, kind: 'labels', top: [] } }] };
   assert.deepEqual(compareRuns(run).counts, { ok: 0, warn: 0, fail: 0, none: 1 });
+});
+
+test('corpus WER weighs utterances by length, and the quiet clip is scored too', () => {
+  const corpus = [
+    { reference: 'a b c d e f g h', text: 'a b c d e f g h' },
+    { reference: 'i j', text: 'i x' },
+  ];
+  assert.equal(corpusWer(corpus).rate, 0.1);
+  const q = { v: 2, kind: 'transcript', text: JFK, reference: JFK, quietText: '[static]', corpus };
+  const failed = score(q)
+    .filter((f) => f.level === 'fail')
+    .map((f) => f.text);
+  assert.deepEqual(failed, ['quiet WER 1.00']);
+  const drifted = { ...q, quietText: JFK, corpus: [corpus[0], { ...corpus[1], text: 'x x' }] };
+  assert.ok(score(drifted, { ...q, quietText: JFK }).some((f) => f.drift && f.level === 'fail'));
+});
+
+test('score bounds the foreground share of a segmentation', () => {
+  const seg = (fg) => ({
+    v: 2,
+    kind: 'segmentation',
+    labels: ['background', 'person'],
+    map: Array.from({ length: 100 }, (_, i) => (i < fg ? 1 : 0)),
+  });
+  assert.ok(score(seg(60)).every((f) => f.level === 'ok'));
+  assert.equal(score(seg(100))[0].level, 'fail');
+});
+
+test('crossBackend compares each backend with the model XNNPACK variant', () => {
+  const entry = (backend, text) => ({
+    id: `speech-to-text/whisper-tiny-${backend}`,
+    model: `speechToText.WHISPER_TINY.${backend.toUpperCase()}`,
+    backend,
+    status: 'ok',
+    quality: { v: 2, kind: 'transcript', text, reference: JFK },
+  });
+  const rows = crossBackend({
+    cases: [entry('xnnpack', JFK), entry('vulkan', JFK), entry('mlx', 'and go my fellow')],
+  });
+  assert.deepEqual(
+    rows.map((row) => [row.id.split('-').pop(), row.level]),
+    [
+      ['vulkan', 'ok'],
+      ['mlx', 'fail'],
+    ]
+  );
 });
 
 test('quality inputs: square resize and WAV decode', () => {

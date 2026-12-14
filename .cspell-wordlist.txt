@@ -470,3 +470,4 @@ bilinearly
 versor
 versormt
 ngram
+Panayotov

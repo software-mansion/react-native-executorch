@@ -3,7 +3,7 @@
  *
  * The app has no image or audio decoder, so the collector serves raw bytes:
  * the photo center-cropped and resized to each vision frame as RGBA, and the
- * clip as 16 kHz float32 PCM. Sources and licenses: `quality-inputs/README.md`.
+ * clips as 16 kHz float32 PCM. Sources and licenses: `quality-inputs/README.md`.
  */
 
 import { readFileSync } from 'node:fs';
@@ -78,6 +78,21 @@ export function decodeWav(wav) {
   throw new Error('WAV has no data chunk');
 }
 
+/** Peak level of the quiet copy of the speech clip. */
+export const QUIET_PEAK = 0.004;
+
+/**
+ * Scales audio so its loudest sample has the given magnitude.
+ * @param samples Audio in `[-1, 1]`.
+ * @param peak Target peak.
+ * @returns A scaled copy.
+ */
+export function scaleToPeak(samples, peak) {
+  let max = 0;
+  for (const value of samples) max = Math.max(max, Math.abs(value));
+  return samples.map((value) => (max ? (value * peak) / max : 0));
+}
+
 let cache = null;
 
 /**
@@ -87,12 +102,20 @@ let cache = null;
 export function qualityInputs() {
   if (cache) return cache;
   const photo = jpeg.decode(readFileSync(join(DIR, 'photo.jpg')), { useTArray: true });
-  const { sampleRate, samples } = decodeWav(readFileSync(join(DIR, 'speech.wav')));
-  if (sampleRate !== 16000) throw new Error(`speech.wav must be 16 kHz, is ${sampleRate}`);
+  const audio = (name) => {
+    const { sampleRate, samples } = decodeWav(readFileSync(join(DIR, name)));
+    if (sampleRate !== 16000) throw new Error(`${name} must be 16 kHz, is ${sampleRate}`);
+    return samples;
+  };
+  const speech = audio('speech.wav');
+  const f32 = (samples) => Buffer.from(samples.buffer, samples.byteOffset, samples.byteLength);
   cache = new Map([
     ['photo-512.rgba', squareResize(photo, 512)],
     ['photo-640.rgba', squareResize(photo, 640)],
-    ['speech-16k.f32', Buffer.from(samples.buffer)],
+    ['speech-16k.f32', f32(speech)],
+    ['speech-quiet-16k.f32', f32(scaleToPeak(speech, QUIET_PEAK))],
+    ['librispeech-16k.f32', f32(audio('librispeech.wav'))],
+    ['librispeech.json', readFileSync(join(DIR, 'librispeech.json'))],
   ]);
   return cache;
 }

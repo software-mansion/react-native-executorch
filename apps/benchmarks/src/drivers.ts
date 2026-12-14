@@ -329,11 +329,39 @@ const voiceActivityDetection: Driver = {
   }),
 };
 
-const transcriptQuality = async (instance: any, { speech }: QualityInputs) => ({
-  kind: 'transcript',
-  text: await instance.transcribe(speech, { language: 'en' }),
-  reference: SPEECH_REFERENCE,
-});
+/**
+ * Transcribes the clip, its quiet copy and the LibriSpeech set. The set is what
+ * resolves a WER change below a few points; one 22-word clip moves 4.5 points
+ * per word.
+ * @param instance The loaded speech-to-text pipeline.
+ * @param inputs The served quality inputs.
+ * @param inputs.speech The clip.
+ * @param inputs.speechQuiet The clip at a peak of 0.004.
+ * @param inputs.librispeech The LibriSpeech utterances.
+ * @returns The transcript summary.
+ */
+const transcriptQuality = async (
+  instance: any,
+  { speech, speechQuiet, librispeech }: QualityInputs
+) => {
+  const transcribe = (audio: Float32Array): Promise<string> =>
+    instance.transcribe(audio, { language: 'en' });
+  const corpus: { id: string; text: string; reference: string }[] = [];
+  for (const utterance of librispeech) {
+    corpus.push({
+      id: utterance.id,
+      text: await transcribe(utterance.audio),
+      reference: utterance.text,
+    });
+  }
+  return {
+    kind: 'transcript',
+    text: await transcribe(speech),
+    reference: SPEECH_REFERENCE,
+    quietText: await transcribe(speechQuiet),
+    corpus,
+  };
+};
 
 const speechToText: Driver = {
   create: createWhisperSpeechToText,

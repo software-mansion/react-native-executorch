@@ -18,8 +18,12 @@ import { config } from './config';
 
 type ImageBuffer = cv.ImageBuffer;
 
-/** Bump when an input or a summary's shape changes. */
-export const QUALITY_SPEC_VERSION = 1;
+/**
+ * Bump when an input or a summary's shape changes.
+ *
+ * 2 added the quiet speech copy and the LibriSpeech set to transcripts.
+ */
+export const QUALITY_SPEC_VERSION = 2;
 
 /** What `quality-inputs/speech.wav` says, for scoring transcripts. */
 export const SPEECH_REFERENCE =
@@ -44,6 +48,14 @@ export interface QualityInputs {
   readonly photo640: ImageBuffer;
   /** 16 kHz mono speech, normalized to `[-1, 1]`. */
   readonly speech: Float32Array;
+  /** The same clip scaled to a peak of 0.004, as a quiet recording. */
+  readonly speechQuiet: Float32Array;
+  /** LibriSpeech utterances, 16 kHz, each with what it says. */
+  readonly librispeech: readonly {
+    readonly id: string;
+    readonly text: string;
+    readonly audio: Float32Array;
+  }[];
 }
 
 /** A driver's description of its output. `kind` picks the comparison. */
@@ -63,12 +75,31 @@ async function fetchInputs(): Promise<QualityInputs> {
     if (data.length !== size * size * 4) throw new Error(`photo-${size}.rgba has the wrong size`);
     return { data, width: size, height: size, format: 'rgba', layout: 'hwc' };
   };
-  const [photo512, photo640, speech] = await Promise.all([
+  const audio = (name: string) => fetchBytes(name).then((bytes) => new Float32Array(bytes));
+  const [photo512, photo640, speech, speechQuiet, corpus, manifest] = await Promise.all([
     image(512),
     image(640),
-    fetchBytes('speech-16k.f32').then((bytes) => new Float32Array(bytes)),
+    audio('speech-16k.f32'),
+    audio('speech-quiet-16k.f32'),
+    audio('librispeech-16k.f32'),
+    fetchBytes('librispeech.json').then(
+      (bytes) =>
+        JSON.parse(new TextDecoder().decode(bytes)) as {
+          id: string;
+          start: number;
+          length: number;
+          text: string;
+        }[]
+    ),
   ]);
-  return { photo512, photo640, speech };
+  // Copied out rather than viewed: a view with a byte offset can reach native
+  // code as the whole buffer.
+  const librispeech = manifest.map(({ id, start, length, text }) => ({
+    id,
+    text,
+    audio: corpus.slice(start, start + length),
+  }));
+  return { photo512, photo640, speech, speechQuiet, librispeech };
 }
 
 /**
