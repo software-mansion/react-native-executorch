@@ -1,8 +1,8 @@
 # React Native ExecuTorch
 
-> Latest stable release: v1.0.x (npm `react-native-executorch`); this file was generated 2026-12-11.
-> 84 pre-exported models across 19 tasks, listed under "Supported Models" below.
-> Backends: XNNPACK (CPU, iOS and Android), Core ML (iOS), MLX (iOS), Vulkan (Android GPU), QNN (Android NPU, opt-in). Precisions: fp32, fp16, bf16, int8, 8da8w, 8da4w, int4, spinquant, coreml_int4, coreml_int8, coreml_fp16, vulkan_int4, a16w8, a8w8.
+> Latest stable release: v1.0.x (npm `react-native-executorch`); this file was generated 2026-12-14.
+> 85 pre-exported models across 20 tasks, listed under "Supported Models" below.
+> Backends: XNNPACK (CPU, iOS and Android), Core ML (iOS), MLX (iOS), Vulkan (Android GPU), QNN (Android NPU, opt-in). Precisions: fp32, fp16, bf16, int8, 8da8w, 8da4w, int4, spinquant, coreml_int8, xnnpack_int8, coreml_int4, coreml_fp16, vulkan_int4, a16w8, a8w8.
 > New in v1.0.x: `models.llm.LFM3_1_7B`, `models.llm.LFM3_VL_2B`, `models.llm.LFM3_AUDIO_2B`, `models.translation.OPUS_MT_EN_DE`, `models.translation.OPUS_MT_DE_EN`, `models.translation.OPUS_MT_EN_ES`, `models.translation.OPUS_MT_ES_EN`, `models.translation.OPUS_MT_EN_FR`, `models.translation.OPUS_MT_FR_EN`, `models.translation.EUROLLM_1_7B`, `models.translation.HY_MT2_1_8B`, `models.speechToText.QWEN3_ASR`, `models.semanticSegmentation.U2NETP`.
 >
 > React Native ExecuTorch is Software Mansion's library for running AI models on-device in React Native, built on Meta's ExecuTorch (PyTorch Edge). One package covers LLMs and VLMs (streaming chat, tool calling, thinking mode, constrained sampling), speech (speech-to-text, text-to-speech, voice activity detection), computer vision, image generation and inpainting, and local RAG (text, image and ColBERT embeddings), fully offline on iOS and Android. Unlike bindings to a single runtime, which leave model export, tokenizers and pre/post-processing to the app, it ships a registry of pre-exported models with typed hooks for each task and per-device benchmarks, and still loads any custom ExecuTorch .pte.
@@ -58,6 +58,10 @@ Chat sessions stream tokens and support tool calling, a thinking-mode switch, Ji
 ### ColBERT Retrieval ([guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/colbert-retrieval), [benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks#colbert-embeddings))
 
 - `models.colbertEmbeddings.LFM2_5_COLBERT_350M`: Liquid AI LFM 2.5 350M ColBERT model: 128-dimensional token vectors, multilingual (11 languages), 32-token queries and documents of up to 512 tokens. Backends: XNNPACK, MLX. Added in v0.11.0.
+
+### Multimodal Embeddings ([guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/natural-language/gemma-embeddings))
+
+- `models.gemmaEmbeddings.EMBEDDINGGEMMA_2`: One normalized 768-dimensional vector per text, image, audio, or mixed prompt. Backends: XNNPACK, MLX. Added in the next release.
 
 ### Privacy Filter (PII detection) ([guide](https://docs.swmansion.com/react-native-executorch/docs/extensions/privacy-filter), [benchmarks](https://docs.swmansion.com/react-native-executorch/docs/benchmarks#privacy-filter))
 

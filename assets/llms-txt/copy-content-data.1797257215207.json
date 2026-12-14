@@ -30443,6 +30443,18 @@
       "main"
     ]
   },
+  "/react-native-executorch/docs/next/api-reference/functions/createGemmaEmbedder": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
   "/react-native-executorch/docs/next/api-reference/functions/createImageEmbedder": {
     "shouldDisplay": true,
     "hasMarkdown": false,
@@ -30852,6 +30864,18 @@
     ]
   },
   "/react-native-executorch/docs/next/api-reference/functions/useDepthEstimator": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
+  "/react-native-executorch/docs/next/api-reference/functions/useGemmaEmbedder": {
     "shouldDisplay": true,
     "hasMarkdown": false,
     "contentSelectors": [
@@ -33467,6 +33491,42 @@
       "main"
     ]
   },
+  "/react-native-executorch/docs/next/api-reference/type-aliases/GemmaEmbedder": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
+  "/react-native-executorch/docs/next/api-reference/type-aliases/GemmaEmbedderModel": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
+  "/react-native-executorch/docs/next/api-reference/type-aliases/GemmaEmbeddingPart": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
   "/react-native-executorch/docs/next/api-reference/type-aliases/ImageEmbedder": {
     "shouldDisplay": true,
     "hasMarkdown": false,
@@ -35364,6 +35424,18 @@
     ]
   },
   "/react-native-executorch/docs/next/extensions/llm-chat-and-generation": {
+    "shouldDisplay": true,
+    "hasMarkdown": false,
+    "contentSelectors": [
+      ".theme-doc-markdown",
+      "main .container .col",
+      "main .theme-doc-wrapper",
+      "article",
+      "main .container",
+      "main"
+    ]
+  },
+  "/react-native-executorch/docs/next/extensions/natural-language/gemma-embeddings": {
     "shouldDisplay": true,
     "hasMarkdown": false,
     "contentSelectors": [
