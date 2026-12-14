@@ -6,7 +6,6 @@
  */
 import {
   casefold,
-  ctcLabelText,
   forcedAlign,
   isChineseOrJapaneseScript,
   mergeTokens,
@@ -62,19 +61,5 @@ describe('isChineseOrJapaneseScript', () => {
   it('counts letters only', () => {
     expect(isChineseOrJapaneseScript('昨晩、50キロ離れた')).toBe(true);
     expect(isChineseOrJapaneseScript('Dr. Mala 医生')).toBe(false);
-  });
-});
-
-describe('ctcLabelText', () => {
-  it('drops what the word timestamp head does not label', () => {
-    expect(ctcLabelText("what's")).toBe('whats');
-    expect(ctcLabelText('a@b.c')).toBe('abc');
-    expect(ctcLabelText('«bonjour»')).toBe('bonjour');
-  });
-
-  it('keeps a decimal point between digits', () => {
-    expect(ctcLabelText('3.5')).toBe('3.5');
-    expect(ctcLabelText('٣\u066B٥')).toBe('٣.٥');
-    expect(ctcLabelText('end.')).toBe('end');
   });
 });

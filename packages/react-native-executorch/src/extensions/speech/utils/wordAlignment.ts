@@ -267,25 +267,3 @@ export function isChineseOrJapaneseScript(text: string): boolean {
   const letters = Array.from(text).filter((c) => /\p{L}/u.test(c));
   return 2 * letters.filter(isChineseOrJapaneseChar).length > letters.length;
 }
-
-/**
- * The removals of Cohere's alignment tokenizer normalizer, applied in
- * JavaScript: whitespace runs to one space, an Arabic decimal separator
- * between digits to `.`, then every control, punctuation and symbol character
- * dropped except a `.` between digits. The native tokenizer applies the same
- * rules since libs 0.11.6 (`&&` class intersections); doing it here as well
- * keeps the labels pinned to Cohere's reference by the fixtures.
- * @param text A word, NFKC-normalized and case-folded.
- * @returns The text the word timestamp head labels.
- */
-export function ctcLabelText(text: string): string {
-  'worklet';
-  return (
-    text
-      // eslint-disable-next-line no-control-regex -- the normalizer's own separator range
-      .replace(/[\s\x1C-\x1F]+/gu, ' ')
-      .replace(/(?<=[\p{Nd}\p{No}])٫(?=[\p{Nd}\p{No}])/gu, '.')
-      .replace(/(?!\.)[\p{C}\p{P}\p{S}]|\.(?![\p{Nd}\p{No}])|(?<![\p{Nd}\p{No}])\./gu, '')
-      .trim()
-  );
-}

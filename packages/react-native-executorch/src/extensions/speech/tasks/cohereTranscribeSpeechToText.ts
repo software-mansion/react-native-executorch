@@ -21,7 +21,6 @@ import {
 import { splitAtSpeechGaps } from '../utils/audioSplitting';
 import {
   casefold,
-  ctcLabelText,
   forcedAlign,
   isChineseOrJapaneseScript,
   mergeTokens,
@@ -528,9 +527,9 @@ export async function createCohereTranscribeSpeechToText(
       'worklet';
       const words = splitWords(text, noSpace).map((word) => ({
         text: word,
-        labels: Array.from(
-          alignTokenizer!.encode(ctcLabelText(casefold(word.normalize('NFKC'))))
-        ).filter((label) => label !== alignBlank),
+        labels: Array.from(alignTokenizer!.encode(casefold(word.normalize('NFKC')))).filter(
+          (label) => label !== alignBlank
+        ),
       }));
       const labels = words.flatMap((word) => word.labels);
       if (labels.length === 0) return [];
