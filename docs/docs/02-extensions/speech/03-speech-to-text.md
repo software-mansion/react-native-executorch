@@ -39,7 +39,7 @@ The showcase streams a fixed speech-and-silence sample through the on-device mod
 The [`useSpeechToText`](../../06-api-reference/functions/useSpeechToText.md) hook manages downloading model weights, the tokenizer, and the bundled VAD model. To capture live audio from the microphone, feed PCM chunks into [`streamInsert()`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#streaminsert) using a microphone recorder such as [`react-native-audio-api`](https://github.com/software-mansion/react-native-audio-api):
 
 ```tsx
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { models, useSpeechToText, WHISPER_SAMPLE_RATE_HZ } from 'react-native-executorch';
 import { useAudioRecorder } from './hooks/useAudioRecorder'; // Custom helper built with react-native-audio-api
 
@@ -49,6 +49,7 @@ function TranscriptionComponent() {
 
   const stt = useSpeechToText(models.speechToText.WHISPER.EN.TINY.DEFAULT);
   const recorder = useAudioRecorder();
+  const streamEnd = useRef<Promise<void> | null>(null);
 
   // Hook state:
   // stt.isReady          — true once Whisper model, tokenizer, and VAD are loaded
@@ -65,15 +66,22 @@ function TranscriptionComponent() {
 
     if (!stt.isReady || !stt.stream || !stt.streamInsert) return;
 
+    // A stopped stream is in progress until its loop has ended
+    await streamEnd.current;
+
     setCommittedText('');
     setNonCommittedText('');
 
     // 1. Consume the live transcription stream in the background
-    (async () => {
-      const textStream = stt.stream!({ language: 'en' });
-      for await (const update of textStream) {
-        setCommittedText(update.committed);
-        setNonCommittedText(update.nonCommitted);
+    streamEnd.current = (async () => {
+      try {
+        const textStream = stt.stream!({ language: 'en' });
+        for await (const update of textStream) {
+          setCommittedText(update.committed);
+          setNonCommittedText(update.nonCommitted);
+        }
+      } catch (error) {
+        console.error(error); // a failed stream must not block the next one
       }
     })();
 
@@ -106,7 +114,7 @@ type WhisperStreamUpdate = {
 
 - **Committed vs Non-Committed Text**: As the user speaks, Whisper continuously transcribes the active speech window into `nonCommitted` text. Once the speaker pauses or completes a clause (detected by the integrated Voice Activity Detector), that segment is finalized and appended to `committed` text.
 - **Background Audio Buffer**: Audio chunks fed via [`streamInsert(pcmSamples)`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#streaminsert) are accumulated in an internal audio ring buffer on a background thread without blocking the JavaScript UI.
-- **Graceful Termination**: Calling [`streamStop()`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#streamstop) signals the stream to process any remaining speech in the buffer, commit the final clause, and close the generator.
+- **Graceful Termination**: Calling [`streamStop()`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#streamstop) signals the stream to process any remaining speech in the buffer, commit the final clause, and close the generator. The stream stays in progress until that generator has finished, and audio sent after the stop is ignored. Wait for the `for await` loop to end before calling `stream()` again: a stream started earlier is rejected with `INVALID_STATE`.
 
 ## Pre-Recorded Audio Transcription
 
@@ -190,7 +198,7 @@ The library provides ready-to-use Whisper models from the [Software Mansion Hugg
 
 - [`WhisperSpeechToText`](../../06-api-reference/type-aliases/WhisperSpeechToText.md) — Whisper runner interface ([`transcribe`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#transcribe), [`transcribeWorklet`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#transcribeworklet), [`transcribeStop`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#transcribestop), [`stream`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#stream), [`streamInsert`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#streaminsert), [`streamStop`](../../06-api-reference/type-aliases/WhisperSpeechToText.md#streamstop), `dispose`).
 - [`WhisperSttModel`](../../06-api-reference/type-aliases/WhisperSttModel.md) — Whisper model spec including model path, tokenizer path, and bundled VAD model.
-- [`WhisperSttOptions`](../../06-api-reference/type-aliases/WhisperSttOptions.md) — Per-call transcription options (`language`).
+- [`WhisperSttOptions`](../../06-api-reference/type-aliases/WhisperSttOptions.md) — Per-call transcription options (`language`, `vadOptions`).
 - [`WhisperStreamOptions`](../../06-api-reference/type-aliases/WhisperStreamOptions.md) — Live microphone streaming options (`language`, `vadOptions`).
 - [`WhisperLanguage`](../../06-api-reference/type-aliases/WhisperLanguage.md) — Union of supported Whisper language codes.
 - [`Qwen3AsrSttModel`](../../06-api-reference/type-aliases/Qwen3AsrSttModel.md), [`Qwen3AsrSttOptions`](../../06-api-reference/type-aliases/Qwen3AsrSttOptions.md), [`Qwen3AsrLanguage`](../../06-api-reference/type-aliases/Qwen3AsrLanguage.md) — Qwen3-ASR counterparts.
