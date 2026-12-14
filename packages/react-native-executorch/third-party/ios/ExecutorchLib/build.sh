@@ -8,7 +8,8 @@
 # 2. Archives the framework for iOS device (arm64)
 # 3. Archives the framework for iOS Simulator (arm64)
 # 4. Combines both archives into a single .xcframework
-# 5. Creates XnnpackBackend.xcframework from the backend .a files
+# 5. Creates XnnpackBackend.xcframework from the backend .a files, prelinked
+#    by prelink-xnnpack.sh so none of its symbols are global
 # 6. Creates CoreMLBackend.xcframework from the backend .a files
 # 7. Creates MLXBackend.xcframework from the backend .a file (iOS device only —
 #    the iOS simulator cannot drive MLX-on-Metal, so no simulator slice is built)
@@ -107,11 +108,13 @@ xcodebuild -create-xcframework \
   -output "$XCFRAMEWORK_PATH"
 
 # --- Build XnnpackBackend.xcframework ---
-# CocoaPods requires matching binary names across slices
+# CocoaPods requires matching binary names across slices. The backend is
+# prelinked with its pthreadpool/cpuinfo and keeps no global symbols, so it
+# links next to other libraries that embed XNNPACK (#1700).
 STAGING=$(mktemp -d)
 mkdir -p "$STAGING/ios" "$STAGING/sim"
-cp "$LIBS_DIR/libbackend_xnnpack_ios.a" "$STAGING/ios/libXnnpackBackend.a"
-cp "$LIBS_DIR/libbackend_xnnpack_simulator.a" "$STAGING/sim/libXnnpackBackend.a"
+./prelink-xnnpack.sh "$LIBS_DIR/libbackend_xnnpack_ios.a" "$LIBS_DIR/libthreadpool_ios.a" ios "$STAGING/ios/libXnnpackBackend.a"
+./prelink-xnnpack.sh "$LIBS_DIR/libbackend_xnnpack_simulator.a" "$LIBS_DIR/libthreadpool_simulator.a" ios-simulator "$STAGING/sim/libXnnpackBackend.a"
 xcodebuild -create-xcframework \
   -library "$STAGING/ios/libXnnpackBackend.a" \
   -library "$STAGING/sim/libXnnpackBackend.a" \
