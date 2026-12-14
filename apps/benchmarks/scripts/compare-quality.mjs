@@ -29,8 +29,12 @@ export const LIMITS = {
   wer: 0.25,
   /** Largest WER increase over the baseline. */
   werDrift: 0.05,
-  /** Highest WER over the whole LibriSpeech set. */
-  corpusWer: 0.1,
+  /**
+   * Highest WER over the whole LibriSpeech set. A sanity bound only: Whisper
+   * tiny scores 13-15 % on it, base.en 7 %, so finer breakage is left to the
+   * drift and cross-backend checks.
+   */
+  corpusWer: 0.2,
   /** Largest LibriSpeech WER increase over the baseline: about 3 of its 492 words. */
   corpusWerDrift: 0.006,
   /** Lowest chrF against the reference translation. */
