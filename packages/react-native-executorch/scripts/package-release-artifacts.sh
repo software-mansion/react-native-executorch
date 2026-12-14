@@ -17,7 +17,7 @@
 #   vulkan-android-arm64-v8a.tar.gz + .sha256
 #   vulkan-android-x86_64.tar.gz   + .sha256
 #   qnn-android-arm64-v8a.tar.gz    + .sha256  (arm64 only; Qualcomm runtime comes from Maven)
-#   core-ios.tar.gz       + .sha256  (ExecutorchLib.xcframework + libthreadpool_*.a)
+#   core-ios.tar.gz       + .sha256  (ExecutorchLib.xcframework)
 #   xnnpack-ios.tar.gz    + .sha256
 #   coreml-ios.tar.gz     + .sha256
 #   mlx-ios.tar.gz        + .sha256 (device-slice xcframework + mlx.metallib resource)
@@ -230,26 +230,13 @@ package_file "qnn-android-arm64-v8a" \
 echo ""
 echo "iOS:"
 
-# pthreadpool + cpuinfo are bundled into libthreadpool_*.a, the only archives
-# under libs/executorch/ the podspec references (as -force_load entries). The
-# rest of that directory -- backend, kernel, kleidiai and llm archives -- is
-# linked by nothing: the backends ship as xcframeworks in their own tarballs and
-# everything else is already inside ExecutorchLib.xcframework. Shipping the
-# directory wholesale cost ~36 MB of unreferenced device-slice .a per install,
-# and made xnnpack-ios/coreml-ios/mlx-ios exact duplicates of what core already
-# carried.
+# Only ExecutorchLib.xcframework: the backends ship as xcframeworks in their own
+# tarballs, and libXnnpackBackend.a is prelinked with the pthreadpool/cpuinfo it
+# needs (#1700), so nothing links an archive from libs/executorch/.
 echo "  → core-ios"
 _ci_tmp=$(mktemp -d)
-mkdir -p "$_ci_tmp/ExecutorchLib.xcframework" "$_ci_tmp/libs/executorch"
+mkdir -p "$_ci_tmp/ExecutorchLib.xcframework"
 cp -r "$IOS_DIR/ExecutorchLib.xcframework/." "$_ci_tmp/ExecutorchLib.xcframework/"
-for _tp in libthreadpool_ios.a libthreadpool_simulator.a; do
-  if [ ! -f "$IOS_DIR/libs/executorch/$_tp" ]; then
-    echo "    ✗ Source file not found: $IOS_DIR/libs/executorch/$_tp" >&2
-    rm -rf "$_ci_tmp"
-    exit 1
-  fi
-  cp "$IOS_DIR/libs/executorch/$_tp" "$_ci_tmp/libs/executorch/"
-done
 tar -czf "$OUT/core-ios.tar.gz" -C "$_ci_tmp" .
 shasum -a 256 "$OUT/core-ios.tar.gz" | awk '{print $1}' > "$OUT/core-ios.tar.gz.sha256"
 echo "    ✓ $(du -sh "$OUT/core-ios.tar.gz" | cut -f1)"

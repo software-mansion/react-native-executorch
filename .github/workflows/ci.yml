@@ -294,10 +294,11 @@ jobs:
         uses: actions/checkout@v6
 
       # The podspec suites evaluate the podspec, which requires phonemis'
-      # phonemis_sources.rb. Nothing reads phonemis' Git LFS `data/`.
+      # phonemis_sources.rb and its Verbalis submodule. Nothing reads
+      # phonemis' Git LFS `data/`.
       - name: Check out phonemis
         run: |
-          GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1 \
+          GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --recursive --depth 1 \
             packages/react-native-executorch/third-party/common/phonemis
 
       - name: Setup

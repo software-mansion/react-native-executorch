@@ -85,6 +85,7 @@ if (profile.family === 'bare') {
       '--version',
       profile.reactNative,
       '--skip-install',
+      ...(profile.skipSpm ? ['--skip-spm'] : []),
       '--skip-git-init',
       '--install-pods',
       'false',

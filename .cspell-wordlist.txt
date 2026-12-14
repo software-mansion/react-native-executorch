@@ -469,3 +469,5 @@ startofcontext
 unklang
 torchaudio
 casefold
+prelinked
+xcprivacy

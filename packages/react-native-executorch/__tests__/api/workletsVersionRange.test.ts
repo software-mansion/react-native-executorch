@@ -49,13 +49,13 @@ describe('react-native-worklets peer range', () => {
   it('covers the releases published since', () => {
     // A range that stops below the current release leaves anyone installing
     // `react-native-worklets` with an unmet peer warning for no reason.
-    for (const version of ['0.10.4', '0.11.4', '0.12.2', '0.13.0']) {
+    for (const version of ['0.10.4', '0.11.4', '0.12.2', '0.13.0', '0.14.1']) {
       expect(satisfies(version, range)).toBe(true);
     }
   });
 
-  it('is bounded, so an unreleased major cannot be assumed to work', () => {
-    expect(subset(range, '>=0.10.0 <0.14.0')).toBe(true);
+  it('excludes Worklets 0.15 and later', () => {
+    expect(subset(range, '>=0.10.0 <0.15.0')).toBe(true);
   });
 
   it('is satisfied by the version installed in this repo', () => {
@@ -68,7 +68,7 @@ describe('react-native-worklets peer range', () => {
     const rnRange: string = manifest.peerDependencies['react-native'];
     expect(minVersion(rnRange)!.version).toBe('0.83.0');
     expect(satisfies('0.82.1', rnRange)).toBe(false);
-    expect(satisfies('0.88.1', rnRange)).toBe(true);
+    expect(satisfies('0.89.0', rnRange)).toBe(true);
   });
 
   it('matches the React Native floor the docs promise', () => {

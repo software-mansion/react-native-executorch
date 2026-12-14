@@ -14,7 +14,7 @@
  *   core-android-arm64-v8a.tar.gz    -- libexecutorch.so (+ executorch.jar) for arm64;
  *                                       pthreadpool and cpuinfo are statically linked in
  *   core-android-x86_64.tar.gz       -- libexecutorch.so for x86_64
- *   core-ios.tar.gz                  -- ExecutorchLib.xcframework + libthreadpool_*.a
+ *   core-ios.tar.gz                  -- ExecutorchLib.xcframework
  *   opencv-android-arm64-v8a.tar.gz  -- OpenCV for arm64
  *   opencv-android-x86_64.tar.gz     -- OpenCV for x86_64
  *   opencv-ios.tar.gz                -- OpenCV xcframework
@@ -45,7 +45,7 @@
  *   backends:  xnnpack, coreml (iOS), mlx (iOS), vulkan (Android), qnn (Android arm64)
  *   libs:      opencv, phonemis
  *   features:  llm, multimodalLLM, speechToText, textToSpeech, vad, privacyFilter, translation,
- *              textEmbeddings, imageEmbeddings,
+ *              textEmbeddings, imageEmbeddings, gemmaEmbeddings,
  *              classification, objectDetection, depthEstimation, semanticSegmentation, instanceSegmentation,
  *              ocr, verticalOCR, keypointDetection, styleTransfer, textToImage, segmentAnything,
  *              inpainting, tokenizer
@@ -161,6 +161,9 @@ const FEATURE_MAP = {
   // CLIP's vision encoder ships xnnpack, coreml and mlx, plus a vulkan Android
   // export.
   imageEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx', 'vulkan'], libs: ['opencv'] },
+  // EmbeddingGemma uses OpenCV for image inputs. The MLX variants also need
+  // Core ML or XNNPACK for the vision encoder.
+  gemmaEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx'], libs: ['opencv'] },
   // EfficientNet ships xnnpack + coreml.
   classification: { backends: ['xnnpack', 'coreml'], libs: ['opencv'] },
   // YOLO is xnnpack-only, ssdlite/rf_detr add coreml, and YOLO26 + RF-DETR

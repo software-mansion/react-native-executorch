@@ -183,12 +183,14 @@ export function parseHammerToolCalls(text: string): llm.ToolParserResult | undef
 
     const toolCalls: llm.ToolCall[] = [];
     for (const item of parsed) {
-      if (item && typeof item === 'object' && typeof item.name === 'string') {
+      // Hammer often echoes the ToolDefinition shape: {type: 'function', function: {name, arguments}}.
+      const call = item?.function ?? item;
+      if (call && typeof call === 'object' && typeof call.name === 'string') {
         toolCalls.push({
           type: 'function',
           function: {
-            name: item.name,
-            arguments: item.arguments && typeof item.arguments === 'object' ? item.arguments : {},
+            name: call.name,
+            arguments: call.arguments && typeof call.arguments === 'object' ? call.arguments : {},
           },
         });
       }
