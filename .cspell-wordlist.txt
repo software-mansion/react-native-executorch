@@ -462,8 +462,14 @@ cocoapods
 ARCHS
 Podfile
 armeabi
+chrf
+psnr
+sacrebleu
+segmentations
+bilinearly
 versor
 versormt
 ngram
+Panayotov
 prelinked
 xcprivacy
