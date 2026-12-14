@@ -98,7 +98,7 @@ to verify the rewind fixes.
 
 One run per device, each in its own shell, each with its own two ports. There is
 no fan-out mode on purpose: the usual reason to run two devices together is that
-they need *different* case lists, which the existing `--only` / `--tasks` /
+they need _different_ case lists, which the existing `--only` / `--tasks` /
 `--suite` filters already express per invocation.
 
 ```bash
@@ -121,7 +121,7 @@ and the battery calls all follow it without extra flags. Expo does not, which is
 why the runner translates the serial into the device name Expo expects.
 
 Results are keyed by label, platform and device model, so two devices write to
-different files on their own. Two phones of the *same* model would collide —
+different files on their own. Two phones of the _same_ model would collide —
 give one of them `--out` explicitly.
 
 Keep concurrent runs to release builds. A debug run clears the process-wide Metro
@@ -154,7 +154,7 @@ Either format works: the `.jsonl` starts with a run header carrying the device,
 build type, clock pinning and settings.
 
 Prints a per-metric table and exits 1 if anything regressed past tolerance
-(execute 10%, pipeline 30%, load 35%, memory 10%, and 50 MB more kept after
+(execute 10%, pipeline 30%, load 35%, memory 10%, and 100 MB more kept after
 dispose - override with `--execute N`, `--pipeline N`, `--load N`, `--memory N`,
 `--retained N`). LLMs also compare prefill at about 130 and 1,000 prompt tokens.
 
@@ -235,14 +235,14 @@ yarn bench:compare ../../docs/docs/04-benchmarks/runs/s26ultra/<run>.jsonl resul
 
 Per variant, per repeat:
 
-| Metric             | What it covers                                                                          |
-| ------------------ | --------------------------------------------------------------------------------------- |
-| `load.task`        | The pipeline's `create` - load, schema validation, tensor pre-allocation                |
-| `pipeline.median`  | The task's entry point end to end: preprocessing, execute, post-processing              |
-| `execute.<method>` | Time inside `model.execute` during those same iterations, per method, per iteration     |
-| `memory.loaded`    | Process footprint once the pipeline is ready                                             |
-| `memory.peak`      | Peak footprint during inference                                                         |
-| `memory.disposed`  | Footprint after `dispose` - a leak shows up as a case that never returns to baseline    |
+| Metric             | What it covers                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------ |
+| `load.task`        | The pipeline's `create` - load, schema validation, tensor pre-allocation             |
+| `pipeline.median`  | The task's entry point end to end: preprocessing, execute, post-processing           |
+| `execute.<method>` | Time inside `model.execute` during those same iterations, per method, per iteration  |
+| `memory.loaded`    | Process footprint once the pipeline is ready                                         |
+| `memory.peak`      | Peak footprint during inference                                                      |
+| `memory.disposed`  | Footprint after `dispose` - a leak shows up as a case that never returns to baseline |
 
 The execute figure is the one to watch for an ExecuTorch bump. A pipeline
 timing folds `model.execute` together with preprocessing and post-processing,
@@ -302,7 +302,7 @@ performance the device actually delivers.
 which vendors implement as a hard frequency cap: on a Galaxy S26 Ultra it takes
 every cluster from 3.19/3.40 GHz down to about 1.98 GHz. That is worth having
 when the question is "did this build regress" - a device boosts early in a run
-and sags as it heats, which is how two runs of *identical* code came out 9% to
+and sags as it heats, which is how two runs of _identical_ code came out 9% to
 51% apart, and the same clock in every run removes that. It is not worth having
 when the question is "how fast is this model on this phone", because the answer
 then describes a frequency the governor would never pick and understates the
@@ -317,11 +317,11 @@ clock - so iOS runs depend on the thermal gate alone.
 
 ## Tiers
 
-| Tier | Contents | Android scale |
-| --- | --- | --- |
-| `quick` | Small vision and text models | minutes |
-| `full` | Everything except LLMs | ~30 GB |
-| `everything` | Including LLMs | ~121 GB |
+| Tier         | Contents                     | Android scale |
+| ------------ | ---------------------------- | ------------- |
+| `quick`      | Small vision and text models | minutes       |
+| `full`       | Everything except LLMs       | ~30 GB        |
+| `everything` | Including LLMs               | ~121 GB       |
 
 LLMs are their own tier because they are 39 of the 208 Android variants and
 around 91 GB of the 121 GB: a `full` run that pulled them in would be a multi-day

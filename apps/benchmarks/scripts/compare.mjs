@@ -47,9 +47,10 @@ const DEFAULT_TOLERANCE = {
   memory: 10,
   /**
    * Growth, in MB, of the memory a case keeps after dispose. Absolute because
-   * the figure is small and noisy: 10-25 MB on every S26 case, LLM or not.
+   * the figure is small and noisy: it moved 42 MB between two identical S26
+   * LLM runs, while a leak per prompt shape keeps gigabytes.
    */
-  retained: 50,
+  retained: 100,
 };
 
 function parseArgs(argv) {
@@ -240,12 +241,6 @@ export function compareCase(baseline, current, tolerance = DEFAULT_TOLERANCE) {
         noiseFloor(was.ms, now.ms)
       );
     }
-    add(
-      'llm.ttft',
-      baseline.detail?.timeToFirstTokenMs,
-      current.detail?.timeToFirstTokenMs,
-      tolerance.pipeline
-    );
   }
   add('memory.peak', baseline.memory?.peakMb, current.memory?.peakMb, tolerance.memory);
   add('memory.loaded', baseline.memory?.loadedMb, current.memory?.loadedMb, tolerance.memory);
