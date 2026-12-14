@@ -14,7 +14,7 @@
  *   core-android-arm64-v8a.tar.gz    -- libexecutorch.so (+ executorch.jar) for arm64;
  *                                       pthreadpool and cpuinfo are statically linked in
  *   core-android-x86_64.tar.gz       -- libexecutorch.so for x86_64
- *   core-ios.tar.gz                  -- ExecutorchLib.xcframework + libthreadpool_*.a
+ *   core-ios.tar.gz                  -- ExecutorchLib.xcframework
  *   opencv-android-arm64-v8a.tar.gz  -- OpenCV for arm64
  *   opencv-android-x86_64.tar.gz     -- OpenCV for x86_64
  *   opencv-ios.tar.gz                -- OpenCV xcframework

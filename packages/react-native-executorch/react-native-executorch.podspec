@@ -90,18 +90,19 @@ Pod::Spec.new do |s|
   s.platforms    = { :ios => '17.0' }
   s.source       = { :git => "https://github.com/software-mansion/react-native-executorch.git", :tag => "#{s.version}" }
 
-  # libthreadpool_*.a ships pthreadpool (incl. the v2 API libXnnpackBackend
-  # depends on) plus cpuinfo in one archive. We link it directly here because
-  # ExecutorchLib.framework keeps those symbols local-only (not exported), so
-  # split-out backend xcframeworks can't resolve them through the framework.
-  # These paths feed `-force_load` entries in OTHER_LDFLAGS, which are applied at
-  # the CONSUMING app target's link step. `$(PODS_TARGET_SRCROOT)` is a pod-scoped
-  # build variable — undefined in the app target — so it would expand to empty and
-  # produce `/third-party/ios/.../lib*.a` (build-input-not-found). Bake the absolute
-  # path at podspec-eval time via __dir__ instead. (HEADER_SEARCH_PATHS below stay
-  # on $(PODS_TARGET_SRCROOT): those are the pod's own compile settings, where it
-  # resolves correctly.)
-  executorch_binaries_path = "#{__dir__}/third-party/ios/libs/executorch"
+  # The backend archives below are `-force_load` entries in OTHER_LDFLAGS, which
+  # are applied at the CONSUMING app target's link step. `$(PODS_TARGET_SRCROOT)`
+  # is a pod-scoped build variable — undefined in the app target — so it would
+  # expand to empty and produce `/third-party/ios/.../lib*.a`
+  # (build-input-not-found). Bake the absolute path at podspec-eval time via
+  # __dir__ instead. (HEADER_SEARCH_PATHS below stay on $(PODS_TARGET_SRCROOT):
+  # those are the pod's own compile settings, where it resolves correctly.)
+  #
+  # libXnnpackBackend.a carries its own pthreadpool and cpuinfo, with every
+  # symbol local, and takes the ExecuTorch threadpool from
+  # ExecutorchLib.framework. Nothing else here needs libthreadpool_*.a, and
+  # linking it would put global pthreadpool/cpuinfo symbols back into the app,
+  # where they collide with any other library that embeds them (#1700).
 
   # --- Sources ---
   # OpenCV-dependent sources live under the cv extension. When more tasks land
@@ -165,12 +166,8 @@ Pod::Spec.new do |s|
   extra_compiler_flags << "-DRNE_ENABLE_MLX"      if enable_mlx
 
   # --- Link flags ---
-  physical_ldflags = [
-    "\"#{executorch_binaries_path}/libthreadpool_ios.a\"",
-  ]
-  simulator_ldflags = [
-    "\"#{executorch_binaries_path}/libthreadpool_simulator.a\"",
-  ]
+  physical_ldflags = []
+  simulator_ldflags = []
 
   xnnpack_xcframework_path = "#{__dir__}/third-party/ios/XnnpackBackend.xcframework"
   coreml_xcframework_path  = "#{__dir__}/third-party/ios/CoreMLBackend.xcframework"
