@@ -22,7 +22,9 @@
 
 #include <jsi/jsi.h>
 
+#include <executorch/runtime/backend/backend_options_map.h>
 #include <executorch/runtime/backend/interface.h>
+#include <executorch/runtime/backend/options.h>
 #include <executorch/runtime/core/error.h>
 #include <executorch/runtime/core/tag.h>
 
@@ -31,6 +33,13 @@ namespace error = rnexecutorch::core::error;
 
 using rnexecutorch::core::error::RnExecuTorchErrorCode;
 using rnexecutorch::core::error::RnExecuTorchException;
+
+// MLX keeps every freed buffer cached until it nears its own limit, which is several gigabytes. Buffer sizes
+// follow input shapes, so an LLM prefilled with prompts of different lengths grows until iOS kills the app.
+// The cap is passed on every load and is read by MLX delegates only.
+constexpr char kMlxBackendId[] = "MLXBackend";
+constexpr char kMlxCacheLimitBytesKey[] = "cache_limit_bytes";
+constexpr int kMlxCacheLimitBytes = 256 << 20;
 
 template <typename T>
 T unwrap(RnExecuTorchErrorCode code, const std::string &ctx, executorch::runtime::Result<T> result) {
@@ -80,7 +89,12 @@ ModelHostObject::ModelHostObject(std::optional<std::string> modelPath,
     : modelPath_(std::move(modelPath)),
       etModule_(std::move(module)) {
 
-    auto loadError = etModule_->load();
+    executorch::runtime::BackendOptions<1> mlxOptions;
+    mlxOptions.set_option(kMlxCacheLimitBytesKey, kMlxCacheLimitBytes);
+    executorch::runtime::LoadBackendOptionsMap backendOptions;
+    backendOptions.set_options(kMlxBackendId, mlxOptions.view());
+
+    auto loadError = etModule_->load(backendOptions);
     if (!etModule_->is_loaded()) {
         std::string externalWeightsContext;
 
