@@ -61,6 +61,8 @@ const IMAGE_OPTIONS: ImagePreprocessorOptions = {
 
 /**
  * One part of an EmbeddingGemma prompt. Parts are embedded in the order supplied.
+ * Text can encode reserved tokens, so a literal `<|image|>` without a matching
+ * image part raises "Gemma media token has no matching prompt part."
  * Audio uses decoded mono 16 kHz PCM in the range [-1, 1], up to 179,360 samples.
  * @category NLP / Types
  */
@@ -94,8 +96,9 @@ export type GemmaEmbedder = {
    * @param input Text or an ordered list of prompt parts.
    * @returns A promise resolving to one normalized 768-dimensional embedding.
    * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` if an input is
-   * invalid or the expanded prompt exceeds 1,024 tokens, `RESOURCE_BUSY` if
-   * the model is in use, or `RESOURCE_DISPOSED` if disposed.
+   * invalid, the prompt tokenizes to zero tokens, or the expanded prompt
+   * exceeds 1,024 tokens, `RESOURCE_BUSY` if the model is in use, or
+   * `RESOURCE_DISPOSED` if disposed.
    */
   readonly embed: (input: string | readonly GemmaEmbeddingPart[]) => Promise<Float32Array>;
 
@@ -143,6 +146,10 @@ function prepareBackboneInputs(
   eos: bigint
 ) {
   'worklet';
+
+  if (tokens.length === 0) {
+    throw RnExecuTorchError('INVALID_ARGUMENT', 'Gemma prompt tokenized to zero tokens.');
+  }
 
   const length = tokens.length + 2;
   if (length > MAX_SEQUENCE_LENGTH) {

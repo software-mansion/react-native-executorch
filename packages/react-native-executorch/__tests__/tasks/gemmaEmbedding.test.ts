@@ -135,6 +135,20 @@ describe('createGemmaEmbedder', () => {
     await expect(runner.embed('<|video|>')).rejects.toThrow(/do not support video/);
   });
 
+  it('rejects an empty string or part list with INVALID_ARGUMENT', async () => {
+    register((input) => {
+      expect(input).toBe('');
+      return [];
+    });
+    const execute = jest.fn();
+    fakeJsi.registerModel(modelPath, { schema, execute });
+    const runner = tracked(await createGemmaEmbedder(config));
+
+    await expect(runner.embed('')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    await expect(runner.embed([])).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('rejects a prompt that exceeds the exported sequence range', async () => {
     register(() => Array(1023).fill(10));
     fakeJsi.registerModel(modelPath, { schema });
