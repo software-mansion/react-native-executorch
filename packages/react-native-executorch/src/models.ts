@@ -43,6 +43,7 @@ import {
   WHISPER_LANGUAGES,
 } from './extensions/speech/tasks/whisperSpeechToText';
 import type { Qwen3AsrSttModel } from './extensions/speech/tasks/qwen3AsrSpeechToText';
+import type { CohereTranscribeSttModel } from './extensions/speech/tasks/cohereTranscribeSpeechToText';
 import type { PaddleOcrModel } from './extensions/cv/tasks/paddleOcr';
 import type { LLMModel } from './extensions/llm/tasks/llmChatSession';
 import {
@@ -1811,6 +1812,15 @@ const QWEN3_ASR_0_6B_MLX_COREML_INT4: Qwen3AsrSttModel = {
   vadModel: FSMN_VAD_XNNPACK_FP32,
 };
 
+const COHERE_TRANSCRIBE_NANO_BASE_URL = `${BASE_URL}/cohere-transcribe-2.0-nano-ExecuTorch/${NEXT_VERSION_TAG}`;
+const COHERE_TRANSCRIBE_NANO_XNNPACK_8DA4W: CohereTranscribeSttModel = {
+  name: 'cohere-transcribe',
+  modelPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/xnnpack/cohere_transcribe_2_0_nano_xnnpack_8da4w.pte`,
+  tokenizerPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/tokenizer.json`,
+  alignmentTokenizerPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/alignment_tokenizer.json`,
+  vadModel: FSMN_VAD_XNNPACK_FP32,
+};
+
 // =============================================================================
 // Text to Image
 // =============================================================================
@@ -3544,6 +3554,15 @@ export const models = {
         MLX_COREML_INT4: QWEN3_ASR_0_6B_MLX_COREML_INT4,
         XNNPACK_8DA4W: QWEN3_ASR_0_6B_XNNPACK_8DA4W,
       }),
+    }),
+
+    /**
+     * Cohere Transcribe speech recognition with integrated Voice Activity
+     * Detection and word timestamps, in 14 languages.
+     */
+    COHERE_TRANSCRIBE: family({
+      /** Cohere Transcribe 2.0 nano (450M); 8-bit decoder, 4-bit encoder. */
+      NANO: variants({ XNNPACK_8DA4W: COHERE_TRANSCRIBE_NANO_XNNPACK_8DA4W }),
     }),
   },
 
