@@ -470,6 +470,12 @@ export function score(q, base, L = LIMITS) {
       if (drift) {
         const value = cosine(q.vector, base.vector);
         compare(value >= L.cosine, `cosine vs baseline ${fixed(value, 4)}`);
+        // EmbeddingGemma also embeds the photo and the speech clip.
+        for (const media of ['image', 'audio']) {
+          if (!q[media] || !base[media]) continue;
+          const similarity = cosine(q[media], base[media]);
+          compare(similarity >= L.cosine, `${media} cosine vs baseline ${fixed(similarity, 4)}`);
+        }
       }
       break;
     }
