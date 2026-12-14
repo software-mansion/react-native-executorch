@@ -10,8 +10,8 @@
 
 
 <link rel="search" type="application/opensearchdescription+xml" title="React Native ExecuTorch" href="/react-native-executorch/opensearch.xml"><link rel="stylesheet" href="/react-native-executorch/assets/css/styles.4a95a9bc.css">
-<script src="/react-native-executorch/assets/js/runtime~main.f86c9f57.js" defer="defer"></script>
-<script src="/react-native-executorch/assets/js/main.af451982.js" defer="defer"></script>
+<script src="/react-native-executorch/assets/js/runtime~main.e4f6b729.js" defer="defer"></script>
+<script src="/react-native-executorch/assets/js/main.c5f0f934.js" defer="defer"></script>
 </head>
 <body class="navigation-with-keyboard">
 <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-WNBF6SVN" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -24,7 +24,7 @@
 <blockquote>
 <p><strong>WhisperSpeechToText</strong>&lt;<code>L</code>&gt; = <code>object</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L111" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:111</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L119" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:119</a></p>
 <p>Whisper speech-to-text task runner.</p>
 <h2 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="type-parameters">Type Parameters<a href="#type-parameters" class="hash-link" aria-label="Direct link to Type Parameters" title="Direct link to Type Parameters" translate="no">​</a></h2>
 <h3 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="l">L<a href="#l" class="hash-link" aria-label="Direct link to L" title="Direct link to L" translate="no">​</a></h3>
@@ -35,7 +35,7 @@
 <blockquote>
 <p><code>readonly</code> <strong>dispose</strong>: () =&gt; <code>void</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L115" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:115</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L123" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:123</a></p>
 <p>Releases all allocated native resources.</p>
 <h4 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="returns">Returns<a href="#returns" class="hash-link" aria-label="Direct link to Returns" title="Direct link to Returns" translate="no">​</a></h4>
 <p><code>void</code></p>
@@ -44,7 +44,7 @@
 <blockquote>
 <p><code>readonly</code> <strong>stream</strong>: (<code>options</code>) =&gt; <code>AsyncGenerator</code>&lt;{ <code>committed</code>: <code>string</code>; <code>nonCommitted</code>: <code>string</code>; }&gt;</p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L165" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:165</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L175" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:175</a></p>
 <p>Async generator for real-time microphone transcription. Feed audio with
 <a href="#streaminsert" class="">streamInsert</a> and stop with <a href="#streamstop" class="">streamStop</a>. Yields <code>{ committed, nonCommitted }</code> on every VAD or transcription event: <code>committed</code> is the
 finalized transcript so far; <code>nonCommitted</code> is the in-progress text that
@@ -58,17 +58,20 @@ See <a class="" href="/react-native-executorch/docs/next/api-reference/type-alia
 <p><code>AsyncGenerator</code>&lt;{ <code>committed</code>: <code>string</code>; <code>nonCommitted</code>: <code>string</code>; }&gt;</p>
 <p>An AsyncGenerator yielding transcript updates.</p>
 <h4 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="throws">Throws<a href="#throws" class="hash-link" aria-label="Direct link to Throws" title="Direct link to Throws" translate="no">​</a></h4>
-<p>With code <code>INVALID_ARGUMENT</code> if the language is
-unsupported, <code>RESOURCE_BUSY</code> if the model is in use, or <code>RESOURCE_DISPOSED</code>
-if disposed.</p>
+<p>With code <code>INVALID_STATE</code> if a stream is still
+in progress, which includes one stopped with <a href="#streamstop" class="">streamStop</a> whose
+generator has not finished yet. With code <code>INVALID_ARGUMENT</code> if the
+language is unsupported, <code>RESOURCE_BUSY</code> if the model is in use, or
+<code>RESOURCE_DISPOSED</code> if disposed.</p>
 <hr>
 <h3 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="streaminsert">streamInsert()<a href="#streaminsert" class="hash-link" aria-label="Direct link to streamInsert()" title="Direct link to streamInsert()" translate="no">​</a></h3>
 <blockquote>
 <p><code>readonly</code> <strong>streamInsert</strong>: (<code>audioChunk</code>) =&gt; <code>void</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L181" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:181</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L194" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:194</a></p>
 <p>Appends a new PCM chunk to the live streaming buffer consumed by
-<a href="#stream" class="">stream</a>. Ignored when streaming is not active.</p>
+<a href="#stream" class="">stream</a>. Ignored when streaming is not active, and after
+<a href="#streamstop" class="">streamStop</a>.</p>
 <h4 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="parameters-1">Parameters<a href="#parameters-1" class="hash-link" aria-label="Direct link to Parameters" title="Direct link to Parameters" translate="no">​</a></h4>
 <h5 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="audiochunk">audioChunk<a href="#audiochunk" class="hash-link" aria-label="Direct link to audioChunk" title="Direct link to audioChunk" translate="no">​</a></h5>
 <p><code>Float32Array</code></p>
@@ -81,9 +84,11 @@ PCM).</p>
 <blockquote>
 <p><code>readonly</code> <strong>streamStop</strong>: () =&gt; <code>void</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L173" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:173</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L185" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:185</a></p>
 <p>Signals the <a href="#stream" class="">stream</a> generator to finalize the current segment and
-return. Safe to call even when streaming is not active.</p>
+return. The stream stays in progress until that generator has finished:
+wait for it before calling <a href="#stream" class="">stream</a> again. Safe to call even when
+streaming is not active.</p>
 <h4 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="returns-3">Returns<a href="#returns-3" class="hash-link" aria-label="Direct link to Returns" title="Direct link to Returns" translate="no">​</a></h4>
 <p><code>void</code></p>
 <hr>
@@ -91,7 +96,7 @@ return. Safe to call even when streaming is not active.</p>
 <blockquote>
 <p><code>readonly</code> <strong>transcribe</strong>: (<code>audio</code>, <code>options</code>, <code>onToken?</code>) =&gt; <code>Promise</code>&lt;<code>string</code>&gt;</p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L131" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:131</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L139" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:139</a></p>
 <p>Asynchronously transcribes a pre-recorded mono waveform sampled at
 <a class="" href="/react-native-executorch/docs/next/api-reference/variables/WHISPER_SAMPLE_RATE_HZ">WHISPER_SAMPLE_RATE_HZ</a>. Audio of any length is accepted; long
 recordings are split at pauses the VAD finds into pieces of at most
@@ -119,7 +124,7 @@ if disposed.</p>
 <blockquote>
 <p><code>readonly</code> <strong>transcribeStop</strong>: () =&gt; <code>void</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L150" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:150</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L158" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:158</a></p>
 <p>Interrupts and stops any active transcription call.</p>
 <h4 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="returns-5">Returns<a href="#returns-5" class="hash-link" aria-label="Direct link to Returns" title="Direct link to Returns" translate="no">​</a></h4>
 <p><code>void</code></p>
@@ -128,7 +133,7 @@ if disposed.</p>
 <blockquote>
 <p><code>readonly</code> <strong>transcribeWorklet</strong>: (<code>audio</code>, <code>options</code>, <code>onToken?</code>) =&gt; <code>string</code></p>
 </blockquote>
-<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L141" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:141</a></p>
+<p>Defined in: <a href="https://github.com/software-mansion/react-native-executorch/blob/main/packages/react-native-executorch/src/extensions/speech/tasks/whisperSpeechToText.ts#L149" target="_blank" rel="noopener noreferrer" class="">extensions/speech/tasks/whisperSpeechToText.ts:149</a></p>
 <p>Synchronous version of <a href="#transcribe" class="">transcribe</a> to be executed directly on the
 caller or worklet thread.</p>
 <h4 class="anchor anchorTargetHideOnScrollNavbar_vjPI" id="parameters-3">Parameters<a href="#parameters-3" class="hash-link" aria-label="Direct link to Parameters" title="Direct link to Parameters" translate="no">​</a></h4>
