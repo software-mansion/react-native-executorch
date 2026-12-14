@@ -28,6 +28,7 @@ import type { ImageEmbedderModel } from './extensions/cv/tasks/imageEmbedding';
 import type { SdxsTextToImageModel } from './extensions/cv/tasks/sdxsTextToImage';
 import type { TextEmbedderModel } from './extensions/nlp/tasks/textEmbedding';
 import type { ColbertEmbedderModel } from './extensions/nlp/tasks/colbertEmbedding';
+import type { GemmaEmbedderModel } from './extensions/nlp/tasks/gemmaEmbedding';
 import type { PrivacyFilterModel } from './extensions/nlp/tasks/privacyFilter';
 import type { MarianTranslatorModel } from './extensions/nlp/tasks/marianTranslation';
 import type { VersorTranslatorModel } from './extensions/nlp/tasks/versorTranslation';
@@ -2177,6 +2178,24 @@ const PRIVACY_FILTER_NEMOTRON_MLX_INT8: PrivacyFilterModel<PrivacyFilterNemotron
 };
 
 // =============================================================================
+// EmbeddingGemma
+// =============================================================================
+const EMBEDDINGGEMMA_2_BASE_URL = `${BASE_URL}/embeddinggemma-2-ExecuTorch/${NEXT_VERSION_TAG}`;
+const EMBEDDINGGEMMA_2_TOKENIZER = `${EMBEDDINGGEMMA_2_BASE_URL}/tokenizer.json`;
+const EMBEDDINGGEMMA_2_XNNPACK_8DA4W: GemmaEmbedderModel = {
+  modelPath: `${EMBEDDINGGEMMA_2_BASE_URL}/xnnpack/embeddinggemma_2_xnnpack_8da4w.pte`,
+  tokenizerPath: EMBEDDINGGEMMA_2_TOKENIZER,
+};
+const EMBEDDINGGEMMA_2_MLX_XNNPACK_INT8: GemmaEmbedderModel = {
+  modelPath: `${EMBEDDINGGEMMA_2_BASE_URL}/mlx/embeddinggemma_2_xnnpack_mlx_int8.pte`,
+  tokenizerPath: EMBEDDINGGEMMA_2_TOKENIZER,
+};
+const EMBEDDINGGEMMA_2_MLX_COREML_INT8: GemmaEmbedderModel = {
+  modelPath: `${EMBEDDINGGEMMA_2_BASE_URL}/mlx/embeddinggemma_2_coreml_mlx_int8.pte`,
+  tokenizerPath: EMBEDDINGGEMMA_2_TOKENIZER,
+};
+
+// =============================================================================
 // Tokenizers
 // =============================================================================
 const ALL_MINILM_L6_V2_TOKENIZER = `${BASE_URL}/all-MiniLM-L6-v2-ExecuTorch/${VERSION_TAG}/tokenizer.json`;
@@ -3917,6 +3936,19 @@ export const models = {
     LFM2_5_COLBERT_350M: variants({
       XNNPACK_8DA4W: LFM2_5_COLBERT_350M_XNNPACK_8DA4W,
       MLX_INT4: LFM2_5_COLBERT_350M_MLX_INT4,
+    }),
+  },
+
+  /**
+   * Multimodal embedding models used with {@link createGemmaEmbedder} or
+   * {@link useGemmaEmbedder}.
+   */
+  gemmaEmbeddings: {
+    /** One normalized 768-dimensional vector per text, image, audio, or mixed prompt. */
+    EMBEDDINGGEMMA_2: variants({
+      MLX_COREML_INT8: EMBEDDINGGEMMA_2_MLX_COREML_INT8,
+      MLX_XNNPACK_INT8: EMBEDDINGGEMMA_2_MLX_XNNPACK_INT8,
+      XNNPACK_8DA4W: EMBEDDINGGEMMA_2_XNNPACK_8DA4W,
     }),
   },
 

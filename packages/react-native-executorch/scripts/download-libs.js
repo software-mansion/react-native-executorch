@@ -45,7 +45,7 @@
  *   backends:  xnnpack, coreml (iOS), mlx (iOS), vulkan (Android), qnn (Android arm64)
  *   libs:      opencv, phonemis
  *   features:  llm, multimodalLLM, speechToText, textToSpeech, vad, privacyFilter, translation,
- *              textEmbeddings, imageEmbeddings,
+ *              textEmbeddings, imageEmbeddings, gemmaEmbeddings,
  *              classification, objectDetection, depthEstimation, semanticSegmentation, instanceSegmentation,
  *              ocr, verticalOCR, keypointDetection, styleTransfer, textToImage, segmentAnything,
  *              inpainting, tokenizer
@@ -161,6 +161,9 @@ const FEATURE_MAP = {
   // CLIP's vision encoder ships xnnpack, coreml and mlx, plus a vulkan Android
   // export.
   imageEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx', 'vulkan'], libs: ['opencv'] },
+  // EmbeddingGemma uses OpenCV for image inputs. The MLX variants also need
+  // Core ML or XNNPACK for the vision encoder.
+  gemmaEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx'], libs: ['opencv'] },
   // EfficientNet ships xnnpack + coreml.
   classification: { backends: ['xnnpack', 'coreml'], libs: ['opencv'] },
   // YOLO is xnnpack-only, ssdlite/rf_detr add coreml, and YOLO26 + RF-DETR
