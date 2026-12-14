@@ -126,6 +126,72 @@ describe('createGemmaEmbedder', () => {
     ]);
   });
 
+  it.each([
+    [1, 100, [3360, 48]],
+    [100, 1, [48, 3360]],
+  ])('fits a %i × %i image to the vision patch budget', async (width, height, expectedSize) => {
+    register(() => [258880]);
+    const execute = jest.fn(
+      (name: string, args: readonly unknown[], outputs: readonly FakeTensor[]) => {
+        if (name === 'preprocess_vision') {
+          const size = args[1] as FakeTensor;
+          expect([size.getElement(0), size.getElement(1)]).toEqual(expectedSize);
+        } else if (name === 'encode_vision') {
+          outputs[1]!.setElement(0, 1);
+        }
+      }
+    );
+    fakeJsi.registerModel(modelPath, { schema, execute });
+    const runner = tracked(await createGemmaEmbedder(config));
+
+    await runner.embed([{ kind: 'image', image: imageBuffer(width, height) }]);
+
+    expect(execute.mock.calls.map(([name]) => name)).toEqual([
+      'preprocess_vision',
+      'encode_vision',
+      'forward',
+    ]);
+  });
+
+  it.each([161, 179360])('accepts audio with %i samples', async (length) => {
+    register(() => [258881]);
+    const execute = jest.fn(
+      (name: string, args: readonly unknown[], outputs: readonly FakeTensor[]) => {
+        if (name === 'preprocess_audio') {
+          const count = args[1] as FakeTensor;
+          expect(count.getElement(0)).toBe(length);
+        } else if (name === 'encode_audio') {
+          outputs[1]!.setElement(0, 1);
+        }
+      }
+    );
+    fakeJsi.registerModel(modelPath, { schema, execute });
+    const runner = tracked(await createGemmaEmbedder(config));
+
+    await runner.embed([{ kind: 'audio', samples: new Float32Array(length) }]);
+
+    expect(execute.mock.calls.map(([name]) => name)).toEqual([
+      'preprocess_audio',
+      'encode_audio',
+      'forward',
+    ]);
+  });
+
+  it.each([160, 179361])('rejects audio with %i samples', async (length) => {
+    register(() => [258881]);
+    const execute = jest.fn();
+    fakeJsi.registerModel(modelPath, { schema, execute });
+    const runner = tracked(await createGemmaEmbedder(config));
+
+    await expect(
+      runner.embed([{ kind: 'audio', samples: new Float32Array(length) }])
+    ).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+      message: expect.stringContaining('161 to 179360 samples'),
+    });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('rejects a video placeholder in a text prompt', async () => {
     register(() => [258884]);
     fakeJsi.registerModel(modelPath, { schema });
@@ -144,8 +210,13 @@ describe('createGemmaEmbedder', () => {
     fakeJsi.registerModel(modelPath, { schema, execute });
     const runner = tracked(await createGemmaEmbedder(config));
 
-    await expect(runner.embed('')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
-    await expect(runner.embed([])).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    const error = {
+      code: 'INVALID_ARGUMENT',
+      message: 'Gemma prompt tokenized to zero tokens.',
+    };
+    await expect(runner.embed('')).rejects.toMatchObject(error);
+    await expect(runner.embed([])).rejects.toMatchObject(error);
+    await expect(runner.embed([{ kind: 'text', text: '' }])).rejects.toMatchObject(error);
     expect(execute).not.toHaveBeenCalled();
   });
 
