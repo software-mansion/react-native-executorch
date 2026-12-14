@@ -86,6 +86,7 @@ function fixture({ suite, runnerOverrides, preprocessorOverrides } = {}) {
     syntheticWaveform: () => [],
     LLM_PROMPT: 'List three uses for a paperclip.',
     LLM_MAX_NEW_TOKENS: 64,
+    llmLongPrompt: (words) => `long:${words}`,
   };
   const exports = {};
   const code = transpileModule(
@@ -198,6 +199,71 @@ test('LLM rewind replay reports changed generation after restoring the position'
     state.staleRewind = true;
     await assert.rejects(driver.runAsync(instance)(), /Decoded pieces changed after rewind/);
     assert.equal(state.clears, 1);
+  } finally {
+    instance.dispose();
+  }
+});
+
+test('LLM prefill sweep times each length after one untimed prefill', async () => {
+  const prefills = [];
+  const { state, driver } = fixture({
+    runnerOverrides: (state) => ({
+      getKVCacheState: () => ({ pos: state.pos, maxContextLen: 2048, remainingTokens: 2048 }),
+      prefill(prompt) {
+        prefills.push(prompt);
+        return { numTokens: prompt === 'long' ? 1000 : 130, durationMs: prefills.length };
+      },
+    }),
+    preprocessorOverrides: () => ({
+      process: (history) => (history[0].content === 'long:750' ? 'long' : 'short'),
+    }),
+  });
+  const instance = await driver.create({ tokenizerConfigPath: 'test' });
+  try {
+    const sweep = await driver.prefillSweep(instance);
+    assert.deepEqual(JSON.parse(JSON.stringify(sweep)), {
+      short: { tokens: 130, samplesMs: [2, 3, 4] },
+      long: { tokens: 1000, samplesMs: [6, 7, 8] },
+    });
+    assert.equal(prefills.length, 8);
+    assert.equal(state.clears, 2);
+  } finally {
+    instance.dispose();
+  }
+});
+
+test('LLM memory pass cycles through prompt lengths', async () => {
+  const contents = [];
+  const { driver } = fixture({
+    runnerOverrides: (state) => ({
+      generate(prompt, options) {
+        assert.equal(options.maxNewTokens, 8);
+        state.pos = 0;
+        return { numTokens: 8 };
+      },
+    }),
+    preprocessorOverrides: () => ({
+      process: (history) => {
+        contents.push(history[0].content);
+        return 'prompt';
+      },
+    }),
+  });
+  const instance = await driver.create({ tokenizerConfigPath: 'test' });
+  try {
+    const run = driver.memoryRunAsync(instance);
+    for (let i = 0; i < 6; i++) assert.equal(await run(), 8);
+    assert.deepEqual(
+      [...contents],
+      [
+        'List three uses for a paperclip.',
+        'long:100',
+        'long:250',
+        'long:500',
+        'long:750',
+        'List three uses for a paperclip.',
+      ]
+    );
   } finally {
     instance.dispose();
   }

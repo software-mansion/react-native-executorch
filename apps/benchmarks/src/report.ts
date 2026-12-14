@@ -83,6 +83,8 @@ export interface CaseResult {
   readonly units?: number;
   /** Per-task extras, e.g. an LLM's time to first token. */
   readonly detail?: Record<string, number>;
+  /** Prefill at fixed prompt lengths, for drivers that sweep it (LLMs). */
+  readonly prefill?: Record<string, { readonly tokens: number; readonly ms: Stats }>;
   /**
    * The output on real inputs, first repeat only. `kind` says how
    * `scripts/compare-quality.mjs` scores it; see `src/quality.ts`.

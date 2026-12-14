@@ -17,6 +17,8 @@
  *    tallied in-band over the same iterations (`profiler`).
  * 3. **Memory.** A few more iterations with the sampler on, for the peak. Split
  *    from pass 2 because reading total PSS on Android is milliseconds of work.
+ *    LLMs first time prefill at fixed prompt lengths, and vary the prompt
+ *    length across these iterations (`prefillSweep`, `memoryRunAsync`).
  * 4. **Quality.** On the first repeat only, one untimed call on real inputs
  *    describes the output (`src/quality.ts`). After the memory pass, so its
  *    allocations stay out of the peak. Its inputs are fetched once before the
@@ -258,13 +260,27 @@ async function measureOnce(
     // Read before dispose: an LLM's stats live on the session.
     const detail = driver.detail?.(loaded);
 
+    let prefill: CaseResult['prefill'];
+    if (driver.prefillSweep) {
+      events.onPhase?.(benchCase.id, 'prefill', progress);
+      await holdUntilCool();
+      const sweep = await driver.prefillSweep(loaded);
+      prefill = Object.fromEntries(
+        Object.entries(sweep).map(([name, { tokens, samplesMs }]) => [
+          name,
+          { tokens, ms: summarize(samplesMs) },
+        ])
+      );
+    }
+
     let quality: CaseResult['quality'];
     let memory: CaseResult['memory'];
     if (config.measureMemory) {
       events.onPhase?.(benchCase.id, 'memory', progress);
       const sampled = await sampleDuring(async () => {
         if (driver.mode === 'async') {
-          return timeAsync(driver.runAsync!(loaded), config.memoryIterations, 0);
+          const run = (driver.memoryRunAsync ?? driver.runAsync)!(loaded);
+          return timeAsync(run, config.memoryIterations, 0);
         }
         return timeInWorklet(
           defaultWorkletRuntime,
@@ -298,6 +314,7 @@ async function measureOnce(
       execution,
       units: timed.units,
       detail,
+      prefill,
       quality,
       gate,
       thermal: BenchProbe.thermalState(),

@@ -60,6 +60,7 @@ import {
   IMAGE_512,
   IMAGE_640,
   INPAINTING_MASK,
+  llmLongPrompt,
   LLM_MAX_NEW_TOKENS,
   LLM_PROMPT,
   SAMPLE_PII_TEXT,
@@ -91,6 +92,21 @@ import type { RegistryVariant } from './registry';
 const VAD_WAVEFORM = syntheticWaveform(10, FSMN_VAD_SAMPLE_RATE_HZ);
 const WHISPER_WAVEFORM = syntheticWaveform(10, WHISPER_SAMPLE_RATE_HZ);
 
+/** Prefill samples per prompt length, keyed by a stable name. */
+export type PrefillSweep = Record<
+  string,
+  { readonly tokens: number; readonly samplesMs: number[] }
+>;
+
+/** Prompt lengths, in words, the prefill sweep times: about 130 and 1,000 tokens. */
+const LLM_PREFILL_WORDS = { short: 100, long: 750 } as const;
+/** Timed prefills per length, after one untimed one that pays first-shape costs. */
+const LLM_PREFILL_REPEATS = 3;
+/** Prompt lengths the memory pass cycles through; 0 is the timed pass's prompt. */
+const LLM_MEMORY_WORDS = [0, 100, 250, 500, 750] as const;
+/** Tokens decoded per memory-pass iteration: enough to touch the decode path. */
+const LLM_MEMORY_NEW_TOKENS = 8;
+
 /** Anything a pipeline factory returns: the runner only needs to release it. */
 export interface Disposable {
   dispose: () => void;
@@ -111,6 +127,18 @@ export interface Driver<TInstance extends Disposable = any> {
    * wall-clock figure cannot express.
    */
   readonly detail?: (instance: TInstance) => Record<string, number> | undefined;
+  /**
+   * Prefill timed at fixed prompt lengths, after the timed pass. The main
+   * pass uses one short prompt so the decode rate stays readable, which hides
+   * a prefill regression that only shows at hundreds of tokens.
+   */
+  readonly prefillSweep?: (instance: TInstance) => Promise<PrefillSweep>;
+  /**
+   * Replaces `runAsync` in the memory pass. The LLM driver varies the prompt
+   * length there, since a runtime that keeps memory per prompt shape looks flat
+   * when every iteration repeats one shape.
+   */
+  readonly memoryRunAsync?: (instance: TInstance) => () => Promise<number>;
   /**
    * Describes the output on real inputs, once per case and outside the timed
    * passes. See `src/quality.ts`.
@@ -586,6 +614,57 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
       prefillMs: lastPrefillMs,
       promptTokens: lastPromptTokens,
     }),
+    prefillSweep: async ({ runner, preprocessor }) => {
+      const sweep: PrefillSweep = {};
+      for (const [name, words] of Object.entries(LLM_PREFILL_WORDS)) {
+        const prompt = preprocessor.process([{ role: 'user', content: llmLongPrompt(words) }], 1);
+        try {
+          const result = await wrapAsync((input: llmApi.Prompt) => {
+            'worklet';
+            // Two tokens per word is a generous bound; a model whose cache
+            // cannot hold the prompt skips the length rather than failing.
+            if (runner.getKVCacheState().maxContextLen < words * 2) return null;
+            const samplesMs: number[] = [];
+            let tokens = 0;
+            for (let i = 0; i <= LLM_PREFILL_REPEATS; i++) {
+              runner.reset();
+              const stats = runner.prefill(input);
+              tokens = stats.numTokens;
+              if (i > 0) samplesMs.push(stats.durationMs);
+            }
+            runner.reset();
+            return { tokens, samplesMs };
+          }, defaultWorkletRuntime)(prompt);
+          if (result) sweep[name] = result;
+        } finally {
+          preprocessor.clear();
+        }
+      }
+      return sweep;
+    },
+    memoryRunAsync: ({ runner, preprocessor }) => {
+      let iteration = 0;
+      return async () => {
+        const words = LLM_MEMORY_WORDS[iteration++ % LLM_MEMORY_WORDS.length]!;
+        const content = words === 0 ? LLM_PROMPT : llmLongPrompt(words);
+        const prompt = preprocessor.process([{ role: 'user', content }], 1);
+        try {
+          return await wrapAsync((input: llmApi.Prompt) => {
+            'worklet';
+            runner.reset();
+            const stats = runner.generate(input, {
+              maxNewTokens: LLM_MEMORY_NEW_TOKENS,
+              temperature: 0,
+              ignoreEos: true,
+            });
+            runner.reset();
+            return stats.numTokens;
+          }, defaultWorkletRuntime)(prompt);
+        } finally {
+          preprocessor.clear();
+        }
+      };
+    },
     // A separate, untimed generation with the timed one's settings, so
     // collecting the text costs the timed iterations nothing.
     quality: async ({ runner, preprocessor }) => {

@@ -154,8 +154,9 @@ Either format works: the `.jsonl` starts with a run header carrying the device,
 build type, clock pinning and settings.
 
 Prints a per-metric table and exits 1 if anything regressed past tolerance
-(execute 10%, pipeline 30%, load 35%, memory 10% - override with `--execute N`,
-`--pipeline N`, `--load N`, `--memory N`).
+(execute 10%, pipeline 30%, load 35%, memory 10%, and 50 MB more kept after
+dispose - override with `--execute N`, `--pipeline N`, `--load N`, `--memory N`,
+`--retained N`). LLMs also compare prefill at about 130 and 1,000 prompt tokens.
 
 Repeats are folded before diffing: each metric becomes the median across them,
 and its noise floor is widened to cover the run-to-run range as well as the
