@@ -396,13 +396,13 @@ describe('QNN variants', () => {
   it('skips QNN on a device that cannot run it, even with the backend linked', () => {
     const registry = registryFor({ os: 'android', backends: ANDROID_WITH_QNN });
     expect(defaultKeyOf(efficientnet(registry))).toBe('XNNPACK_INT8');
-    expect(defaultKeyOf(reverb(registry))).toBe('VULKAN_INT4');
+    expect(defaultKeyOf(reverb(registry))).toBe('XNNPACK_8DA8W');
   });
 
   it('skips QNN when the app did not link the backend', () => {
     const registry = registryFor({ os: 'android', qnnHtpArch: 'v81' });
     expect(defaultKeyOf(efficientnet(registry))).toBe('XNNPACK_INT8');
-    expect(defaultKeyOf(reverb(registry))).toBe('VULKAN_INT4');
+    expect(defaultKeyOf(reverb(registry))).toBe('XNNPACK_8DA8W');
   });
 
   it('skips a QNN variant whose second backend is not linked', () => {

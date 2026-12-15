@@ -146,10 +146,10 @@ const CANDIDATE_BACKENDS = getCandidateBackends();
 /**
  * Picks the variant key this platform should default to.
  * @param keys The group's variant keys, in declaration order.
- * @param pin The key pinned for this platform, if any.
+ * @param pin The key pinned for this platform, if any, or keys best-first.
  * @returns The chosen key.
  */
-function pickVariant(keys: readonly string[], pin?: string): string {
+function pickVariant(keys: readonly string[], pin?: string | readonly string[]): string {
   const backendOf = (key: string) => key.toLowerCase().split('_')[0] as BackendTag;
   // A key may name a second backend the file also needs (`MLX_COREML_INT4`
   // runs its audio tower on Core ML); every one of them has to be linked.
@@ -160,9 +160,9 @@ function pickVariant(keys: readonly string[], pin?: string): string {
       .filter((part): part is BackendTag => (ALL_BACKENDS as readonly string[]).includes(part))
       .every((tag) => CANDIDATE_BACKENDS.includes(tag));
 
-  if (pin !== undefined && keys.includes(pin) && isLinked(pin)) {
-    return pin;
-  }
+  const pins: readonly string[] = pin === undefined ? [] : typeof pin === 'string' ? [pin] : pin;
+  const pinnedMatch = pins.find((key) => keys.includes(key) && isLinked(key));
+  if (pinnedMatch !== undefined) return pinnedMatch;
 
   for (const tag of CANDIDATE_BACKENDS) {
     const match = keys.find((key) => backendOf(key) === tag && isLinked(key));
@@ -184,13 +184,15 @@ function pickVariant(keys: readonly string[], pin?: string): string {
  * @typeParam V The variant map.
  * @param map The group's variants, keyed by backend and precision.
  * @param pinned Variant keys to prefer on a given platform, for groups whose
- * best export does not follow from the declaration order. Ignored when the
- * pinned variant's backend is not linked into the build.
+ * best export does not follow from the declaration order. A list is tried in
+ * order. Ignored when no pinned variant's backend is linked into the build.
  * @returns The variants, plus the `DEFAULT` alias for this platform.
  */
 function variants<V extends Record<string, object>>(
   map: V,
-  pinned?: Partial<Record<TargetPlatform, Extract<keyof V, string>>>
+  pinned?: Partial<
+    Record<TargetPlatform, Extract<keyof V, string> | readonly Extract<keyof V, string>[]>
+  >
 ): V & { readonly DEFAULT: V[keyof V] } {
   const key = pickVariant(Object.keys(map), pinned?.[PLATFORM]);
   return { ...map, DEFAULT: map[key] as V[keyof V] };
@@ -4133,14 +4135,20 @@ export const models = {
     // less. All decode with the fp16 codec (the int8 Core ML one holds ~600 MB
     // more on the GPU); INT4 encodes with int4 (40 MB smaller), the rest with
     // int8. XNNPACK is the fallback on both platforms.
-    REVERB: variants({
-      MLX_COREML_INT8: REVERB_MLX_COREML_INT8,
-      MLX_COREML_FP16: REVERB_MLX_COREML_FP16,
-      MLX_COREML_INT4: REVERB_MLX_COREML_INT4,
-      QNN_VULKAN_INT4: REVERB_QNN_VULKAN_INT4,
-      VULKAN_INT4: REVERB_VULKAN_INT4,
-      XNNPACK_8DA8W: REVERB_XNNPACK_8DA8W,
-    }),
+    REVERB: variants(
+      {
+        MLX_COREML_INT8: REVERB_MLX_COREML_INT8,
+        MLX_COREML_FP16: REVERB_MLX_COREML_FP16,
+        MLX_COREML_INT4: REVERB_MLX_COREML_INT4,
+        QNN_VULKAN_INT4: REVERB_QNN_VULKAN_INT4,
+        VULKAN_INT4: REVERB_VULKAN_INT4,
+        XNNPACK_8DA8W: REVERB_XNNPACK_8DA8W,
+      },
+      // On an S26 Ultra (Adreno 840) Vulkan int4 is the slowest: 783/2000 ms to
+      // first audio for 3/33 s of speech, against 485/1600 ms on XNNPACK and
+      // 334/864 ms on QNN.
+      { android: ['QNN_VULKAN_INT4', 'XNNPACK_8DA8W'] }
+    ),
   },
 
   /**
