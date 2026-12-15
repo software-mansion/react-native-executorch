@@ -114,6 +114,16 @@ test('corpus WER weighs utterances by length, and the quiet clip is scored too',
   assert.ok(score(drifted, { ...q, quietText: JFK }).some((f) => f.drift && f.level === 'fail'));
 });
 
+test('score compares the image and audio embeddings of a multimodal embedder', () => {
+  const base = { v: 2, kind: 'embedding', vector: [1, 0], image: [1, 0], audio: [0, 1] };
+  assert.ok(score(base, base).every((f) => f.level === 'ok'));
+  const findings = score({ ...base, image: [0, 1] }, base);
+  assert.deepEqual(
+    findings.filter((f) => f.level === 'fail').map((f) => f.text),
+    ['image cosine vs baseline 0.0000']
+  );
+});
+
 test('score bounds the foreground share of a segmentation', () => {
   const seg = (fg) => ({
     v: 2,

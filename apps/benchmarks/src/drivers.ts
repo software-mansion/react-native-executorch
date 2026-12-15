@@ -35,6 +35,7 @@ import {
   createStyleTransfer,
   createSupertonicTextToSpeech,
   createTextEmbedder,
+  createGemmaEmbedder,
   createVersorTranslator,
   createWhisperSpeechToText,
   createQwen3AsrSpeechToText,
@@ -282,6 +283,28 @@ const textEmbeddings: Driver = {
       unrelated: cosine(anchor, await instance.embed(EMBEDDING_TEXTS.unrelated)),
     };
   },
+};
+
+// Timed on text only, like the text embedders; the image and audio paths
+// run in the quality check.
+const gemmaEmbeddings: Driver = {
+  create: createGemmaEmbedder,
+  run: (instance) => () => {
+    'worklet';
+    return instance.embedWorklet(SAMPLE_TEXT).length;
+  },
+  quality: async (instance, { photo512, speech }) => {
+    const anchor = await instance.embed(EMBEDDING_TEXTS.anchor);
+    return {
+      kind: 'embedding',
+      vector: vector(anchor),
+      paraphrase: cosine(anchor, await instance.embed(EMBEDDING_TEXTS.paraphrase)),
+      unrelated: cosine(anchor, await instance.embed(EMBEDDING_TEXTS.unrelated)),
+      image: vector(await instance.embed([{ kind: 'image', image: photo512 }])),
+      audio: vector(await instance.embed([{ kind: 'audio', samples: speech }])),
+    };
+  },
+  note: 'timed on text; image and audio run only in the quality check',
 };
 
 const depthEstimation: Driver = {
@@ -900,6 +923,7 @@ const BY_TASK: Readonly<Record<string, Driver>> = {
   instanceSegmentation,
   imageEmbeddings,
   textEmbeddings,
+  gemmaEmbeddings,
   depthEstimation,
   inpainting,
   colbertEmbeddings,

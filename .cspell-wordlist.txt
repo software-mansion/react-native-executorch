@@ -471,3 +471,5 @@ versor
 versormt
 ngram
 Panayotov
+prelinked
+xcprivacy

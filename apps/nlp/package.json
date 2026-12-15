@@ -12,6 +12,7 @@
     "features": [
       "tokenizer",
       "textEmbeddings",
+      "gemmaEmbeddings",
       "privacyFilter",
       "multimodalLLM"
     ]

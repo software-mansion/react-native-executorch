@@ -278,3 +278,176 @@ describe('createQwen3AsrSpeechToText', () => {
     expect(fakeJsi.liveTensors()).toBe(0);
   });
 });
+
+describe('createQwen3AsrSpeechToText vadOptions and stream', () => {
+  type Results = AsyncGenerator<{ committed: string; nonCommitted: string }>;
+
+  /** True while another thread runs the VAD model: like the native one, it then throws. */
+  let vadBusy = false;
+  /**
+   * Runs once inside the first transcription's speech check, which is the VAD
+   * run that follows the live detection's.
+   */
+  let duringSpeechCheck: (() => void) | undefined;
+
+  /**
+   * Registers a model that writes "hello world" for any audio, and returns the
+   * length in seconds of each audio it was given.
+   */
+  const registerHelloWorld = () => {
+    const script = ['language', 'English', '<asr_text>', 'hello', 'world', '<|im_end|>'];
+    const heard: number[] = [];
+    let step = 0;
+    fakeJsi.registerModel(MODEL_PATH, {
+      schema: spec(),
+      execute: (name, inputs, outputs) => {
+        if (name === 'preprocess') {
+          heard.push((inputs[0] as FakeTensor).shape[0]! / 16000);
+          step = 0;
+        } else if (name === 'text_decoder') {
+          const logits = outputs[0]!;
+          for (let i = 0; i < VOCAB; i++) logits.setElement(i, 0);
+          logits.setElement(ID[script[Math.min(step++, script.length - 1)]!]!, 1);
+        }
+      },
+    });
+    fakeJsi.registerTokenizer(TOKENIZER_PATH, { tokens: TOKENS, specialIds: [0, 1, 2, 3, 4, 5] });
+    return heard;
+  };
+
+  /** Registers a VAD that gives every frame that is not all zeros `probability` of speech. */
+  const registerStreamVad = (probability = 1) => {
+    let runs = 0;
+    vadBusy = false;
+    duringSpeechCheck = undefined;
+    fakeJsi.registerModel(VAD_PATH, {
+      schema: VAD_SCHEMA,
+      execute: (_, inputs, outputs) => {
+        if (vadBusy) throw new Error('execute: Model is currently in use');
+        if (++runs === 2) duringSpeechCheck?.();
+        const frames = inputs[0] as FakeTensor;
+        const [rows, width] = frames.shape as [number, number];
+        for (let r = 0; r < rows; r++) {
+          let silent = true;
+          for (let c = 0; c < width && silent; c++) silent = frames.getElement(r * width + c) === 0;
+          outputs[0]!.setElement(r * 2, silent ? 1 : 1 - probability);
+        }
+      },
+    });
+  };
+
+  /** The results a stopped stream still has to give. */
+  const rest = async (results: Results) => {
+    const left = [];
+    for await (const result of results) left.push(result);
+    return left;
+  };
+
+  /** Resolves to 'nothing' for a stream that does not answer within a second. */
+  const answer = async <T>(next: Promise<T>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const nothing = new Promise<'nothing'>((resolve) => {
+      timer = setTimeout(resolve, 1000, 'nothing');
+    });
+    try {
+      return await Promise.race([next, nothing]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  it('checks audio for speech with the vadOptions given to transcribe', async () => {
+    registerHelloWorld();
+    registerStreamVad(0.4);
+    const stt = await createQwen3AsrSpeechToText(config);
+
+    expect(await stt.transcribe(speech(1))).toBe('');
+    expect(await stt.transcribe(speech(1), { vadOptions: { speechThreshold: 0.3 } })).toBe(
+      'hello world'
+    );
+    stt.dispose();
+  });
+
+  it("checks a transcription for speech with the stream's vadOptions", async () => {
+    registerHelloWorld();
+    registerStreamVad(0.4);
+    const stt = await createQwen3AsrSpeechToText(config);
+
+    const results = stt.stream({ vadOptions: { speechThreshold: 0.3 } });
+    const first = results.next();
+    stt.streamInsert(speech(1));
+
+    expect((await first).value).toEqual({ committed: '', nonCommitted: 'hello world' });
+    stt.streamStop();
+    expect(await rest(results)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    stt.dispose();
+  });
+
+  it('rejects a stream started before the stopped one has finished', async () => {
+    const heard = registerHelloWorld();
+    registerStreamVad();
+    const stt = await createQwen3AsrSpeechToText(config);
+
+    const stopped = stt.stream();
+    const stoppedNext = stopped.next(); // a consumer waiting for audio
+    stt.streamStop();
+    await expect(stt.stream().next()).rejects.toMatchObject({ code: 'INVALID_STATE' });
+    // The rejected call left the stopped stream alone: it ends without a result.
+    expect(await answer(stoppedNext)).toEqual({ done: true, value: undefined });
+
+    const restarted = stt.stream();
+    const first = restarted.next();
+    stt.streamInsert(speech(2));
+    expect(await answer(first)).toEqual({
+      done: false,
+      value: { committed: '', nonCommitted: 'hello world' },
+    });
+    expect(heard).toEqual([2]);
+
+    stt.streamStop();
+    expect(await rest(restarted)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    stt.dispose();
+  });
+
+  it('starts no stream while a stopped one is still transcribing', async () => {
+    const heard = registerHelloWorld();
+    registerStreamVad();
+    const stt = await createQwen3AsrSpeechToText(config);
+
+    const stopped = stt.stream();
+    const stoppedFirst = stopped.next();
+    let early!: Promise<unknown>;
+    // The worklet thread is checking the stopped stream's audio for speech, so
+    // the VAD model is in use: a stream started now would run it a second time.
+    duringSpeechCheck = () => {
+      vadBusy = true;
+      stt.streamStop();
+      early = stt
+        .stream()
+        .next()
+        .catch((error: unknown) => error);
+      stt.streamInsert(speech(2));
+    };
+    stt.streamInsert(speech(1));
+
+    expect((await stoppedFirst).value).toEqual({ committed: '', nonCommitted: 'hello world' });
+    expect(await answer(early)).toMatchObject({ code: 'INVALID_STATE' });
+    vadBusy = false;
+
+    // The stopped stream commits its own second: audio sent after the stop is
+    // not its own.
+    expect(await rest(stopped)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    expect(heard).toEqual([1, 1]);
+
+    // Once it has finished, a new stream starts and hears its own audio only.
+    const restarted = stt.stream();
+    const first = restarted.next();
+    stt.streamInsert(speech(2));
+    expect((await first).value).toEqual({ committed: '', nonCommitted: 'hello world' });
+    expect(heard).toEqual([1, 1, 2]);
+
+    stt.streamStop();
+    expect(await rest(restarted)).toEqual([{ committed: 'hello world', nonCommitted: '' }]);
+    stt.dispose();
+  });
+});

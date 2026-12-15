@@ -42,6 +42,10 @@ export default function Layout() {
         }}
       />
       <Drawer.Screen
+        name="gemma-search/index"
+        options={{ drawerLabel: 'EmbeddingGemma Search', title: 'EmbeddingGemma Search' }}
+      />
+      <Drawer.Screen
         name="privacy-filter/index"
         options={{
           drawerLabel: 'Privacy Filter',

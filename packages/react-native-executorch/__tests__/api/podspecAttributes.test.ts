@@ -205,11 +205,10 @@ describe('podspec attributes', () => {
       // SDK-specific flags are assigned to the pod-scoped variable:
       expect(userTargetXcconfig['RNE_OTHER_LDFLAGS[sdk=iphoneos*]']).toBeDefined();
       expect(userTargetXcconfig['RNE_OTHER_LDFLAGS[sdk=iphonesimulator*]']).toBeDefined();
-      expect(userTargetXcconfig['RNE_OTHER_LDFLAGS[sdk=iphoneos*]']).toContain(
-        'libthreadpool_ios.a'
-      );
-      expect(userTargetXcconfig['RNE_OTHER_LDFLAGS[sdk=iphonesimulator*]']).toContain(
-        'libthreadpool_simulator.a'
+      // The prelinked XNNPACK backend carries its own pthreadpool (#1700).
+      expect(userTargetXcconfig['RNE_OTHER_LDFLAGS[sdk=iphoneos*]']).not.toContain('libthreadpool');
+      expect(userTargetXcconfig['RNE_OTHER_LDFLAGS[sdk=iphonesimulator*]']).not.toContain(
+        'libthreadpool'
       );
       expect(userTargetXcconfig['RNE_OTHER_LDFLAGS[sdk=iphoneos*]']).toContain(
         'libXnnpackBackend.a'
