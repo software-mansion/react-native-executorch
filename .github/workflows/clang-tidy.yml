@@ -15,11 +15,6 @@ on:
 jobs:
   clang-tidy:
     runs-on: ubuntu-latest
-    # Dormant until the on-demand header artifact is published (#1283): clang-tidy
-    # must parse the sources, which needs the ExecuTorch/torch headers that are not
-    # committed. Enable by setting the repo variable ENABLE_CLANG_TIDY=true once a
-    # release carrying headers.tar.gz exists for the package version.
-    if: ${{ vars.ENABLE_CLANG_TIDY == 'true' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
