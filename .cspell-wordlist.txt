@@ -462,6 +462,11 @@ cocoapods
 ARCHS
 Podfile
 armeabi
+chrf
+psnr
+sacrebleu
+segmentations
+bilinearly
 versor
 versormt
 ngram
@@ -469,5 +474,6 @@ startofcontext
 unklang
 torchaudio
 casefold
+Panayotov
 prelinked
 xcprivacy

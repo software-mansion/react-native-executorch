@@ -23,6 +23,7 @@ import { loadTokenizer } from '../../nlp/tokenizer';
 import {
   createFsmnVoiceActivityDetector,
   type FsmnVadModel,
+  type VadOptions,
   type VadStreamOptions,
 } from './fsmnVoiceActivityDetection';
 import { halveAtSpeechGap, splitAtSpeechGaps } from '../utils/audioSplitting';
@@ -99,6 +100,12 @@ export type Qwen3AsrSttOptions = {
    * skip detection and force a transcript in that language.
    */
   readonly language?: Qwen3AsrLanguage;
+  /**
+   * Thresholds for the speech check that runs before the model, which skips
+   * audio the voice-activity detector finds no speech in. Omit to use the VAD
+   * model's defaults.
+   */
+  readonly vadOptions?: VadOptions;
 };
 
 /**
@@ -108,7 +115,8 @@ export type Qwen3AsrSttOptions = {
  */
 export type Qwen3AsrStreamOptions = Qwen3AsrSttOptions & {
   /**
-   * Fine-tuning knobs forwarded to the voice-activity detector. Omit to use
+   * Fine-tuning knobs forwarded to the voice-activity detector, for the live
+   * detection and for the transcriptions the stream starts. Omit to use
    * built-in defaults.
    */
   readonly vadOptions?: VadStreamOptions;
@@ -183,8 +191,10 @@ export type Qwen3AsrSpeechToText = {
    * @param options Stream options (language and optional VAD tuning).
    * See {@link Qwen3AsrStreamOptions}.
    * @returns An AsyncGenerator yielding transcript updates.
-   * @throws {RnExecuTorchError} With code `INVALID_STATE` if streaming is
-   * already in progress, or `INVALID_ARGUMENT` if the language is unsupported.
+   * @throws {RnExecuTorchError} With code `INVALID_STATE` if a stream is still
+   * in progress, which includes one stopped with {@link streamStop} whose
+   * generator has not finished yet, or `INVALID_ARGUMENT` if the language is
+   * unsupported.
    */
   readonly stream: (
     options?: Qwen3AsrStreamOptions
@@ -192,13 +202,16 @@ export type Qwen3AsrSpeechToText = {
 
   /**
    * Signals the {@link stream} generator to finalize the current segment and
-   * return. Safe to call even when streaming is not active.
+   * return. The stream stays in progress until that generator has finished:
+   * wait for it before calling {@link stream} again. Safe to call even when
+   * streaming is not active.
    */
   readonly streamStop: () => void;
 
   /**
    * Appends a new PCM chunk to the live streaming buffer consumed by
-   * {@link stream}. Ignored when streaming is not active.
+   * {@link stream}. Ignored when streaming is not active, and after
+   * {@link streamStop}.
    * @param audioChunk The newly captured audio samples (16 kHz mono Float32
    * PCM).
    */
@@ -497,7 +510,7 @@ export async function createQwen3AsrSpeechToText(
       const language = resolveLanguage(options);
 
       const parts: string[] = [];
-      const speech = detectVoiceWorklet(audio);
+      const speech = detectVoiceWorklet(audio, options?.vadOptions);
       for (const [start, end] of splitAtSpeechGaps(audio, speech, maxSamples)) {
         if (isCancelled.getBlocking()) break;
         const part = transcribePiece(audio.subarray(start, end), language, onToken);
@@ -519,12 +532,16 @@ export async function createQwen3AsrSpeechToText(
     const transcribe = wrapAsync(transcribeWorklet, runtime);
     const transcribeStop = () => isCancelled.setBlocking(true);
 
+    // A stopped stream stays in progress until its generator has finished: its
+    // last transcription and a new stream's detection would run the VAD model
+    // on two threads at once.
     let isStreaming = false;
+    let stopRequested = false;
     let audioBuffer = new Float32Array(0);
     let signal: (() => void) | null = null;
 
     const streamInsert = (audioChunk: Float32Array): void => {
-      if (!isStreaming) return;
+      if (!isStreaming || stopRequested) return;
 
       const next = new Float32Array(audioBuffer.length + audioChunk.length);
       next.set(audioBuffer);
@@ -537,7 +554,7 @@ export async function createQwen3AsrSpeechToText(
     const streamStop = (): void => {
       if (!isStreaming) return;
 
-      isStreaming = false;
+      stopRequested = true;
       signal?.();
       signal = null;
     };
@@ -550,6 +567,7 @@ export async function createQwen3AsrSpeechToText(
       }
       resolveLanguage(options);
       isStreaming = true;
+      stopRequested = false;
       audioBuffer = new Float32Array(0);
 
       voiceDetector.resetStream();
@@ -569,7 +587,7 @@ export async function createQwen3AsrSpeechToText(
       };
 
       try {
-        while (isStreaming) {
+        while (!stopRequested) {
           if (audioBuffer.length - processedLength < STRIDE_SIZE) {
             await new Promise<void>((resolve) => (signal = resolve));
             continue;
