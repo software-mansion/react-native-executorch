@@ -37,27 +37,24 @@ using rnexecutorch::core::error::RnExecuTorchException;
 // MLX keeps every freed buffer cached until it nears its own limit, which is several gigabytes. Buffer sizes
 // follow input shapes, so an LLM prefilled with prompts of different lengths grows until iOS kills the app.
 // The cap is passed on every load and is read by MLX delegates only.
-constexpr char kMlxBackendId[] = "MLXBackend";
-constexpr char kMlxCacheLimitBytesKey[] = "cache_limit_bytes";
 constexpr int kMlxCacheLimitBytes = 256 << 20;
 
-namespace {
-
 // Runtime options handed to delegates at load, one block per backend. The map only points at the blocks, so
-// they are kept together and the struct is not copyable.
+// they are kept together and the struct can be neither copied nor moved.
 struct DelegateLoadOptions {
     executorch::runtime::BackendOptions<1> mlx;
     executorch::runtime::LoadBackendOptionsMap map;
 
     DelegateLoadOptions() {
-        mlx.set_option(kMlxCacheLimitBytesKey, kMlxCacheLimitBytes);
-        map.set_options(kMlxBackendId, mlx.view());
+        mlx.set_option("cache_limit_bytes", kMlxCacheLimitBytes);
+        map.set_options("MLXBackend", mlx.view());
     }
+    ~DelegateLoadOptions() = default;
     DelegateLoadOptions(const DelegateLoadOptions &) = delete;
     DelegateLoadOptions &operator=(const DelegateLoadOptions &) = delete;
+    DelegateLoadOptions(DelegateLoadOptions &&) = delete;
+    DelegateLoadOptions &operator=(DelegateLoadOptions &&) = delete;
 };
-
-} // namespace
 
 template <typename T>
 T unwrap(RnExecuTorchErrorCode code, const std::string &ctx, executorch::runtime::Result<T> result) {
