@@ -7,7 +7,9 @@
 #include <exception>
 #include <format>
 #include <memory>
+#include <mutex>
 #include <optional>
+#include <tuple>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -23,6 +25,7 @@
 #include <jsi/jsi.h>
 
 #include <executorch/runtime/backend/interface.h>
+#include <executorch/runtime/backend/options.h>
 #include <executorch/runtime/core/error.h>
 #include <executorch/runtime/core/tag.h>
 
@@ -31,6 +34,21 @@ namespace error = rnexecutorch::core::error;
 
 using rnexecutorch::core::error::RnExecuTorchErrorCode;
 using rnexecutorch::core::error::RnExecuTorchException;
+
+// MLX keeps every freed buffer cached until it nears its own limit, which is several gigabytes. Buffer sizes
+// follow input shapes, so an LLM prefilled with prompts of different lengths grows until iOS kills the app.
+constexpr int kMlxCacheLimitBytes = 256 << 20;
+
+// The cache is one per process, so the cap is a backend option set once, before the first model is loaded.
+// Where the MLX backend is not linked in, set_option reports NotFound and there is nothing to cap.
+void capMlxBufferCache() {
+    static std::once_flag once;
+    std::call_once(once, [] {
+        executorch::runtime::BackendOptions<1> options;
+        options.set_option("cache_limit_bytes", kMlxCacheLimitBytes);
+        std::ignore = executorch::runtime::set_option("MLXBackend", options.view());
+    });
+}
 
 template <typename T>
 T unwrap(RnExecuTorchErrorCode code, const std::string &ctx, executorch::runtime::Result<T> result) {
@@ -80,6 +98,7 @@ ModelHostObject::ModelHostObject(std::optional<std::string> modelPath,
     : modelPath_(std::move(modelPath)),
       etModule_(std::move(module)) {
 
+    capMlxBufferCache();
     auto loadError = etModule_->load();
     if (!etModule_->is_loaded()) {
         std::string externalWeightsContext;
