@@ -100,9 +100,14 @@ function registryFor(options: {
  * the group takes no pins, `variants(` when it does — which is what this reads.
  * @returns One entry per call, in source order.
  */
-function variantsCalls(): { name: string; keys: string[]; pinsIos: boolean }[] {
+function variantsCalls(): {
+  name: string;
+  keys: string[];
+  pinsIos: boolean;
+  pinsAndroid: boolean;
+}[] {
   const source = readFileSync(join(__dirname, '../../src/models.ts'), 'utf8').split('\n');
-  const calls: { name: string; keys: string[]; pinsIos: boolean }[] = [];
+  const calls: { name: string; keys: string[]; pinsIos: boolean; pinsAndroid: boolean }[] = [];
 
   for (let line = 0; line < source.length; line++) {
     const opened = source[line]!.match(/^(\s*)([A-Z][A-Z0-9_]*): variants\((\{?)$/);
@@ -115,7 +120,12 @@ function variantsCalls(): { name: string; keys: string[]; pinsIos: boolean }[] {
 
     const body = source.slice(line + 1, end);
     const keys = body.flatMap((entry) => entry.match(/^\s*([A-Z][A-Z0-9_]*):/)?.slice(1) ?? []);
-    calls.push({ name: name!, keys, pinsIos: body.some((entry) => /\bios:/.test(entry)) });
+    calls.push({
+      name: name!,
+      keys,
+      pinsIos: body.some((entry) => /\bios:/.test(entry)),
+      pinsAndroid: body.some((entry) => /\bandroid:/.test(entry)),
+    });
     line = end;
   }
 
@@ -188,8 +198,15 @@ describe('DEFAULT variant resolution', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('prefers Vulkan over XNNPACK on Android wherever a Vulkan export exists', () => {
+  it('prefers Vulkan over XNNPACK on Android wherever a Vulkan export exists and nothing is pinned', () => {
+    // A group with an Android pin was measured on a device and lost there.
+    const pinned = new Set(
+      variantsCalls()
+        .filter(({ pinsAndroid }) => pinsAndroid)
+        .map(({ name }) => name)
+    );
     const offenders = defaultsOf(registryFor({ os: 'android' }))
+      .filter(({ label }) => !pinned.has(label.split('.').pop()!))
       .filter(({ offers }) => offers.some((key) => key.startsWith('VULKAN')))
       .filter(({ key }) => key !== undefined && !key.startsWith('VULKAN'))
       .map(({ label, key }) => `${label}: ${key}`);

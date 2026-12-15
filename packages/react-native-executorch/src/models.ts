@@ -4059,11 +4059,17 @@ export const models = {
      * natural, highly expressive speech synthesis with configurable speaker
      * voice presets (see {@link SUPERTONIC_DEFAULT_VOICE_NAMES}).
      */
-    SUPERTONIC: variants({
-      XNNPACK_INT8: SUPERTONIC_3_XNNPACK_INT8,
-      MLX_FP32: SUPERTONIC_3_MLX_FP32,
-      VULKAN_FP16: SUPERTONIC_3_VULKAN_FP16,
-    }),
+    SUPERTONIC: variants(
+      {
+        XNNPACK_INT8: SUPERTONIC_3_XNNPACK_INT8,
+        MLX_FP32: SUPERTONIC_3_MLX_FP32,
+        VULKAN_FP16: SUPERTONIC_3_VULKAN_FP16,
+      },
+      // On an S26 Ultra (Adreno 840) Vulkan fp16 speaks gibberish, and even
+      // before that it was slower than XNNPACK int8: 327/667/1435 ms against
+      // 191/434/790 ms for 2/7/13 s of audio.
+      { android: 'XNNPACK_INT8' }
+    ),
 
     /**
      * Kokoro — a lightweight phoneme-driven Text-to-Speech model. Each language
