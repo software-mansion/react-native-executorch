@@ -1834,7 +1834,7 @@ const SDXS_512_DREAMSHAPER_VULKAN_FP16: SdxsTextToImageModel = {
 const SUPERTONIC_DEFAULT_VOICE_STYLES = SUPERTONIC_DEFAULT_VOICE_NAMES.reduce(
   (acc, name) => ({
     ...acc,
-    [name]: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/voice_styles/${name}.json`,
+    [name]: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/voice_styles/${name}.json`,
   }),
   {} as Record<SupertonicDefaultVoiceName, string>
 );
@@ -1842,36 +1842,36 @@ const SUPERTONIC_DEFAULT_VOICE_STYLES = SUPERTONIC_DEFAULT_VOICE_NAMES.reduce(
 const SUPERTONIC_3_XNNPACK_INT8: SupertonicTtsModel<SupertonicDefaultVoiceName> = {
   name: 'supertonic',
   modelPaths: {
-    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/duration_predictor_xnnpack_fp32.pte`,
-    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/vector_estimator_xnnpack_int8.pte`,
-    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/text_encoder_xnnpack_fp32.pte`,
-    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/vocoder_xnnpack_int8.pte`,
+    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/duration_predictor_xnnpack_fp32.pte`,
+    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/vector_estimator_xnnpack_int8.pte`,
+    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/text_encoder_xnnpack_fp32.pte`,
+    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/vocoder_xnnpack_int8.pte`,
   },
-  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/unicode_indexer.json`,
+  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/unicode_indexer.json`,
   voiceStyles: SUPERTONIC_DEFAULT_VOICE_STYLES,
 };
 
 const SUPERTONIC_3_MLX_FP32: SupertonicTtsModel<SupertonicDefaultVoiceName> = {
   name: 'supertonic',
   modelPaths: {
-    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/duration_predictor_mlx_fp32.pte`,
-    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/vector_estimator_mlx_fp32.pte`,
-    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/text_encoder_mlx_fp32.pte`,
-    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/vocoder_mlx_fp32.pte`,
+    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/duration_predictor_mlx_fp32.pte`,
+    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/vector_estimator_mlx_fp32.pte`,
+    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/text_encoder_mlx_fp32.pte`,
+    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/vocoder_mlx_fp32.pte`,
   },
-  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/unicode_indexer.json`,
+  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/unicode_indexer.json`,
   voiceStyles: SUPERTONIC_DEFAULT_VOICE_STYLES,
 };
 
 const SUPERTONIC_3_VULKAN_FP16: SupertonicTtsModel<SupertonicDefaultVoiceName> = {
   name: 'supertonic',
   modelPaths: {
-    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/duration_predictor_vulkan_fp16.pte`,
-    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/vector_estimator_vulkan_fp16.pte`,
-    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/text_encoder_vulkan_fp16.pte`,
-    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/vocoder_vulkan_fp16.pte`,
+    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/duration_predictor_vulkan_fp16.pte`,
+    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/vector_estimator_vulkan_fp16.pte`,
+    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/text_encoder_vulkan_fp16.pte`,
+    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/vocoder_vulkan_fp16.pte`,
   },
-  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/unicode_indexer.json`,
+  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/unicode_indexer.json`,
   voiceStyles: SUPERTONIC_DEFAULT_VOICE_STYLES,
 };
 
@@ -4065,9 +4065,9 @@ export const models = {
         MLX_FP32: SUPERTONIC_3_MLX_FP32,
         VULKAN_FP16: SUPERTONIC_3_VULKAN_FP16,
       },
-      // On an S26 Ultra (Adreno 840) Vulkan fp16 speaks gibberish, and even
-      // before that it was slower than XNNPACK int8: 327/667/1435 ms against
-      // 191/434/790 ms for 2/7/13 s of audio.
+      // On an S26 Ultra (Adreno 840) Vulkan fp16 is ~2x slower than XNNPACK
+      // int8 end to end: 169/404/936 ms against 77/204/440 ms for 2/7/13 s
+      // of audio (5 steps).
       { android: 'XNNPACK_INT8' }
     ),
 
