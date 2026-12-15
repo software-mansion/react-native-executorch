@@ -41,6 +41,24 @@ constexpr char kMlxBackendId[] = "MLXBackend";
 constexpr char kMlxCacheLimitBytesKey[] = "cache_limit_bytes";
 constexpr int kMlxCacheLimitBytes = 256 << 20;
 
+namespace {
+
+// Runtime options handed to delegates at load, one block per backend. The map only points at the blocks, so
+// they are kept together and the struct is not copyable.
+struct DelegateLoadOptions {
+    executorch::runtime::BackendOptions<1> mlx;
+    executorch::runtime::LoadBackendOptionsMap map;
+
+    DelegateLoadOptions() {
+        mlx.set_option(kMlxCacheLimitBytesKey, kMlxCacheLimitBytes);
+        map.set_options(kMlxBackendId, mlx.view());
+    }
+    DelegateLoadOptions(const DelegateLoadOptions &) = delete;
+    DelegateLoadOptions &operator=(const DelegateLoadOptions &) = delete;
+};
+
+} // namespace
+
 template <typename T>
 T unwrap(RnExecuTorchErrorCode code, const std::string &ctx, executorch::runtime::Result<T> result) {
     if (!result.ok()) {
@@ -89,12 +107,7 @@ ModelHostObject::ModelHostObject(std::optional<std::string> modelPath,
     : modelPath_(std::move(modelPath)),
       etModule_(std::move(module)) {
 
-    executorch::runtime::BackendOptions<1> mlxOptions;
-    mlxOptions.set_option(kMlxCacheLimitBytesKey, kMlxCacheLimitBytes);
-    executorch::runtime::LoadBackendOptionsMap backendOptions;
-    backendOptions.set_options(kMlxBackendId, mlxOptions.view());
-
-    auto loadError = etModule_->load(backendOptions);
+    auto loadError = etModule_->load(DelegateLoadOptions().map);
     if (!etModule_->is_loaded()) {
         std::string externalWeightsContext;
 
