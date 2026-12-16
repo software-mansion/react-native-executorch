@@ -146,10 +146,10 @@ const CANDIDATE_BACKENDS = getCandidateBackends();
 /**
  * Picks the variant key this platform should default to.
  * @param keys The group's variant keys, in declaration order.
- * @param pin The key pinned for this platform, if any.
+ * @param pin The key pinned for this platform, if any, or keys best-first.
  * @returns The chosen key.
  */
-function pickVariant(keys: readonly string[], pin?: string): string {
+function pickVariant(keys: readonly string[], pin?: string | readonly string[]): string {
   const backendOf = (key: string) => key.toLowerCase().split('_')[0] as BackendTag;
   // A key may name a second backend the file also needs (`MLX_COREML_INT4`
   // runs its audio tower on Core ML); every one of them has to be linked.
@@ -160,9 +160,9 @@ function pickVariant(keys: readonly string[], pin?: string): string {
       .filter((part): part is BackendTag => (ALL_BACKENDS as readonly string[]).includes(part))
       .every((tag) => CANDIDATE_BACKENDS.includes(tag));
 
-  if (pin !== undefined && keys.includes(pin) && isLinked(pin)) {
-    return pin;
-  }
+  const pins: readonly string[] = pin === undefined ? [] : typeof pin === 'string' ? [pin] : pin;
+  const pinnedMatch = pins.find((key) => keys.includes(key) && isLinked(key));
+  if (pinnedMatch !== undefined) return pinnedMatch;
 
   for (const tag of CANDIDATE_BACKENDS) {
     const match = keys.find((key) => backendOf(key) === tag && isLinked(key));
@@ -184,13 +184,15 @@ function pickVariant(keys: readonly string[], pin?: string): string {
  * @typeParam V The variant map.
  * @param map The group's variants, keyed by backend and precision.
  * @param pinned Variant keys to prefer on a given platform, for groups whose
- * best export does not follow from the declaration order. Ignored when the
- * pinned variant's backend is not linked into the build.
+ * best export does not follow from the declaration order. A list is tried in
+ * order. Ignored when no pinned variant's backend is linked into the build.
  * @returns The variants, plus the `DEFAULT` alias for this platform.
  */
 function variants<V extends Record<string, object>>(
   map: V,
-  pinned?: Partial<Record<TargetPlatform, Extract<keyof V, string>>>
+  pinned?: Partial<
+    Record<TargetPlatform, Extract<keyof V, string> | readonly Extract<keyof V, string>[]>
+  >
 ): V & { readonly DEFAULT: V[keyof V] } {
   const key = pickVariant(Object.keys(map), pinned?.[PLATFORM]);
   return { ...map, DEFAULT: map[key] as V[keyof V] };
@@ -1834,7 +1836,7 @@ const SDXS_512_DREAMSHAPER_VULKAN_FP16: SdxsTextToImageModel = {
 const SUPERTONIC_DEFAULT_VOICE_STYLES = SUPERTONIC_DEFAULT_VOICE_NAMES.reduce(
   (acc, name) => ({
     ...acc,
-    [name]: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/voice_styles/${name}.json`,
+    [name]: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/voice_styles/${name}.json`,
   }),
   {} as Record<SupertonicDefaultVoiceName, string>
 );
@@ -1842,36 +1844,36 @@ const SUPERTONIC_DEFAULT_VOICE_STYLES = SUPERTONIC_DEFAULT_VOICE_NAMES.reduce(
 const SUPERTONIC_3_XNNPACK_INT8: SupertonicTtsModel<SupertonicDefaultVoiceName> = {
   name: 'supertonic',
   modelPaths: {
-    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/duration_predictor_xnnpack_fp32.pte`,
-    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/vector_estimator_xnnpack_int8.pte`,
-    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/text_encoder_xnnpack_fp32.pte`,
-    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/xnnpack/vocoder_xnnpack_int8.pte`,
+    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/duration_predictor_xnnpack_fp32.pte`,
+    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/vector_estimator_xnnpack_int8.pte`,
+    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/text_encoder_xnnpack_fp32.pte`,
+    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/vocoder_xnnpack_int8.pte`,
   },
-  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/unicode_indexer.json`,
+  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/unicode_indexer.json`,
   voiceStyles: SUPERTONIC_DEFAULT_VOICE_STYLES,
 };
 
 const SUPERTONIC_3_MLX_FP32: SupertonicTtsModel<SupertonicDefaultVoiceName> = {
   name: 'supertonic',
   modelPaths: {
-    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/duration_predictor_mlx_fp32.pte`,
-    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/vector_estimator_mlx_fp32.pte`,
-    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/text_encoder_mlx_fp32.pte`,
-    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/mlx/vocoder_mlx_fp32.pte`,
+    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/duration_predictor_mlx_fp32.pte`,
+    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/vector_estimator_mlx_fp32.pte`,
+    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/text_encoder_mlx_fp32.pte`,
+    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/mlx/vocoder_mlx_fp32.pte`,
   },
-  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/unicode_indexer.json`,
+  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/unicode_indexer.json`,
   voiceStyles: SUPERTONIC_DEFAULT_VOICE_STYLES,
 };
 
 const SUPERTONIC_3_VULKAN_FP16: SupertonicTtsModel<SupertonicDefaultVoiceName> = {
   name: 'supertonic',
   modelPaths: {
-    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/duration_predictor_vulkan_fp16.pte`,
-    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/vector_estimator_vulkan_fp16.pte`,
-    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/text_encoder_vulkan_fp16.pte`,
-    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/vulkan/vocoder_vulkan_fp16.pte`,
+    durationPredictor: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/duration_predictor_vulkan_fp16.pte`,
+    vectorEstimator: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/vector_estimator_vulkan_fp16.pte`,
+    textEncoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/text_encoder_vulkan_fp16.pte`,
+    vocoder: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/vulkan/vocoder_vulkan_fp16.pte`,
   },
-  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${VERSION_TAG}/unicode_indexer.json`,
+  unicodeIndexerPath: `${BASE_URL}/supertonic-ExecuTorch/${NEXT_VERSION_TAG}/unicode_indexer.json`,
   voiceStyles: SUPERTONIC_DEFAULT_VOICE_STYLES,
 };
 
@@ -4059,11 +4061,17 @@ export const models = {
      * natural, highly expressive speech synthesis with configurable speaker
      * voice presets (see {@link SUPERTONIC_DEFAULT_VOICE_NAMES}).
      */
-    SUPERTONIC: variants({
-      XNNPACK_INT8: SUPERTONIC_3_XNNPACK_INT8,
-      MLX_FP32: SUPERTONIC_3_MLX_FP32,
-      VULKAN_FP16: SUPERTONIC_3_VULKAN_FP16,
-    }),
+    SUPERTONIC: variants(
+      {
+        XNNPACK_INT8: SUPERTONIC_3_XNNPACK_INT8,
+        MLX_FP32: SUPERTONIC_3_MLX_FP32,
+        VULKAN_FP16: SUPERTONIC_3_VULKAN_FP16,
+      },
+      // On an S26 Ultra (Adreno 840) Vulkan fp16 is ~2x slower than XNNPACK
+      // int8 end to end: 169/404/936 ms against 77/204/440 ms for 2/7/13 s
+      // of audio (5 steps).
+      { android: 'XNNPACK_INT8' }
+    ),
 
     /**
      * Kokoro — a lightweight phoneme-driven Text-to-Speech model. Each language
@@ -4127,14 +4135,20 @@ export const models = {
     // less. All decode with the fp16 codec (the int8 Core ML one holds ~600 MB
     // more on the GPU); INT4 encodes with int4 (40 MB smaller), the rest with
     // int8. XNNPACK is the fallback on both platforms.
-    REVERB: variants({
-      MLX_COREML_INT8: REVERB_MLX_COREML_INT8,
-      MLX_COREML_FP16: REVERB_MLX_COREML_FP16,
-      MLX_COREML_INT4: REVERB_MLX_COREML_INT4,
-      QNN_VULKAN_INT4: REVERB_QNN_VULKAN_INT4,
-      VULKAN_INT4: REVERB_VULKAN_INT4,
-      XNNPACK_8DA8W: REVERB_XNNPACK_8DA8W,
-    }),
+    REVERB: variants(
+      {
+        MLX_COREML_INT8: REVERB_MLX_COREML_INT8,
+        MLX_COREML_FP16: REVERB_MLX_COREML_FP16,
+        MLX_COREML_INT4: REVERB_MLX_COREML_INT4,
+        QNN_VULKAN_INT4: REVERB_QNN_VULKAN_INT4,
+        VULKAN_INT4: REVERB_VULKAN_INT4,
+        XNNPACK_8DA8W: REVERB_XNNPACK_8DA8W,
+      },
+      // On an S26 Ultra (Adreno 840) Vulkan int4 is the slowest: 783/2000 ms to
+      // first audio for 3/33 s of speech, against 485/1600 ms on XNNPACK and
+      // 334/864 ms on QNN.
+      { android: ['QNN_VULKAN_INT4', 'XNNPACK_8DA8W'] }
+    ),
   },
 
   /**
