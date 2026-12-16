@@ -115,9 +115,11 @@ const noiseFloor = (baselineStats, currentStats) => {
  * @returns MB, or undefined without a memory pass.
  */
 const retainedMb = (entry) =>
-  typeof entry.memory?.disposedMb === 'number' && typeof entry.memory?.baselineMb === 'number'
-    ? Math.round((entry.memory.disposedMb - entry.memory.baselineMb) * 10) / 10
-    : undefined;
+  typeof entry.memory?.retainedMb === 'number'
+    ? entry.memory.retainedMb
+    : typeof entry.memory?.disposedMb === 'number' && typeof entry.memory?.baselineMb === 'number'
+      ? Math.round((entry.memory.disposedMb - entry.memory.baselineMb) * 10) / 10
+      : undefined;
 
 /** Builds the comparison rows for a single case present in both reports. */
 export function compareCase(baseline, current, tolerance = DEFAULT_TOLERANCE) {
@@ -337,6 +339,8 @@ export function foldRepeats(report) {
         loadedMb: across((entry) => entry.memory?.loadedMb).median ?? ok[0].memory.loadedMb,
         baselineMb: across((entry) => entry.memory?.baselineMb).median ?? ok[0].memory.baselineMb,
         disposedMb: across((entry) => entry.memory?.disposedMb).median ?? ok[0].memory.disposedMb,
+        // Paired within each repeat: the two medians come from different repeats.
+        retainedMb: across(retainedMb).median,
       },
       prefill:
         ok[0].prefill &&
@@ -499,7 +503,7 @@ function main() {
   console.log('PASS — no regressions past tolerance.');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (import.meta.main) {
   try {
     main();
   } catch (error) {

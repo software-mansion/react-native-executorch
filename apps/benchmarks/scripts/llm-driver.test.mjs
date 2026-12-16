@@ -232,10 +232,11 @@ test('LLM prefill sweep times each length after one untimed prefill', async () =
   }
 });
 
-test('LLM memory pass cycles through prompt lengths', async () => {
+function memoryFixture(maxContextLen) {
   const contents = [];
   const { driver } = fixture({
     runnerOverrides: (state) => ({
+      getKVCacheState: () => ({ pos: state.pos, maxContextLen, remainingTokens: maxContextLen }),
       generate(prompt, options) {
         assert.equal(options.maxNewTokens, 8);
         state.pos = 0;
@@ -249,6 +250,11 @@ test('LLM memory pass cycles through prompt lengths', async () => {
       },
     }),
   });
+  return { contents, driver };
+}
+
+test('LLM memory pass cycles through prompt lengths', async () => {
+  const { contents, driver } = memoryFixture(2048);
   const instance = await driver.create({ tokenizerConfigPath: 'test' });
   try {
     const run = driver.memoryRunAsync(instance);
@@ -261,6 +267,26 @@ test('LLM memory pass cycles through prompt lengths', async () => {
         'long:250',
         'long:500',
         'long:750',
+        'List three uses for a paperclip.',
+      ]
+    );
+  } finally {
+    instance.dispose();
+  }
+});
+
+test('LLM memory pass skips prompts the KV cache cannot hold', async () => {
+  const { contents, driver } = memoryFixture(600);
+  const instance = await driver.create({ tokenizerConfigPath: 'test' });
+  try {
+    const run = driver.memoryRunAsync(instance);
+    for (let i = 0; i < 4; i++) assert.equal(await run(), 8);
+    assert.deepEqual(
+      [...contents],
+      [
+        'List three uses for a paperclip.',
+        'long:100',
+        'long:250',
         'List three uses for a paperclip.',
       ]
     );

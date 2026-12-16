@@ -667,8 +667,17 @@ function llmDriver(): Driver<LLMBenchmarkInstance> {
     },
     memoryRunAsync: ({ runner, preprocessor }) => {
       let iteration = 0;
+      let lengths: readonly number[] | undefined;
       return async () => {
-        const words = LLM_MEMORY_WORDS[iteration++ % LLM_MEMORY_WORDS.length]!;
+        // Same bound as the prefill sweep, plus room for the generated tokens.
+        lengths ??= await wrapAsync(() => {
+          'worklet';
+          const { maxContextLen } = runner.getKVCacheState();
+          return LLM_MEMORY_WORDS.filter(
+            (words) => words === 0 || words * 2 + LLM_MEMORY_NEW_TOKENS <= maxContextLen
+          );
+        }, defaultWorkletRuntime)();
+        const words = lengths[iteration++ % lengths.length]!;
         const content = words === 0 ? LLM_PROMPT : llmLongPrompt(words);
         const prompt = preprocessor.process([{ role: 'user', content }], 1);
         try {
