@@ -246,6 +246,26 @@ export const SDXS_SEED = 12345;
  */
 export const LLM_PROMPT = 'List three uses for a paperclip.';
 
+const LLM_FILLER =
+  'The harbor town woke slowly under a pale sky. Fishing boats rocked against the pier ' +
+  'while gulls argued over scraps, and the baker on the corner pulled the first loaves ' +
+  'from a brick oven older than anyone could remember. Down the street a schoolteacher ' +
+  'unlocked her classroom, opened the windows to the salt air, and wrote the date on the ' +
+  'board before the children arrived.';
+
+/**
+ * A user message of about the given number of words, for the prefill and
+ * memory passes. Plain prose repeated: prefill cost depends on the token count,
+ * not on what the tokens say.
+ * @param words Target word count.
+ * @returns The message.
+ */
+export function llmLongPrompt(words: number): string {
+  const filler = LLM_FILLER.split(' ');
+  const body = Array.from({ length: words }, (_, i) => filler[i % filler.length]).join(' ');
+  return `${body}\n\nSummarize the text above in one sentence.`;
+}
+
 /**
  * Tokens every LLM case decodes, with EOS ignored.
  *
