@@ -10,10 +10,14 @@
  * Expo's fingerprint with it (#1513). Each archive's `.sha256`, when present,
  * must match it.
  *
+ * With --complete, <dir> must also hold every archive download-libs.js can
+ * fetch, each with its `.sha256`: a missing one fails every install that needs it.
+ *
  * Releases are immutable once published, so run this on the exact directory
  * that is uploaded, including assets copied from an earlier release.
- * package-release-artifacts.sh runs it on its output, and CI runs it on the
- * release `nativeLibsVersion` pins.
+ * package-release-artifacts.sh runs it on its output, publish-libs-release.sh
+ * on the draft release before publishing it, and CI on the release
+ * `nativeLibsVersion` pins.
  */
 const { Buffer } = require('buffer');
 const crypto = require('crypto');
@@ -180,13 +184,31 @@ async function checkArtifacts(dir) {
   return problems;
 }
 
+/**
+ * Lists the assets download-libs.js can fetch that <dir> lacks.
+ * @param dir Directory holding the release assets.
+ * @returns One message per missing file; empty when none is missing.
+ */
+function missingAssets(dir) {
+  const { ALL_BACKENDS, ALL_LIBS, getArtifacts } = require('./download-libs');
+  const targets = ['ios', 'android-arm64-v8a', 'android-x86_64'];
+  const names = getArtifacts(targets, { backends: ALL_BACKENDS, libs: ALL_LIBS }).flatMap(
+    (artifact) => [path.basename(artifact.cacheFile), path.basename(artifact.cacheChecksumFile)]
+  );
+  return [...new Set(names)]
+    .filter((name) => !fs.existsSync(path.join(dir, name)))
+    .map((name) => `${name}: missing`);
+}
+
 async function main() {
-  const dir = process.argv[2];
+  const args = process.argv.slice(2);
+  const complete = args.includes('--complete');
+  const dir = args.find((arg) => !arg.startsWith('--'));
   if (!dir || !fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
-    console.error('Usage: node scripts/check-release-artifacts.js <dir>');
+    console.error('Usage: node scripts/check-release-artifacts.js [--complete] <dir>');
     process.exit(2);
   }
-  const problems = await checkArtifacts(dir);
+  const problems = [...(complete ? missingAssets(dir) : []), ...(await checkArtifacts(dir))];
   const prefix = process.env.GITHUB_ACTIONS ? '::error::' : '';
   for (const problem of problems) console.error(`${prefix}${problem}`);
   if (problems.length) process.exit(1);
@@ -200,4 +222,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { checkArtifacts, inspectArchive };
+module.exports = { checkArtifacts, inspectArchive, missingAssets };

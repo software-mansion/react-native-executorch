@@ -84,7 +84,7 @@ jobs:
 
           # package.json pins nativeLibsVersion, the release the artifacts
           # check below lists.
-          libs_relevant='^(packages/react-native-executorch/(package\.json|scripts/check-release-artifacts\.js)|\.github/workflows/ci\.yml)$'
+          libs_relevant='^(packages/react-native-executorch/(package\.json|scripts/(check-release-artifacts|download-libs)\.js)|\.github/workflows/ci\.yml)$'
           if echo "$files" | grep -qE "$libs_relevant"; then libs=true; else libs=false; fi
 
           echo "ts=$ts native=$native libs=$libs"
@@ -116,7 +116,7 @@ jobs:
           version=$(jq -r .nativeLibsVersion packages/react-native-executorch/package.json)
           dir=$(mktemp -d)
           gh release download "v${version}-libs" --repo "${{ github.repository }}" --dir "$dir"
-          node packages/react-native-executorch/scripts/check-release-artifacts.js "$dir"
+          node packages/react-native-executorch/scripts/check-release-artifacts.js --complete "$dir"
 
   lint:
     needs: changes

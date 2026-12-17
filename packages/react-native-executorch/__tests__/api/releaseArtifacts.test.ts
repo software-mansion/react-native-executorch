@@ -9,7 +9,7 @@ import { tmpdir } from 'os';
 import { join } from 'path';
 import { gzipSync } from 'zlib';
 
-const { checkArtifacts } = require('../../scripts/check-release-artifacts.js');
+const { checkArtifacts, missingAssets } = require('../../scripts/check-release-artifacts.js');
 
 type Entry = { name: string; data?: string; pax?: Record<string, string> };
 
@@ -112,5 +112,15 @@ describe('checkArtifacts', () => {
 
   it('fails on a directory without archives', async () => {
     expect(await checkArtifacts(dir)).toEqual([`${dir}: no .tar.gz archives`]);
+  });
+
+  it('lists every asset download-libs.js fetches that is missing', () => {
+    write('headers.tar.gz', [{ name: './include/a.h', data: 'a' }]);
+    const missing = missingAssets(dir);
+    expect(missing).not.toContain('headers.tar.gz: missing');
+    expect(missing).toContain('headers.tar.gz.sha256: missing');
+    expect(missing).toContain('qnn-android-arm64-v8a.tar.gz: missing');
+    expect(missing).not.toContain('qnn-android-x86_64.tar.gz: missing');
+    expect(missing).toHaveLength(27);
   });
 });
