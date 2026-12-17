@@ -6,6 +6,18 @@
  * and `merge_tokens`, and its boundary placement), kept step for step.
  */
 
+import type { Tokenizer } from '../../nlp/tokenizer';
+
+/** Mel frames per encoder frame: the encoder halves time three times. */
+export const MEL_FRAMES_PER_BLOCK = 8;
+// Word boundary placement, as Cohere's processor sets it: how far (in 10 ms
+// frames) a boundary may move from the CTC alignment, the score lost per frame
+// moved, and the shortest word.
+const BOUNDARY_WINDOW_FRAMES = 48;
+const BOUNDARY_PENALTY = 0.05;
+const MIN_WORD_FRAMES = 6;
+const NO_SPACE_LANGUAGES: readonly string[] = ['ja', 'zh'];
+
 /**
  * A word with its start and end, in seconds from the start of the audio.
  * @category Speech / Types
@@ -266,4 +278,161 @@ export function isChineseOrJapaneseScript(text: string): boolean {
   'worklet';
   const letters = Array.from(text).filter((c) => /\p{L}/u.test(c));
   return 2 * letters.filter(isChineseOrJapaneseChar).length > letters.length;
+}
+
+/**
+ * Whether text is written without spaces: by the language when it is given,
+ * else by the script of `text`.
+ * @param language The transcription's language, if set.
+ * @param text A transcript.
+ * @returns `true` for Chinese or Japanese.
+ */
+export function isNoSpace(language: string | undefined, text: string): boolean {
+  'worklet';
+  return language !== undefined
+    ? NO_SPACE_LANGUAGES.includes(language)
+    : isChineseOrJapaneseScript(text);
+}
+
+/**
+ * The words to time, as written: split at whitespace, or for text written
+ * without it (Chinese, Japanese) the tokenizer's pieces, as Cohere's processor
+ * does.
+ * @param text A transcript.
+ * @param noSpace Whether it is written without spaces.
+ * @param tokenizer The transcript's tokenizer.
+ * @returns Its words in order.
+ */
+export function splitWords(text: string, noSpace: boolean, tokenizer: Tokenizer): string[] {
+  'worklet';
+  if (!noSpace) return text.split(/\s+/).filter((word) => word !== '');
+  // A character outside the vocabulary is several byte-fallback pieces
+  // ("<0xE6>", "<0x8D>", "<0xA8>"), which only decode together: a run of
+  // them gives its characters, each one a word.
+  const words: string[] = [];
+  let byteRun: number[] = [];
+  const closeByteRun = () => {
+    if (byteRun.length === 0) return;
+    words.push(...tokenizer.decode(Int32Array.from(byteRun)));
+    byteRun = [];
+  };
+  for (const token of tokenizer.encode(text)) {
+    const piece = tokenizer.idToToken(token);
+    if (/^<0x[0-9A-Fa-f]{2}>$/.test(piece)) {
+      byteRun.push(token);
+      continue;
+    }
+    closeByteRun();
+    words.push(piece.replace(/▁/g, ' ').replace(/^ /, ''));
+  }
+  closeByteRun();
+  return words;
+}
+
+/**
+ * A transcribed piece of audio with the scores of the model's two timing heads.
+ */
+export type AlignmentPiece = {
+  /** The piece's transcript. */
+  readonly text: string;
+  /** Encoder frames in the piece. */
+  readonly frames: number;
+  /** CTC log-probs, `frames` rows of `ctcClasses`. */
+  readonly ctc: Float32Array;
+  /** Start and end log-sigmoid per mel frame. */
+  readonly boundary: Float32Array;
+};
+
+/**
+ * What the alignment needs from the model.
+ */
+export type AlignmentHeads = {
+  /** The transcript's tokenizer. */
+  readonly tokenizer: Tokenizer;
+  /** The word timestamp head's tokenizer. */
+  readonly alignTokenizer: Tokenizer;
+  /** The CTC blank, the head's last class. */
+  readonly blank: number;
+  /** Classes of the CTC head. */
+  readonly ctcClasses: number;
+  /** Length of one mel frame, in seconds. */
+  readonly melFrameSeconds: number;
+};
+
+/**
+ * Times the words of a piece, in seconds from its start.
+ * @param piece The transcript and its timing scores.
+ * @param heads The tokenizers and head sizes.
+ * @param noSpace Whether the transcript is written without spaces.
+ * @returns Its timed words; empty when the piece goes untimed.
+ */
+export function alignWords(
+  { text, frames, ctc, boundary }: AlignmentPiece,
+  { tokenizer, alignTokenizer, blank, ctcClasses, melFrameSeconds }: AlignmentHeads,
+  noSpace: boolean
+): TimedWord[] {
+  'worklet';
+  const words = splitWords(text, noSpace, tokenizer).map((word) => ({
+    text: word,
+    labels: Array.from(alignTokenizer.encode(casefold(word.normalize('NFKC')))).filter(
+      (label) => label !== blank
+    ),
+  }));
+  const labels = words.flatMap((word) => word.labels);
+  if (labels.length === 0) return [];
+  let repeats = 0;
+  for (let i = 1; i < labels.length; i++) if (labels[i] === labels[i - 1]) repeats++;
+  // A frame per label, and one between repeated labels; for faster speech
+  // each frame is split in two. Faster still, the piece goes untimed.
+  const split = [1, 2].find((parts) => frames * parts >= labels.length + repeats);
+  if (split === undefined) return [];
+  const melFrames = frames * MEL_FRAMES_PER_BLOCK;
+  let logProbs = ctc;
+  if (split === 2) {
+    logProbs = new Float32Array(2 * frames * ctcClasses);
+    for (let f = 0; f < frames; f++) {
+      const row = ctc.subarray(f * ctcClasses, (f + 1) * ctcClasses);
+      logProbs.set(row, 2 * f * ctcClasses);
+      logProbs.set(row, (2 * f + 1) * ctcClasses);
+    }
+  }
+  const path = forcedAlign(logProbs, frames * split, ctcClasses, labels, blank);
+  const spans = mergeTokens(path, blank);
+  // A span per label, unless no full path got through (scores of -inf or
+  // NaN); then the piece goes untimed.
+  if (spans.length !== labels.length) return [];
+  // Each word from its first label's start to its last label's end, on the
+  // 10 ms mel frames.
+  const step = MEL_FRAMES_PER_BLOCK / split;
+  const anchors: [number, number][] = [];
+  const timed: string[] = [];
+  let next = 0;
+  for (const word of words) {
+    if (word.labels.length === 0) continue;
+    anchors.push([spans[next]![0] * step, spans[next + word.labels.length - 1]![1] * step]);
+    timed.push(word.text);
+    next += word.labels.length;
+  }
+  // The last word may end on the last frame: its scores are repeated once.
+  const starts = new Float64Array(melFrames + 1);
+  const ends = new Float64Array(melFrames + 1);
+  for (let i = 0; i <= melFrames; i++) {
+    const row = Math.min(i, melFrames - 1);
+    starts[i] = boundary[2 * row]!;
+    ends[i] = boundary[2 * row + 1]!;
+  }
+  const placed =
+    placeWordBoundaries(
+      starts,
+      ends,
+      anchors,
+      BOUNDARY_WINDOW_FRAMES,
+      BOUNDARY_PENALTY,
+      MIN_WORD_FRAMES
+    ) ?? anchors.map(([start, end]): [number, number] => [start, Math.min(end, melFrames)]);
+  return timed.map((word, i) => ({
+    text: word,
+    start: placed[i]![0] * melFrameSeconds,
+    end: placed[i]![1] * melFrameSeconds,
+  }));
 }

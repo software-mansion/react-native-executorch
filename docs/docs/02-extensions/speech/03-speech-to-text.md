@@ -188,24 +188,6 @@ The library provides ready-to-use Whisper models from the [Software Mansion Hugg
 | **Qwen3-ASR 0.6B**             | [`0.6B`](../../06-api-reference/variables/models.md#speechtotextqwen3_asr)                                                                                                | 707.7 MB – 808.1 MB | XNNPACK (CPU), Core ML + MLX (Apple)                          | [`QWEN3_ASR_LANGUAGES`](../../06-api-reference/variables/QWEN3_ASR_LANGUAGES.md) (30 languages)                 | Detects the language; pass `language` only to force one.            |
 | **Cohere Transcribe 2.0 nano** | [`nano`](../../06-api-reference/variables/models.md#speechtotextcohere_transcribe)                                                                                        | 315.3 MB – 360.1 MB | XNNPACK (CPU), MLX (Apple), Vulkan and QNN (Android)          | [`COHERE_TRANSCRIBE_LANGUAGES`](../../06-api-reference/variables/COHERE_TRANSCRIBE_LANGUAGES.md) (14 languages) | Set `language` when known; `transcriptMode: 'clean'` drops fillers. |
 
-### Cohere Transcribe
-
-```typescript
-import { createCohereTranscribeSpeechToText, download, models } from 'react-native-executorch';
-
-const model = await download(models.speechToText.COHERE_TRANSCRIBE.DEFAULT);
-const stt = await createCohereTranscribeSpeechToText(model);
-const { text, words } = await stt.transcribe(audioData, {
-  language: 'fr',
-  transcriptMode: 'clean',
-});
-// words: [{ text: 'Bonjour', start: 0.32, end: 0.61 }, ...]
-```
-
-Each word comes with its start and end in seconds, aligned on the model's 80 ms frames and refined to 10 ms, as Cohere's own aligner does. The timing comes out of the same encoder pass as the transcript.
-
-The model answers audio with no speech in it with an empty transcript. Now and then it gives that answer on quiet speech too; when the VAD heard speech, the pipeline decodes once more without it.
-
 ## API Reference
 
 ### Hooks & Pipelines

@@ -236,12 +236,16 @@ export function useSpeechToText<L extends WhisperLanguage = WhisperLanguage>(
   // Each config names the pipeline it belongs to; an untagged one is Whisper.
   const factory = (
     sttConfig: WhisperSttModel<L> | Qwen3AsrSttModel | CohereTranscribeSttModel
-  ): Promise<WhisperSpeechToText<L> | Qwen3AsrSpeechToText | CohereTranscribeSpeechToText> =>
-    sttConfig.name === 'qwen3-asr'
-      ? createQwen3AsrSpeechToText(sttConfig)
-      : sttConfig.name === 'cohere-transcribe'
-        ? createCohereTranscribeSpeechToText(sttConfig)
-        : createWhisperSpeechToText(sttConfig);
+  ): Promise<WhisperSpeechToText<L> | Qwen3AsrSpeechToText | CohereTranscribeSpeechToText> => {
+    switch (sttConfig.name) {
+      case 'qwen3-asr':
+        return createQwen3AsrSpeechToText(sttConfig);
+      case 'cohere-transcribe':
+        return createCohereTranscribeSpeechToText(sttConfig);
+      default:
+        return createWhisperSpeechToText(sttConfig);
+    }
+  };
 
   // Resolves the model, the tokenizer and the nested VAD model in one pass,
   // with progress weighted across all three.

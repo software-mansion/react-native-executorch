@@ -365,9 +365,7 @@ describe('createCohereTranscribeSpeechToText', () => {
       tokens: TOKENS.filter((t) => t !== '<|unklang|>'),
     });
 
-    await expect(createCohereTranscribeSpeechToText(config)).rejects.toMatchObject({
-      code: 'LOAD_FAILED',
-    });
+    await expect(createCohereTranscribeSpeechToText(config)).rejects.toThrow("'<|unklang|>'");
   });
 
   it('rejects a model without the encode/decode methods', async () => {
