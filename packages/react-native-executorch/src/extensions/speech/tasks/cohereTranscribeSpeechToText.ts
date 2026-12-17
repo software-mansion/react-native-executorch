@@ -236,9 +236,16 @@ export type CohereTranscribeSpeechToText = {
 // prettier-ignore
 const cohereTranscribeSpec = {
   ...method(
-    'encode', // whole blocks of samples in; every decoder layer's cross-attention keys and values out
+    // Whole blocks of samples in. Out: every decoder layer's cross-attention
+    // keys and values, and for word timing the CTC log-probs per encoder frame
+    // and the start/end log-sigmoid per mel frame.
+    'encode',
     [f32(Dyn('Samples'))],
-    [f32('KvTensors', 'Heads', Dyn('Frames'), 'HeadDim')]
+    [
+      f32('KvTensors', 'Heads', Dyn('Frames'), 'HeadDim'),
+      f32(Dyn('Frames'), 'CtcClasses'),
+      f32(Dyn('MelFrames'), 2),
+    ]
   ),
   ...method(
     'decode', // one token at one position, against the encoded audio
@@ -247,11 +254,6 @@ const cohereTranscribeSpec = {
   ),
   ...method('get_max_tokens', [], [{ kind: 'Int' }]),
   ...method('get_eos_id', [], [{ kind: 'Int' }]),
-  ...method(
-    'align', // word timing: CTC log-probs per encoder frame, start/end log-sigmoid per mel frame
-    [f32(Dyn('Samples'))],
-    [f32(Dyn('Frames'), 'CtcClasses'), f32(Dyn('MelFrames'), 2)]
-  ),
 } as const;
 
 /**
@@ -441,19 +443,26 @@ export async function createCohereTranscribeSpeechToText(
       return padded;
     };
 
-    // `blocks` holds speech (the VAD found some in it).
+    type Piece = { text: string; ctc: Float32Array; boundary: Float32Array };
+
+    // `blocks` holds speech (the VAD found some in it). The timing scores are
+    // read out only `withTimestamps`.
     const transcribePiece = (
       blocks: Float32Array,
       prompt: number[],
+      withTimestamps: boolean,
       onToken?: (token: string) => void,
       lead = ''
-    ): string => {
+    ): Piece => {
       'worklet';
       const frames = blocks.length / block;
+      const melFrames = frames * MEL_FRAMES_PER_BLOCK;
       const tAudio = tensor('float32', [blocks.length], blocks);
       const tKv = tensor('float32', [kvTensors, heads, frames, headDim]);
+      const tCtc = tensor('float32', [frames, ctcClasses]);
+      const tBoundary = tensor('float32', [melFrames, 2]);
       try {
-        model.execute('encode', [tAudio], [tKv]);
+        model.execute('encode', [tAudio], [tKv, tCtc, tBoundary]);
         let generated = decodePiece(tKv, prompt, false, onToken, lead);
         // The model answers "no speech" with its start token alone. On quiet
         // speech that answer can edge out the first word by a hair; since the
@@ -462,10 +471,20 @@ export async function createCohereTranscribeSpeechToText(
         if (noSpeech && !isCancelled.getBlocking()) {
           generated = decodePiece(tKv, prompt, true, onToken, lead);
         }
-        return tokenizer.decode(Int32Array.from(generated)).trim();
+        return {
+          text: tokenizer.decode(Int32Array.from(generated)).trim(),
+          ctc: withTimestamps
+            ? tCtc.getData(new Float32Array(frames * ctcClasses))
+            : new Float32Array(0),
+          boundary: withTimestamps
+            ? tBoundary.getData(new Float32Array(melFrames * 2))
+            : new Float32Array(0),
+        };
       } finally {
         tAudio.dispose();
         tKv.dispose();
+        tCtc.dispose();
+        tBoundary.dispose();
       }
     };
 
@@ -498,8 +517,13 @@ export async function createCohereTranscribeSpeechToText(
       return words;
     };
 
-    // Times the words of `text` on `blocks`, in seconds from its start.
-    const alignPiece = (blocks: Float32Array, text: string, noSpace: boolean): TimedWord[] => {
+    // Times the words of a piece of `frames` encoder frames, in seconds from
+    // its start.
+    const alignPiece = (
+      frames: number,
+      { text, ctc, boundary }: Piece,
+      noSpace: boolean
+    ): TimedWord[] => {
       'worklet';
       const words = splitWords(text, noSpace).map((word) => ({
         text: word,
@@ -511,26 +535,11 @@ export async function createCohereTranscribeSpeechToText(
       if (labels.length === 0) return [];
       let repeats = 0;
       for (let i = 1; i < labels.length; i++) if (labels[i] === labels[i - 1]) repeats++;
-      const frames = blocks.length / block;
       // A frame per label, and one between repeated labels; for faster speech
       // each frame is split in two. Faster still, the piece goes untimed.
       const split = [1, 2].find((parts) => frames * parts >= labels.length + repeats);
       if (split === undefined) return [];
       const melFrames = frames * MEL_FRAMES_PER_BLOCK;
-      const tAudio = tensor('float32', [blocks.length], blocks);
-      const tCtc = tensor('float32', [frames, ctcClasses]);
-      const tBoundary = tensor('float32', [melFrames, 2]);
-      let ctc: Float32Array;
-      let boundary: Float32Array;
-      try {
-        model.execute('align', [tAudio], [tCtc, tBoundary]);
-        ctc = tCtc.getData(new Float32Array(frames * ctcClasses));
-        boundary = tBoundary.getData(new Float32Array(melFrames * 2));
-      } finally {
-        tAudio.dispose();
-        tCtc.dispose();
-        tBoundary.dispose();
-      }
       let logProbs = ctc;
       if (split === 2) {
         logProbs = new Float32Array(2 * frames * ctcClasses);
@@ -606,13 +615,13 @@ export async function createCohereTranscribeSpeechToText(
         if (isCancelled.getBlocking()) break;
         const blocks = toBlocks(audio.subarray(start, end));
         const lead = parts.length === 0 || isNoSpace(options?.language, parts.join('')) ? '' : ' ';
-        const part = transcribePiece(blocks, prompt, onToken, lead);
-        if (!part) continue;
-        parts.push(part);
+        const piece = transcribePiece(blocks, prompt, withTimestamps, onToken, lead);
+        if (!piece.text) continue;
+        parts.push(piece.text);
         if (!withTimestamps || isCancelled.getBlocking()) continue;
-        const noSpace = isNoSpace(options?.language, part);
+        const noSpace = isNoSpace(options?.language, piece.text);
         const offset = start / COHERE_TRANSCRIBE_SAMPLE_RATE_HZ;
-        for (const word of alignPiece(blocks, part, noSpace)) {
+        for (const word of alignPiece(blocks.length / block, piece, noSpace)) {
           // Times are whole 10 ms frames: rounding only removes float noise.
           const round = (t: number) => Math.round((offset + t) * 100) / 100;
           words.push({ text: word.text, start: round(word.start), end: round(word.end) });

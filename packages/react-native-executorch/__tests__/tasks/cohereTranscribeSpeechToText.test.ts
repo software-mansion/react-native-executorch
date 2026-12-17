@@ -68,15 +68,18 @@ const schema = (maxBlocks: number) => {
   const frames = RangeDim(MIN_BLOCKS, maxBlocks);
   const audio = f32(RangeDim(MIN_BLOCKS * BLOCK, maxBlocks * BLOCK, BLOCK));
   return exported({
-    ...method('encode', [audio], [f32(2, 1, frames, 2)]),
+    ...method(
+      'encode',
+      [audio],
+      [
+        f32(2, 1, frames, 2),
+        f32(frames, ALIGN_TOKENS.length),
+        f32(RangeDim(8 * MIN_BLOCKS, 8 * maxBlocks, 8), 2),
+      ]
+    ),
     ...method('decode', [i64(1, 1), i64(1), f32(2, 1, frames, 2)], [f32(1, VOCAB)]),
     ...method('get_max_tokens', [], [{ kind: 'Int' }]),
     ...method('get_eos_id', [], [{ kind: 'Int' }]),
-    ...method(
-      'align',
-      [audio],
-      [f32(frames, ALIGN_TOKENS.length), f32(RangeDim(8 * MIN_BLOCKS, 8 * maxBlocks, 8), 2)]
-    ),
   });
 };
 const SCHEMA = schema(MAX_BLOCKS);
@@ -97,7 +100,7 @@ let duringSpeechCheck: (() => void) | undefined;
 /**
  * Registers the model. `next` maps a fed token to the logits that follow it,
  * as `{ token: score }`; a token without an entry is followed by EOS. The CTC
- * head of `align` reads `ctc[frame]` as the word heard in that 80 ms frame
+ * head `encode` runs reads `ctc[frame]` as the word heard in that 80 ms frame
  * (blank otherwise), with flat boundary scores.
  */
 const register = (
@@ -109,8 +112,12 @@ const register = (
   fakeJsi.registerModel(MODEL_PATH, {
     schema: modelSchema,
     execute: (name, inputs, outputs) => {
-      if (name === 'align') {
-        const [lp, boundary] = outputs as [FakeTensor, FakeTensor];
+      if (name === 'encode') {
+        calls.encode.push({
+          samples: (inputs[0] as FakeTensor).shape[0]!,
+          frames: outputs[0]!.shape[2]!,
+        });
+        const [, lp, boundary] = outputs as [FakeTensor, FakeTensor, FakeTensor];
         for (let f = 0; f < lp.shape[0]!; f++) {
           const heard = ALIGN_TOKENS.indexOf(ctc(f));
           for (let c = 0; c < ALIGN_TOKENS.length; c++) {
@@ -125,12 +132,7 @@ const register = (
       }
       if (name === 'get_max_tokens') return [MAX_TOKENS];
       if (name === 'get_eos_id') return [EOS];
-      if (name === 'encode') {
-        calls.encode.push({
-          samples: (inputs[0] as FakeTensor).shape[0]!,
-          frames: outputs[0]!.shape[2]!,
-        });
-      } else if (name === 'decode') {
+      if (name === 'decode') {
         const token = TOKENS[Number((inputs[0] as FakeTensor).getElement(0))]!;
         calls.decode.push({ token, position: Number((inputs[1] as FakeTensor).getElement(0)) });
         const logits = outputs[0]!;
@@ -466,9 +468,11 @@ describe('createCohereTranscribeSpeechToText', () => {
     ).rejects.toMatchObject({ code: 'LOAD_FAILED' });
   });
 
-  it('rejects a model without the align method', async () => {
-    const untimed = Object.fromEntries(Object.entries(SCHEMA).filter(([name]) => name !== 'align'));
-    register(HELLO_WORLD, undefined, untimed);
+  it('rejects a model whose encode has no word timing outputs', async () => {
+    register(HELLO_WORLD, undefined, {
+      ...SCHEMA,
+      encode: { ...SCHEMA.encode!, outputs: SCHEMA.encode!.outputs.slice(0, 1) },
+    });
 
     await expect(createCohereTranscribeSpeechToText(config)).rejects.toMatchObject({
       code: 'SCHEMA_MISMATCH',

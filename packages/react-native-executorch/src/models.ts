@@ -1813,12 +1813,27 @@ const QWEN3_ASR_0_6B_MLX_COREML_INT4: Qwen3AsrSttModel = {
 };
 
 const COHERE_TRANSCRIBE_NANO_BASE_URL = `${BASE_URL}/cohere-transcribe-2.0-nano-ExecuTorch/${NEXT_VERSION_TAG}`;
-const COHERE_TRANSCRIBE_NANO_XNNPACK_8DA4W: CohereTranscribeSttModel = {
+const COHERE_TRANSCRIBE_NANO_ASSETS = {
   name: 'cohere-transcribe',
-  modelPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/xnnpack/cohere_transcribe_2_0_nano_xnnpack_8da4w.pte`,
   tokenizerPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/tokenizer.json`,
   alignmentTokenizerPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/alignment_tokenizer.json`,
   vadModel: FSMN_VAD_XNNPACK_FP32,
+} as const;
+const COHERE_TRANSCRIBE_NANO_XNNPACK_8DA4W: CohereTranscribeSttModel = {
+  ...COHERE_TRANSCRIBE_NANO_ASSETS,
+  modelPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/xnnpack/cohere_transcribe_2_0_nano_xnnpack_8da4w.pte`,
+};
+const COHERE_TRANSCRIBE_NANO_QNN_A16W4: CohereTranscribeSttModel = {
+  ...COHERE_TRANSCRIBE_NANO_ASSETS,
+  modelPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/qnn/cohere_transcribe_2_0_nano_qnn_a16w4_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+};
+const COHERE_TRANSCRIBE_NANO_VULKAN_8DA4W: CohereTranscribeSttModel = {
+  ...COHERE_TRANSCRIBE_NANO_ASSETS,
+  modelPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/vulkan/cohere_transcribe_2_0_nano_vulkan_8da4w.pte`,
+};
+const COHERE_TRANSCRIBE_NANO_MLX_4W: CohereTranscribeSttModel = {
+  ...COHERE_TRANSCRIBE_NANO_ASSETS,
+  modelPath: `${COHERE_TRANSCRIBE_NANO_BASE_URL}/mlx/cohere_transcribe_2_0_nano_mlx_4w.pte`,
 };
 
 // =============================================================================
@@ -3562,7 +3577,19 @@ export const models = {
      */
     COHERE_TRANSCRIBE: family({
       /** Cohere Transcribe 2.0 nano (450M); 8-bit decoder, 4-bit encoder. */
-      NANO: variants({ XNNPACK_8DA4W: COHERE_TRANSCRIBE_NANO_XNNPACK_8DA4W }),
+      NANO: variants(
+        {
+          /** Encoder on the Hexagon NPU, 16-bit activations and 4-bit weights. */
+          QNN_A16W4: COHERE_TRANSCRIBE_NANO_QNN_A16W4,
+          /** Encoder on the GPU. */
+          VULKAN_8DA4W: COHERE_TRANSCRIBE_NANO_VULKAN_8DA4W,
+          /** Encoder on the GPU in fp16 with 4-bit weights. */
+          MLX_4W: COHERE_TRANSCRIBE_NANO_MLX_4W,
+          XNNPACK_8DA4W: COHERE_TRANSCRIBE_NANO_XNNPACK_8DA4W,
+        },
+        // No QNN file for Hexagon v69: its NPU lacks the 16-bit matmul.
+        QNN_HTP_ARCH === 'v69' ? { android: 'VULKAN_8DA4W' } : undefined
+      ),
     }),
   },
 
