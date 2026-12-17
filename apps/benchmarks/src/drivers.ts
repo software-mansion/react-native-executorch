@@ -368,8 +368,11 @@ const transcriptQuality = async (
   instance: any,
   { speech, speechQuiet, librispeech }: QualityInputs
 ) => {
-  const transcribe = (audio: Float32Array): Promise<string> =>
-    instance.transcribe(audio, { language: 'en' });
+  // Cohere Transcribe returns the text with its timed words.
+  const transcribe = async (audio: Float32Array): Promise<string> => {
+    const result = await instance.transcribe(audio, { language: 'en' });
+    return typeof result === 'string' ? result : result.text;
+  };
   const corpus: { id: string; text: string; reference: string }[] = [];
   for (const utterance of librispeech) {
     corpus.push({
@@ -415,7 +418,7 @@ const cohereTranscribeSpeechToText: Driver = {
   create: createCohereTranscribeSpeechToText,
   run: (instance) => () => {
     'worklet';
-    return instance.transcribeWorklet(WHISPER_WAVEFORM, { language: 'en' }).length;
+    return instance.transcribeWorklet(WHISPER_WAVEFORM, { language: 'en' }).text.length;
   },
   quality: transcriptQuality,
   note: speechToText.note,

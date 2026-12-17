@@ -27,9 +27,9 @@ import {
   mergeTokens,
   placeWordBoundaries,
   type TimedWord,
-} from '../utils/wordAlignment';
+} from '../utils/cohereWordAlignment';
 
-export type { TimedWord } from '../utils/wordAlignment';
+export type { TimedWord } from '../utils/cohereWordAlignment';
 import { RnExecuTorchError } from '../../../core/error';
 import { createResourceScope } from '../../../core/lifetime';
 
@@ -129,10 +129,9 @@ export type CohereTranscribeSttModel = {
   readonly vadModel: FsmnVadModel;
   /**
    * Local path or remote URL of the word timestamp head's `tokenizer.json`
-   * (`alignment_tokenizer/` in the base model). Needed, with a model that
-   * exports `align`, for {@link CohereTranscribeSpeechToText.transcribeWithTimestamps}.
+   * (`alignment_tokenizer/` in the base model).
    */
-  readonly alignmentTokenizerPath?: string;
+  readonly alignmentTokenizerPath: string;
 };
 
 /**
@@ -162,14 +161,17 @@ export type CohereTranscribeSpeechToText = {
 
   /**
    * Asynchronously transcribes a pre-recorded mono waveform sampled at
-   * {@link COHERE_TRANSCRIBE_SAMPLE_RATE_HZ}. Audio of any length is accepted;
-   * recordings longer than the model's window are split at pauses the VAD
-   * finds, and audio the VAD hears no speech in returns an empty string.
+   * {@link COHERE_TRANSCRIBE_SAMPLE_RATE_HZ} and times every word: the model's
+   * word timestamp head aligns the transcript on the audio (80 ms frames), then
+   * its word boundary head refines each start and end to 10 ms. Audio of any
+   * length is accepted; recordings longer than the model's window are split at
+   * pauses the VAD finds, and audio the VAD hears no speech in returns an empty
+   * transcript.
    * @param audio Raw 16 kHz mono PCM audio samples (Float32Array).
    * @param options Transcription options. See {@link CohereTranscribeSttOptions}.
    * @param onToken Optional callback fired on the RN thread for each decoded
    * transcript token.
-   * @returns A promise resolving to the full transcript string.
+   * @returns A promise resolving to the transcript and its timed words.
    * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` if the language is
    * unsupported, `RESOURCE_BUSY` if the model is in use, or `RESOURCE_DISPOSED`
    * if disposed.
@@ -178,42 +180,13 @@ export type CohereTranscribeSpeechToText = {
     audio: Float32Array,
     options?: CohereTranscribeSttOptions,
     onToken?: (token: string) => void
-  ) => Promise<string>;
+  ) => Promise<CohereTranscription>;
 
   /**
    * Synchronous version of {@link transcribe} to be executed directly on the
    * caller or worklet thread.
    */
   readonly transcribeWorklet: (
-    audio: Float32Array,
-    options?: CohereTranscribeSttOptions,
-    onToken?: (token: string) => void
-  ) => string;
-
-  /**
-   * Like {@link transcribe}, and also times every word: the model's word
-   * timestamp head aligns the transcript on the audio (80 ms frames), then its
-   * word boundary head refines each start and end to 10 ms.
-   * @param audio Raw 16 kHz mono PCM audio samples (Float32Array).
-   * @param options Transcription options. See {@link CohereTranscribeSttOptions}.
-   * @param onToken Optional callback fired on the RN thread for each decoded
-   * transcript token.
-   * @returns A promise resolving to the transcript and its timed words.
-   * @throws {RnExecuTorchError} With code `INVALID_STATE` if the model has no
-   * `align` method or no `alignmentTokenizerPath` was given, and the codes of
-   * {@link transcribe}.
-   */
-  readonly transcribeWithTimestamps: (
-    audio: Float32Array,
-    options?: CohereTranscribeSttOptions,
-    onToken?: (token: string) => void
-  ) => Promise<CohereTranscription>;
-
-  /**
-   * Synchronous version of {@link transcribeWithTimestamps} to be executed
-   * directly on the caller or worklet thread.
-   */
-  readonly transcribeWithTimestampsWorklet: (
     audio: Float32Array,
     options?: CohereTranscribeSttOptions,
     onToken?: (token: string) => void
@@ -274,11 +247,6 @@ const cohereTranscribeSpec = {
   ),
   ...method('get_max_tokens', [], [{ kind: 'Int' }]),
   ...method('get_eos_id', [], [{ kind: 'Int' }]),
-} as const;
-
-// prettier-ignore
-const cohereTranscribeTimedSpec = {
-  ...cohereTranscribeSpec,
   ...method(
     'align', // word timing: CTC log-probs per encoder frame, start/end log-sigmoid per mel frame
     [f32(Dyn('Samples'))],
@@ -307,22 +275,23 @@ export async function createCohereTranscribeSpeechToText(
   const dispose = scope.dispose;
 
   try {
-    const { modelPath, tokenizerPath, vadModel } = config;
+    const { modelPath, tokenizerPath, alignmentTokenizerPath, vadModel } = config;
     const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath));
     const tokenizer = scope.track(await wrapAsync(loadTokenizer, runtime)(tokenizerPath));
+    // The word timestamp head's own vocabulary.
+    const alignTokenizer = scope.track(
+      await wrapAsync(loadTokenizer, runtime)(alignmentTokenizerPath)
+    );
     const voiceDetector = scope.track(await createFsmnVoiceActivityDetector(vadModel, runtime));
     const { detectVoiceWorklet } = voiceDetector;
 
-    const match = validateSpec(model.schema, {
-      timed: cohereTranscribeTimedSpec,
-      plain: cohereTranscribeSpec,
-    });
-    const { dims } = match;
-    const [kvTensors, heads, headDim, vocabSize] = dims.constant(
+    const { dims } = validateSpec(model.schema, { default: cohereTranscribeSpec });
+    const [kvTensors, heads, headDim, vocabSize, ctcClasses] = dims.constant(
       'KvTensors',
       'Heads',
       'HeadDim',
-      'VocabSize'
+      'VocabSize',
+      'CtcClasses'
     );
     // The encoder takes whole blocks of samples (8 mel frames each), and emits
     // one frame per block.
@@ -343,17 +312,11 @@ export async function createCohereTranscribeSpeechToText(
       }
     };
     const id = (token: string) => lookUp(tokenizer, token);
-    // Word timing needs the `align` method and the head's own vocabulary.
-    const alignTokenizer =
-      match.variant === 'timed' && config.alignmentTokenizerPath !== undefined
-        ? scope.track(await wrapAsync(loadTokenizer, runtime)(config.alignmentTokenizerPath))
-        : undefined;
-    const [ctcClasses] = alignTokenizer ? dims.constant('CtcClasses') : [0];
     // The word-start marker alone is the CTC blank.
-    const alignBlank = alignTokenizer ? lookUp(alignTokenizer, NO_SPEECH_TOKEN) : -1;
+    const alignBlank = lookUp(alignTokenizer, NO_SPEECH_TOKEN);
     // The blank is the head's last class. Any other tokenizer (the transcript's
     // own has the marker too) would label the frames with the wrong classes.
-    if (alignTokenizer && alignBlank !== ctcClasses - 1) {
+    if (alignBlank !== ctcClasses - 1) {
       throw RnExecuTorchError(
         'LOAD_FAILED',
         `The alignment tokenizer's "${NO_SPEECH_TOKEN}" is not the last of the model's ${ctcClasses} word timestamp classes; is it Cohere Transcribe's alignment tokenizer?`
@@ -540,7 +503,7 @@ export async function createCohereTranscribeSpeechToText(
       'worklet';
       const words = splitWords(text, noSpace).map((word) => ({
         text: word,
-        labels: Array.from(alignTokenizer!.encode(casefold(word.normalize('NFKC')))).filter(
+        labels: Array.from(alignTokenizer.encode(casefold(word.normalize('NFKC')))).filter(
           (label) => label !== alignBlank
         ),
       }));
@@ -626,12 +589,6 @@ export async function createCohereTranscribeSpeechToText(
       withTimestamps: boolean
     ): CohereTranscription => {
       'worklet';
-      if (withTimestamps && alignTokenizer === undefined) {
-        throw RnExecuTorchError(
-          'INVALID_STATE',
-          'Word timestamps need a model that exports `align` and the `alignmentTokenizerPath`.'
-        );
-      }
       isCancelled.setBlocking(false);
       const prompt = resolvePrompt(options);
 
@@ -669,22 +626,20 @@ export async function createCohereTranscribeSpeechToText(
       audio: Float32Array,
       options?: CohereTranscribeSttOptions,
       onToken?: (token: string) => void
-    ): string => {
-      'worklet';
-      return run(audio, options, onToken, false).text;
-    };
-
-    const transcribeWithTimestampsWorklet = (
-      audio: Float32Array,
-      options?: CohereTranscribeSttOptions,
-      onToken?: (token: string) => void
     ): CohereTranscription => {
       'worklet';
       return run(audio, options, onToken, true);
     };
 
     const transcribe = wrapAsync(transcribeWorklet, runtime);
-    const transcribeWithTimestamps = wrapAsync(transcribeWithTimestampsWorklet, runtime);
+    // The stream re-transcribes every second and yields text alone: no timing.
+    const transcribeText = wrapAsync(
+      (audio: Float32Array, options?: CohereTranscribeSttOptions): string => {
+        'worklet';
+        return run(audio, options, undefined, false).text;
+      },
+      runtime
+    );
     const transcribeStop = () => isCancelled.setBlocking(true);
 
     // A stopped stream stays in progress until its generator has finished: its
@@ -760,14 +715,14 @@ export async function createCohereTranscribeSpeechToText(
               break;
             case 'speechEnd':
               isSpeaking = false;
-              currentText = await transcribe(audioBuffer.slice(0, processedLength), options);
+              currentText = await transcribeText(audioBuffer.slice(0, processedLength), options);
               commit();
               yield { committed: committedText, nonCommitted: '' };
               continue;
           }
 
           if (isSpeaking) {
-            currentText = await transcribe(audioBuffer.slice(0, processedLength), options);
+            currentText = await transcribeText(audioBuffer.slice(0, processedLength), options);
             if (processedLength >= maxSamples) commit();
             yield { committed: committedText, nonCommitted: currentText };
           } else {
@@ -779,7 +734,7 @@ export async function createCohereTranscribeSpeechToText(
         }
 
         if (isSpeaking && audioBuffer.length > 0) {
-          currentText = await transcribe(audioBuffer, options);
+          currentText = await transcribeText(audioBuffer, options);
           commit();
           yield { committed: committedText, nonCommitted: '' };
         }
@@ -795,8 +750,6 @@ export async function createCohereTranscribeSpeechToText(
       dispose,
       transcribe,
       transcribeWorklet,
-      transcribeWithTimestamps,
-      transcribeWithTimestampsWorklet,
       transcribeStop,
       stream,
       streamStop,

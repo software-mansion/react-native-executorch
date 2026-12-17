@@ -10,8 +10,8 @@ import {
   isChineseOrJapaneseScript,
   mergeTokens,
   placeWordBoundaries,
-} from '../../src/extensions/speech/utils/wordAlignment';
-import fixtures from './wordAlignment.fixtures.json';
+} from '../../src/extensions/speech/utils/cohereWordAlignment';
+import fixtures from './cohereWordAlignment.fixtures.json';
 
 describe('forcedAlign', () => {
   it.each(fixtures.forcedAlign.map((c, i) => [i, c] as const))(

@@ -195,21 +195,16 @@ import { createCohereTranscribeSpeechToText, download, models } from 'react-nati
 
 const model = await download(models.speechToText.COHERE_TRANSCRIBE.DEFAULT);
 const stt = await createCohereTranscribeSpeechToText(model);
-const transcript = await stt.transcribe(audioData, { language: 'fr', transcriptMode: 'clean' });
+const { text, words } = await stt.transcribe(audioData, {
+  language: 'fr',
+  transcriptMode: 'clean',
+});
+// words: [{ text: 'Bonjour', start: 0.32, end: 0.61 }, ...]
 ```
+
+Each word comes with its start and end in seconds, aligned on the model's 80 ms frames and refined to 10 ms, as Cohere's own aligner does. Timing a clip costs about another encoder pass.
 
 The model answers audio with no speech in it with an empty transcript. Now and then it gives that answer on quiet speech too; when the VAD heard speech, the pipeline decodes once more without it.
-
-#### Word timestamps
-
-Call `transcribeWithTimestamps`. Each word comes back with its start and end in seconds, aligned on the model's 80 ms frames and refined to 10 ms, as Cohere's own aligner does:
-
-```typescript
-const { text, words } = await stt.transcribeWithTimestamps(audioData, { language: 'en' });
-// words: [{ text: 'Hello', start: 0.32, end: 0.61 }, ...]
-```
-
-It needs a model file that exports `align` and the word timestamp head's tokenizer (`alignmentTokenizerPath`); the registry entry has both. Without them, `transcribe` still works and `transcribeWithTimestamps` throws `INVALID_STATE`. Timing a clip costs about another encoder pass.
 
 ## API Reference
 
