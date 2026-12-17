@@ -84,7 +84,7 @@ jobs:
 
           # package.json pins nativeLibsVersion, the release the artifacts
           # check below lists.
-          libs_relevant='^(packages/react-native-executorch/package\.json|\.github/workflows/ci\.yml)$'
+          libs_relevant='^(packages/react-native-executorch/(package\.json|scripts/check-release-artifacts\.js)|\.github/workflows/ci\.yml)$'
           if echo "$files" | grep -qE "$libs_relevant"; then libs=true; else libs=false; fi
 
           echo "ts=$ts native=$native libs=$libs"
@@ -108,29 +108,15 @@ jobs:
       # stores extended attributes as LIBARCHIVE.xattr pax headers. A Mac's tar
       # hides both; GNU tar extracts the `._*` entries as files, so a Linux
       # install differed from a macOS one and Expo's fingerprint with it
-      # (#1513). GNU tar shows both, so list the pinned release with it.
+      # (#1513). The same script checks dist-artifacts/ before upload.
       - name: Check the pinned release carries no macOS metadata
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(jq -r .nativeLibsVersion packages/react-native-executorch/package.json)
           dir=$(mktemp -d)
-          gh release download "v${version}-libs" --repo "${{ github.repository }}" \
-            --pattern '*.tar.gz' --dir "$dir"
-          failed=0
-          for archive in "$dir"/*.tar.gz; do
-            name=$(basename "$archive")
-            appledouble=$(tar -tzf "$archive" 2>"$dir/stderr" | grep -cE '(^|/)\._' || true)
-            xattrs=$(grep -c 'LIBARCHIVE\.xattr' "$dir/stderr" || true)
-            if [ "$appledouble" -gt 0 ] || [ "$xattrs" -gt 0 ]; then
-              echo "::error::$name: $appledouble AppleDouble entries, $xattrs xattr headers." \
-                   "Repack with COPYFILE_DISABLE=1 and bsdtar --no-mac-metadata --no-xattrs."
-              failed=1
-            else
-              echo "$name: clean"
-            fi
-          done
-          exit "$failed"
+          gh release download "v${version}-libs" --repo "${{ github.repository }}" --dir "$dir"
+          node packages/react-native-executorch/scripts/check-release-artifacts.js "$dir"
 
   lint:
     needs: changes

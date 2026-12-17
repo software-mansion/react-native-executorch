@@ -83,7 +83,10 @@ a backend, OpenCV). Whoever changes the native build creates it:
 2. Stage the built libraries in `third-party/`, set `nativeLibsVersion` to the
    new version, and run `./scripts/package-release-artifacts.sh` from the
    package root.
-3. `gh release create v{LIBS_VERSION}-libs dist-artifacts/*`, not as a draft.
+3. `gh release create v{LIBS_VERSION}-libs dist-artifacts/*`, not as a draft. A
+   published release cannot be changed, so upload only a directory that
+   `node scripts/check-release-artifacts.js <dir>` passes, assets copied from an
+   earlier release included; the packaging script runs it on its own output.
 4. Confirm a clean install of the package downloads every asset.
 5. Only then merge the `nativeLibsVersion` bump to `main`, and to the release
    branch **before** it is tagged.

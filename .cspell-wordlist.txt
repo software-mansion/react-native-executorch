@@ -473,3 +473,7 @@ ngram
 Panayotov
 prelinked
 xcprivacy
+xattr
+xattrs
+bsdtar
+ustar
