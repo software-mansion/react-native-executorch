@@ -6,7 +6,8 @@
  *   yarn bench:compare results/before-ios-iPhone17,1.jsonl results/after-ios-iPhone17,1.jsonl
  *   yarn bench:compare baseline.json current.json --execute 8 --memory 5
  *
- * Exits 1 when any metric regresses past its tolerance, 0 otherwise.
+ * Exits 1 when any metric regresses past its tolerance, 0 otherwise. Tolerances
+ * are percentages, except `--retained`, which is MB kept after dispose.
  *
  * What the tolerances are for: on-device timings are not reproducible to the
  * percent. Thermal state, the scheduler, and whatever else the OS decided to do
@@ -44,6 +45,12 @@ const DEFAULT_TOLERANCE = {
   load: 35,
   /** Percent growth in peak footprint. */
   memory: 10,
+  /**
+   * Growth, in MB, of the memory a case keeps after dispose. Absolute because
+   * the figure is small and noisy: it moved 42 MB between two identical S26
+   * LLM runs, while a leak per prompt shape keeps gigabytes.
+   */
+  retained: 100,
 };
 
 function parseArgs(argv) {
@@ -102,8 +109,20 @@ const noiseFloor = (baselineStats, currentStats) => {
   return (worst / baselineStats.median) * 100;
 };
 
+/**
+ * Memory a case kept after dispose, over its footprint before load.
+ * @param entry One case.
+ * @returns MB, or undefined without a memory pass.
+ */
+const retainedMb = (entry) =>
+  typeof entry.memory?.retainedMb === 'number'
+    ? entry.memory.retainedMb
+    : typeof entry.memory?.disposedMb === 'number' && typeof entry.memory?.baselineMb === 'number'
+      ? Math.round((entry.memory.disposedMb - entry.memory.baselineMb) * 10) / 10
+      : undefined;
+
 /** Builds the comparison rows for a single case present in both reports. */
-function compareCase(baseline, current, tolerance) {
+export function compareCase(baseline, current, tolerance = DEFAULT_TOLERANCE) {
   const rows = [];
   const add = (metric, before, after, tolerancePercent, noise) => {
     if (typeof before !== 'number' || typeof after !== 'number') return;
@@ -199,9 +218,46 @@ function compareCase(baseline, current, tolerance) {
       tolerance.load,
       noiseFloor(baseline.taskLoad, current.taskLoad)
     );
+
+    // Prefill is ExecuTorch work end to end, so it gets the execute tolerance.
+    // A length whose prompt tokenized differently is a different workload.
+    for (const name of Object.keys(baseline.prefill ?? {}).sort()) {
+      const was = baseline.prefill[name];
+      const now = current.prefill?.[name];
+      if (!now) continue;
+      if (was.tokens !== now.tokens) {
+        rows.push({
+          metric: `prefill.${name}`,
+          before: `${was.tokens} tok`,
+          after: `${now.tokens} tok`,
+          delta: 0,
+          verdict: 'INCOMPARABLE',
+        });
+        continue;
+      }
+      add(
+        `prefill.${name}`,
+        was.ms?.median,
+        now.ms?.median,
+        tolerance.execute,
+        noiseFloor(was.ms, now.ms)
+      );
+    }
   }
   add('memory.peak', baseline.memory?.peakMb, current.memory?.peakMb, tolerance.memory);
   add('memory.loaded', baseline.memory?.loadedMb, current.memory?.loadedMb, tolerance.memory);
+  const before = retainedMb(baseline);
+  const after = retainedMb(current);
+  if (before !== undefined && after !== undefined) {
+    rows.push({
+      metric: 'memory.retained',
+      before,
+      after,
+      delta: after - before,
+      deltaText: `${after - before >= 0 ? '+' : ''}${(after - before).toFixed(1)} MB`,
+      verdict: after - before > tolerance.retained ? 'REGRESSED' : 'same',
+    });
+  }
 
   return rows;
 }
@@ -220,7 +276,7 @@ function compareCase(baseline, current, tolerance) {
  * @param report A loaded report.
  * @returns The report with `cases` collapsed and repeats summarised.
  */
-function foldRepeats(report) {
+export function foldRepeats(report) {
   if ((report.schemaVersion ?? 2) < 3) return report;
 
   const groups = new Map();
@@ -281,7 +337,19 @@ function foldRepeats(report) {
         ...ok[0].memory,
         peakMb: across((entry) => entry.memory?.peakMb).median ?? ok[0].memory.peakMb,
         loadedMb: across((entry) => entry.memory?.loadedMb).median ?? ok[0].memory.loadedMb,
+        baselineMb: across((entry) => entry.memory?.baselineMb).median ?? ok[0].memory.baselineMb,
+        disposedMb: across((entry) => entry.memory?.disposedMb).median ?? ok[0].memory.disposedMb,
+        // Paired within each repeat: the two medians come from different repeats.
+        retainedMb: across(retainedMb).median,
       },
+      prefill:
+        ok[0].prefill &&
+        Object.fromEntries(
+          Object.entries(ok[0].prefill).map(([name, first]) => {
+            const ms = across((entry) => entry.prefill?.[name]?.ms?.median);
+            return [name, { ...first, ms: widen({ ...first.ms, median: ms.median }, ms.range) }];
+          })
+        ),
     });
   }
 
@@ -385,7 +453,7 @@ function main() {
       const delta =
         row.verdict === 'INCOMPARABLE' || row.verdict === 'WARM'
           ? ''
-          : `${row.delta >= 0 ? '+' : ''}${row.delta.toFixed(1)}%`;
+          : (row.deltaText ?? `${row.delta >= 0 ? '+' : ''}${row.delta.toFixed(1)}%`);
       console.log(
         `  ${pad(row.metric, 24)} ${padStart(row.before, 10)} -> ${padStart(row.after, 10)}` +
           `  ${padStart(delta, 8)}  ${row.verdict}`
@@ -435,9 +503,11 @@ function main() {
   console.log('PASS — no regressions past tolerance.');
 }
 
-try {
-  main();
-} catch (error) {
-  console.error(error.message);
-  process.exit(2);
+if (import.meta.main) {
+  try {
+    main();
+  } catch (error) {
+    console.error(error.message);
+    process.exit(2);
+  }
 }

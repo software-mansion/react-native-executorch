@@ -470,6 +470,14 @@ bilinearly
 versor
 versormt
 ngram
+startofcontext
+unklang
+torchaudio
+casefold
 Panayotov
 prelinked
 xcprivacy
+xattr
+xattrs
+bsdtar
+ustar

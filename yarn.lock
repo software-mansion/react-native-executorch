@@ -13011,7 +13011,7 @@ __metadata:
     react-native-worklets: "npm:0.13.0"
     test-renderer: "npm:^1.2.0"
     typescript: "npm:~5.9.2"
-    verbalis: "npm:^0.1.1"
+    verbalis: "npm:^0.2.1"
   peerDependencies:
     "@kesha-antonov/react-native-background-downloader": ">=4.4.0"
     react: "*"
@@ -15057,10 +15057,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"verbalis@npm:^0.1.1":
-  version: 0.1.1
-  resolution: "verbalis@npm:0.1.1"
-  checksum: 10/012f4789d08a0e3ea729db7f192f2e453e525f90bc278e780e1ca17baa82e9f47ab61c8ce7307d4742142fb218f1e57556229719164d9cb25c9631584b096922
+"verbalis@npm:^0.2.1":
+  version: 0.2.1
+  resolution: "verbalis@npm:0.2.1"
+  checksum: 10/8c1f46145cadc9491cf29626c757faee583b74c7f414a729158e86debbc1c65f65c398fc1350c7c0f0c2997c4038c91f1fd42f6cc22b0c80ae6eef97092654c3
   languageName: node
   linkType: hard
 

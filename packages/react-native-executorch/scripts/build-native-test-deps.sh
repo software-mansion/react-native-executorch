@@ -47,7 +47,7 @@ EXECUTORCH_REPO="https://github.com/pytorch/executorch.git"
 # Keep this commit in sync with the tokenizers submodule of the fork commit that
 # produced the current headers.tar.gz.
 TOKENIZERS_REPO="https://github.com/software-mansion-labs/pytorch-tokenizers.git"
-TOKENIZERS_COMMIT="91d21ad0a1499d498cbb7ad6209a7062550f3e40"
+TOKENIZERS_COMMIT="e954c8957731736ff83c661485eeb2a2c6db394a"
 
 cd "$(dirname "$0")/.."
 PACKAGE_DIR="$(pwd)"

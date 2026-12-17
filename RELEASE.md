@@ -83,7 +83,9 @@ a backend, OpenCV). Whoever changes the native build creates it:
 2. Stage the built libraries in `third-party/`, set `nativeLibsVersion` to the
    new version, and run `./scripts/package-release-artifacts.sh` from the
    package root.
-3. `gh release create v{LIBS_VERSION}-libs dist-artifacts/*`, not as a draft.
+3. `./scripts/publish-libs-release.sh`. A published release cannot be changed,
+   so it uploads a draft, checks the uploaded assets, and only then publishes.
+   Never publish with `gh release create` directly.
 4. Confirm a clean install of the package downloads every asset.
 5. Only then merge the `nativeLibsVersion` bump to `main`, and to the release
    branch **before** it is tagged.

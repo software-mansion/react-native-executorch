@@ -74,6 +74,19 @@ mkdir -p "$OUT"
 
 # ---- Helpers ----------------------------------------------------------------
 
+# Packs a directory's contents. COPYFILE_DISABLE stops the `._*` sidecars only:
+# macOS tar (bsdtar) still stores extended attributes such as
+# com.apple.provenance as LIBARCHIVE.xattr pax headers, which GNU tar reports
+# and extracts (#1513), so they are turned off here as well.
+#   pack <out_file> <src_dir>
+pack() {
+  if tar --version 2>/dev/null | grep -q bsdtar; then
+    tar --no-mac-metadata --no-xattrs -czf "$1" -C "$2" .
+  else
+    tar --no-xattrs -czf "$1" -C "$2" .
+  fi
+}
+
 package() {
   local name=$1
   local src_dir=$2
@@ -86,7 +99,7 @@ package() {
     exit 1
   fi
 
-  tar -czf "$out_file" -C "$src_dir" .
+  pack "$out_file" "$src_dir"
   shasum -a 256 "$out_file" | awk '{print $1}' > "$out_file.sha256"
   echo "    ✓ $(du -sh "$out_file" | cut -f1)"
 }
@@ -112,7 +125,7 @@ package_file() {
   mkdir -p "$tmp/$rel_path"
   cp "$src_file" "$tmp/$rel_path/"
 
-  tar -czf "$out_file" -C "$tmp" .
+  pack "$out_file" "$tmp"
   shasum -a 256 "$out_file" | awk '{print $1}' > "$out_file.sha256"
   echo "    ✓ $(du -sh "$out_file" | cut -f1)"
   rm -rf "$tmp"
@@ -144,7 +157,7 @@ package_merged() {
     cp -r "$src/." "$tmp/$rel_path/"
   done
 
-  tar -czf "$out_file" -C "$tmp" .
+  pack "$out_file" "$tmp"
   shasum -a 256 "$out_file" | awk '{print $1}' > "$out_file.sha256"
   echo "    ✓ $(du -sh "$out_file" | cut -f1)"
   rm -rf "$tmp"
@@ -188,7 +201,7 @@ _ca_tmp=$(mktemp -d)
 mkdir -p "$_ca_tmp/executorch/arm64-v8a"
 cp "$ANDROID_LIBS/executorch/arm64-v8a/libexecutorch.so" "$_ca_tmp/executorch/arm64-v8a/"
 cp "$ANDROID_LIBS/executorch.jar" "$_ca_tmp/executorch.jar"
-tar -czf "$OUT/core-android-arm64-v8a.tar.gz" -C "$_ca_tmp" .
+pack "$OUT/core-android-arm64-v8a.tar.gz" "$_ca_tmp"
 shasum -a 256 "$OUT/core-android-arm64-v8a.tar.gz" | awk '{print $1}' > "$OUT/core-android-arm64-v8a.tar.gz.sha256"
 echo "    ✓ $(du -sh "$OUT/core-android-arm64-v8a.tar.gz" | cut -f1)"
 rm -rf "$_ca_tmp"
@@ -237,7 +250,7 @@ echo "  → core-ios"
 _ci_tmp=$(mktemp -d)
 mkdir -p "$_ci_tmp/ExecutorchLib.xcframework"
 cp -r "$IOS_DIR/ExecutorchLib.xcframework/." "$_ci_tmp/ExecutorchLib.xcframework/"
-tar -czf "$OUT/core-ios.tar.gz" -C "$_ci_tmp" .
+pack "$OUT/core-ios.tar.gz" "$_ci_tmp"
 shasum -a 256 "$OUT/core-ios.tar.gz" | awk '{print $1}' > "$OUT/core-ios.tar.gz.sha256"
 echo "    ✓ $(du -sh "$OUT/core-ios.tar.gz" | cut -f1)"
 rm -rf "$_ci_tmp"
@@ -269,7 +282,7 @@ mkdir -p "$_mlx_tmp/MLXBackend.xcframework"
 cp -r "$IOS_DIR/MLXBackend.xcframework/." "$_mlx_tmp/MLXBackend.xcframework/"
 mkdir -p "$_mlx_tmp/libs/executorch"
 cp "$IOS_DIR/libs/executorch/mlx.metallib" "$_mlx_tmp/libs/executorch/"
-tar -czf "$OUT/mlx-ios.tar.gz" -C "$_mlx_tmp" .
+pack "$OUT/mlx-ios.tar.gz" "$_mlx_tmp"
 shasum -a 256 "$OUT/mlx-ios.tar.gz" | awk '{print $1}' > "$OUT/mlx-ios.tar.gz.sha256"
 echo "    ✓ $(du -sh "$OUT/mlx-ios.tar.gz" | cut -f1)"
 rm -rf "$_mlx_tmp"
@@ -277,14 +290,12 @@ rm -rf "$_mlx_tmp"
 # ---- Summary ----------------------------------------------------------------
 
 echo ""
+echo "Checking the archives:"
+node "$SCRIPT_DIR/check-release-artifacts.js" "$OUT"
+
+echo ""
 echo "Done. Artifacts written to dist-artifacts/:"
 ls -lh "$OUT"
 echo ""
-echo "Publish these to the $TAG assets release:"
-echo "  # first cut (pre-release while the native surface is still settling):"
-echo "  gh release create $TAG dist-artifacts/* --prerelease \\"
-echo "    --title '$TAG' --notes 'Native lib artifacts for react-native-executorch $LIBS_VERSION.' \\"
-echo "    --repo software-mansion/react-native-executorch"
-echo "  # when the surface is final, promote it to a full release:"
-echo "  gh release edit $TAG --prerelease=false --repo software-mansion/react-native-executorch"
-echo "  https://github.com/software-mansion/react-native-executorch/releases/tag/$TAG"
+echo "Publish them as the $TAG release (draft, checked, then published):"
+echo "  ./scripts/publish-libs-release.sh"

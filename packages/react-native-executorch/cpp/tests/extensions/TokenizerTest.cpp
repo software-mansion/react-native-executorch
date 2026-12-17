@@ -1,4 +1,6 @@
+#include <filesystem>
 #include <format>
+#include <fstream>
 #include <string>
 
 #include "support/JsiTestEnv.h"
@@ -99,6 +101,44 @@ TEST_F(TokenizerTest, TryDecodeWaitsForCompleteUtf8BeforeCrossingJsi) {
         return t.tryDecode(new Int32Array(0)) === '' &&
             t.tryDecode(t.encode(' hello world')) === ' hello world';
     )")));
+}
+
+// SentencePiece-style tokenizers write rare characters as <0xNN> byte tokens
+// and end their decoder with Strip, which used to throw "invalid character" on
+// a half-written character instead of letting tryDecode wait (#1693).
+TEST_F(TokenizerTest, TryDecodeWaitsOnByteFallbackTokens) {
+    const auto path = std::filesystem::path(::testing::TempDir()) / "byte_fallback_tokenizer.json";
+    std::ofstream(path) << R"json({
+        "version": "1.0", "truncation": null, "padding": null,
+        "added_tokens": [{"id": 0, "content": "<unk>", "single_word": false, "lstrip": false,
+                          "rstrip": false, "normalized": false, "special": true}],
+        "normalizer": {"type": "Sequence", "normalizers": [
+            {"type": "Prepend", "prepend": "▁"},
+            {"type": "Replace", "pattern": {"String": " "}, "content": "▁"}]},
+        "pre_tokenizer": null, "post_processor": null,
+        "decoder": {"type": "Sequence", "decoders": [
+            {"type": "Replace", "pattern": {"String": "▁"}, "content": " "},
+            {"type": "ByteFallback"}, {"type": "Fuse"},
+            {"type": "Strip", "content": " ", "start": 1, "stop": 0}]},
+        "model": {"type": "BPE", "dropout": null, "unk_token": "<unk>",
+                  "continuing_subword_prefix": null, "end_of_word_suffix": null,
+                  "fuse_unk": true, "byte_fallback": true, "ignore_merges": false,
+                  "vocab": {"<unk>": 0, "<0xE9>": 1, "<0x8F>": 2, "<0xA1>": 3, "▁": 4, "a": 5, "▁a": 6},
+                  "merges": ["▁ a"]}
+    })json";
+
+    EXPECT_TRUE(evalBool(std::format(R"(
+        const t = __rnexecutorch_jsi__.nlp.loadTokenizer('{}');
+        const word = t.tokenToId('▁a');
+        const bytes = ['<0xE9>', '<0x8F>', '<0xA1>'].map((p) => t.tokenToId(p));
+        for (let end = 1; end < bytes.length; end++) {{
+            if (t.tryDecode(Int32Array.from(bytes.slice(0, end))) !== undefined) return false;
+            if (t.tryDecode(Int32Array.from([word, ...bytes.slice(0, end)])) !== undefined) return false;
+        }}
+        return t.tryDecode(Int32Array.from(bytes)) === '鏡' &&
+            t.tryDecode(Int32Array.from([word, ...bytes])) === 'a鏡';
+    )",
+                                     path.string())));
 }
 
 TEST_F(TokenizerTest, TryDecodePreservesSpecialTokenOptions) {

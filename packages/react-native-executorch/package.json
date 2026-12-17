@@ -120,7 +120,7 @@
   },
   "dependencies": {
     "@huggingface/jinja": "^0.5.9",
-    "verbalis": "^0.1.1"
+    "verbalis": "^0.2.1"
   },
   "peerDependencies": {
     "@kesha-antonov/react-native-background-downloader": ">=4.4.0",
