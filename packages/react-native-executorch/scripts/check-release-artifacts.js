@@ -53,8 +53,9 @@ function parsePax(data) {
 }
 
 /**
- * Lists the problems in one gzipped tar: AppleDouble entries and extended
- * attribute pax keys. Reads it as a stream, so large archives stay out of memory.
+ * Lists the problems in one gzipped tar: AppleDouble entries, extended
+ * attribute pax keys, and an entry cut off at the end of the stream. Reads it
+ * as a stream, so large archives stay out of memory.
  * @param file Path of the `.tar.gz`.
  * @returns What it holds.
  */
@@ -133,7 +134,11 @@ function inspectArchive(file) {
       }
       pending = Buffer.from(pending.subarray(offset));
     });
-    gunzip.on('end', () => resolve({ entries, appleDouble, xattrs }));
+    gunzip.on('end', () => {
+      // A gzip stream can end cleanly inside a tar entry; tar then fails to extract it.
+      const truncated = !ended && (skip > 0 || collect !== null || pending.length > 0);
+      resolve({ entries, appleDouble, xattrs, truncated });
+    });
     gunzip.on('error', reject);
     fs.createReadStream(file).on('error', reject).pipe(gunzip);
   });
@@ -163,23 +168,24 @@ async function checkArtifacts(dir) {
   const problems = [];
   for (const name of archives) {
     const file = path.join(dir, name);
-    const { entries, appleDouble, xattrs } = await inspectArchive(file);
+    const { entries, appleDouble, xattrs, truncated } = await inspectArchive(file);
     const found = [];
     if (appleDouble.length)
       found.push(`${appleDouble.length} AppleDouble entries (${appleDouble[0]})`);
     if (xattrs.length) found.push(`${xattrs.length} xattr headers (${xattrs[0]})`);
+    const hint = found.length
+      ? '. Repack with COPYFILE_DISABLE=1 and bsdtar --no-mac-metadata --no-xattrs (scripts/package-release-artifacts.sh does).'
+      : '';
+    if (truncated) found.push('ends inside an entry (truncated)');
     if (entries === 0) found.push('no entries');
     const shaFile = `${file}.sha256`;
     if (fs.existsSync(shaFile)) {
-      const want = fs.readFileSync(shaFile, 'utf8').trim().split(/\s+/)[0];
+      // download-libs.js compares the whole trimmed file, so `hash  name` fails there.
+      const want = fs.readFileSync(shaFile, 'utf8').trim();
       const got = await sha256(file);
-      if (want !== got) found.push(`.sha256 says ${want}, archive is ${got}`);
+      if (want !== got) found.push(`.sha256 holds "${want}", archive is ${got}`);
     }
-    if (found.length) {
-      problems.push(
-        `${name}: ${found.join(', ')}. Repack with COPYFILE_DISABLE=1 and bsdtar --no-mac-metadata --no-xattrs (scripts/package-release-artifacts.sh does).`
-      );
-    }
+    if (found.length) problems.push(`${name}: ${found.join(', ')}${hint}`);
   }
   return problems;
 }
@@ -192,9 +198,20 @@ async function checkArtifacts(dir) {
 function missingAssets(dir) {
   const { ALL_BACKENDS, ALL_LIBS, getArtifacts } = require('./download-libs');
   const targets = ['ios', 'android-arm64-v8a', 'android-x86_64'];
-  const names = getArtifacts(targets, { backends: ALL_BACKENDS, libs: ALL_LIBS }).flatMap(
-    (artifact) => [path.basename(artifact.cacheFile), path.basename(artifact.cacheChecksumFile)]
-  );
+  // An install flag, not a property of the release: with it set,
+  // getArtifacts lists the headers alone.
+  const headersOnly = process.env.RNET_HEADERS_ONLY;
+  delete process.env.RNET_HEADERS_ONLY;
+  let artifacts;
+  try {
+    artifacts = getArtifacts(targets, { backends: ALL_BACKENDS, libs: ALL_LIBS });
+  } finally {
+    if (headersOnly !== undefined) process.env.RNET_HEADERS_ONLY = headersOnly;
+  }
+  const names = artifacts.flatMap((artifact) => [
+    path.basename(artifact.cacheFile),
+    path.basename(artifact.cacheChecksumFile),
+  ]);
   return [...new Set(names)]
     .filter((name) => !fs.existsSync(path.join(dir, name)))
     .map((name) => `${name}: missing`);

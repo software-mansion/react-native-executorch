@@ -38,7 +38,7 @@ function paxRecord(key: string, value: string): string {
   }
 }
 
-function archive(entries: Entry[]): Buffer {
+function tar(entries: Entry[]): Buffer {
   const blocks: Buffer[] = [];
   for (const { name, data = '', pax } of entries) {
     if (pax) {
@@ -52,7 +52,11 @@ function archive(entries: Entry[]): Buffer {
     const content = Buffer.from(data);
     blocks.push(header(name, content.length, '0'), padded(content));
   }
-  return gzipSync(Buffer.concat([...blocks, Buffer.alloc(1024)]));
+  return Buffer.concat([...blocks, Buffer.alloc(1024)]);
+}
+
+function archive(entries: Entry[]): Buffer {
+  return gzipSync(tar(entries));
 }
 
 let dir: string;
@@ -107,7 +111,25 @@ describe('checkArtifacts', () => {
   it('flags a checksum that does not match its archive', async () => {
     write('qnn-android-arm64-v8a.tar.gz', [{ name: './a.so', data: 'a' }], '0'.repeat(64));
     const [problem] = await checkArtifacts(dir);
-    expect(problem).toMatch(/\.sha256 says 0{64}, archive is [0-9a-f]{64}/);
+    expect(problem).toMatch(/\.sha256 holds "0{64}", archive is [0-9a-f]{64}/);
+  });
+
+  it('flags a checksum file with a filename, which the installer rejects', async () => {
+    write('core-ios.tar.gz', [{ name: './a.a', data: 'a' }]);
+    const bytes = archive([{ name: './a.a', data: 'a' }]);
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    writeFileSync(join(dir, 'core-ios.tar.gz.sha256'), `${hash}  core-ios.tar.gz\n`);
+    const [problem] = await checkArtifacts(dir);
+    expect(problem).toMatch(
+      /^core-ios\.tar\.gz: \.sha256 holds "[0-9a-f]{64} {2}core-ios\.tar\.gz"/
+    );
+  });
+
+  it('flags a valid gzip stream that ends inside a tar entry', async () => {
+    const whole = tar([{ name: './lib.so', data: 'x'.repeat(600) }]);
+    writeFileSync(join(dir, 'vulkan-ios.tar.gz'), gzipSync(whole.subarray(0, 512 + 300)));
+    const [problem] = await checkArtifacts(dir);
+    expect(problem).toMatch(/^vulkan-ios\.tar\.gz: ends inside an entry \(truncated\)$/);
   });
 
   it('fails on a directory without archives', async () => {
@@ -122,5 +144,15 @@ describe('checkArtifacts', () => {
     expect(missing).toContain('qnn-android-arm64-v8a.tar.gz: missing');
     expect(missing).not.toContain('qnn-android-x86_64.tar.gz: missing');
     expect(missing).toHaveLength(27);
+  });
+
+  it('lists every asset even when RNET_HEADERS_ONLY is set', () => {
+    process.env.RNET_HEADERS_ONLY = '1';
+    try {
+      expect(missingAssets(dir)).toHaveLength(28);
+      expect(process.env.RNET_HEADERS_ONLY).toBe('1');
+    } finally {
+      delete process.env.RNET_HEADERS_ONLY;
+    }
   });
 });
