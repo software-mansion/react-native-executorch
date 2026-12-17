@@ -470,6 +470,10 @@ bilinearly
 versor
 versormt
 ngram
+startofcontext
+unklang
+torchaudio
+casefold
 Panayotov
 prelinked
 xcprivacy

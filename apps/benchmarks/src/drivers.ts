@@ -16,6 +16,7 @@
 
 import {
   createClassifier,
+  createCohereTranscribeSpeechToText,
   createColbertEmbedder,
   createDepthEstimator,
   createFsmnVoiceActivityDetector,
@@ -395,8 +396,11 @@ const transcriptQuality = async (
   instance: any,
   { speech, speechQuiet, librispeech }: QualityInputs
 ) => {
-  const transcribe = (audio: Float32Array): Promise<string> =>
-    instance.transcribe(audio, { language: 'en' });
+  // Cohere Transcribe returns the text with its timed words.
+  const transcribe = async (audio: Float32Array): Promise<string> => {
+    const result = await instance.transcribe(audio, { language: 'en' });
+    return typeof result === 'string' ? result : result.text;
+  };
   const corpus: { id: string; text: string; reference: string }[] = [];
   for (const utterance of librispeech) {
     corpus.push({
@@ -433,6 +437,16 @@ const qwen3AsrSpeechToText: Driver = {
   run: (instance) => () => {
     'worklet';
     return instance.transcribeWorklet(WHISPER_WAVEFORM, { language: 'en' }).length;
+  },
+  quality: transcriptQuality,
+  note: speechToText.note,
+};
+
+const cohereTranscribeSpeechToText: Driver = {
+  create: createCohereTranscribeSpeechToText,
+  run: (instance) => () => {
+    'worklet';
+    return instance.transcribeWorklet(WHISPER_WAVEFORM, { language: 'en' }).text.length;
   },
   quality: transcriptQuality,
   note: speechToText.note,
@@ -946,13 +960,17 @@ const BY_TASK: Readonly<Record<string, Driver>> = {
 
 /**
  * Tasks whose models are driven by different factories, keyed by the first
- * segment of the model path: Kokoro and Supertonic (text-to-speech), Whisper
- * and Qwen3-ASR (speech-to-text), and Opus-MT, versorMT and the LLM translators
- * (translation), share a registry category but not an API.
+ * segment of the model path: Kokoro and Supertonic (text-to-speech), Whisper,
+ * Qwen3-ASR and Cohere Transcribe (speech-to-text), and Opus-MT, versorMT and
+ * the LLM translators (translation), share a registry category but not an API.
  */
 const BY_TASK_AND_MODEL: Readonly<Record<string, Readonly<Record<string, Driver>>>> = {
   textToSpeech: { SUPERTONIC: supertonicTts, KOKORO: kokoroTts, REVERB: reverbTts },
-  speechToText: { WHISPER: speechToText, QWEN3_ASR: qwen3AsrSpeechToText },
+  speechToText: {
+    WHISPER: speechToText,
+    QWEN3_ASR: qwen3AsrSpeechToText,
+    COHERE_TRANSCRIBE: cohereTranscribeSpeechToText,
+  },
   translation: {
     OPUS_MT_EN_DE: marianTranslation,
     OPUS_MT_DE_EN: marianTranslation,
