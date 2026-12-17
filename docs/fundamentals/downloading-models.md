@@ -6,7 +6,7 @@ A model config is one or more files — the `.pte` program, and often a tokenize
 
 A model source is either remote or local:
 
-* **Pre-exported models** live in our [HuggingFace collection](https://huggingface.co/software-mansion/collections) and are addressed through the [`models`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/variables/models) registry. Each entry bundles every file a pipeline needs behind one object. This registry is the single source of truth for the tuned, ready-to-run models.
+* **Pre-exported models** live in our [HuggingFace collection](https://huggingface.co/software-mansion/collections) and are addressed through the [`models`](https://docs.swmansion.com/react-native-executorch/docs/api-reference/variables/models) registry. Each entry bundles every file a pipeline needs behind one object. This registry is the single source of truth for the tuned, ready-to-run models. Each model keeps its upstream license; check the model card on its Hugging Face page before shipping.
 * **Your own models** use `http(s)` URLs or absolute local filesystem paths (see [Exporting Custom Models](https://docs.swmansion.com/react-native-executorch/docs/core-and-advanced/exporting-custom-models.md)).
 
 Local paths are always passed through untouched; only `http(s)` URLs are ever downloaded. Loaders require filesystem paths such as `/path/to/model.pte`; `file://` URIs are not supported. If a document picker returns a `file://` URI, convert it to an absolute filesystem path before passing it to a hook or pipeline factory. This applies to every file in the config, including tokenizer and tokenizer config files.
