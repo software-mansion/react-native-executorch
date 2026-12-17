@@ -32,7 +32,8 @@ A model source is either remote or local:
   are addressed through the
   [`models`](../06-api-reference/variables/models.md) registry. Each entry bundles
   every file a pipeline needs behind one object. This registry is the single source
-  of truth for the tuned, ready-to-run models.
+  of truth for the tuned, ready-to-run models. Each model keeps its upstream
+  license; check the model card on its Hugging Face page before shipping.
 - **Your own models** use `http(s)` URLs or absolute local filesystem paths (see
   [Exporting Custom Models](../03-core-and-advanced/07-exporting-custom-models.md)).
 
