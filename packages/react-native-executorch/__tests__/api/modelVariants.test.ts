@@ -350,6 +350,21 @@ describe('variant selection rules', () => {
     ).toBe('XNNPACK_8DA4W');
   });
 
+  it('selects D1 with MLX and Core ML only on devices with both backends', () => {
+    const d1 = (device: Parameters<typeof registryFor>[0]): Node =>
+      (registryFor(device).decisionMaking as Node).D1_OMNI_600M as Node;
+
+    expect(defaultKeyOf(d1({ os: 'ios' }))).toBe('MLX_COREML_INT8');
+    expect(defaultKeyOf(d1({ os: 'ios', backends: ['MLXBackend', 'XnnpackBackend'] }))).toBe(
+      'XNNPACK_8DA8W'
+    );
+    expect(defaultKeyOf(d1({ os: 'ios', backends: ['CoreMLBackend', 'XnnpackBackend'] }))).toBe(
+      'XNNPACK_8DA8W'
+    );
+    expect(defaultKeyOf(d1({ os: 'ios', isEmulator: true }))).toBe('XNNPACK_8DA8W');
+    expect(defaultKeyOf(d1({ os: 'android' }))).toBe('XNNPACK_8DA8W');
+  });
+
   it('selects Gemma vision backends based on the device and linked runtimes', () => {
     const gemma = (device: Parameters<typeof registryFor>[0]): Node =>
       (registryFor(device).gemmaEmbeddings as Node).EMBEDDINGGEMMA_2 as Node;
@@ -463,6 +478,7 @@ describe('feature map', () => {
     llm: 'llm',
     textEmbeddings: 'textEmbeddings',
     colbertEmbeddings: 'textEmbeddings',
+    decisionMaking: 'decisionMaking',
     gemmaEmbeddings: 'gemmaEmbeddings',
     privacyFilter: 'privacyFilter',
     translation: 'translation',

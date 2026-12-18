@@ -40,6 +40,10 @@ const TASKS = {
     doc: '02-extensions/natural-language/06-colbert-retrieval.md',
     bench: 'colbert-embeddings',
   },
+  decisionMaking: {
+    title: 'Decision Making',
+    doc: '02-extensions/natural-language/09-decision-making.md',
+  },
   gemmaEmbeddings: {
     title: 'Multimodal Embeddings',
     doc: '02-extensions/natural-language/08-gemma-embeddings.md',

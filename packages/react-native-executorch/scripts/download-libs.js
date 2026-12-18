@@ -45,7 +45,7 @@
  *   backends:  xnnpack, coreml (iOS), mlx (iOS), vulkan (Android), qnn (Android arm64)
  *   libs:      opencv, phonemis
  *   features:  llm, multimodalLLM, speechToText, textToSpeech, vad, privacyFilter, translation,
- *              textEmbeddings, imageEmbeddings, gemmaEmbeddings,
+ *              textEmbeddings, imageEmbeddings, gemmaEmbeddings, decisionMaking,
  *              classification, objectDetection, depthEstimation, semanticSegmentation, instanceSegmentation,
  *              ocr, verticalOCR, keypointDetection, styleTransfer, textToImage, segmentAnything,
  *              inpainting, tokenizer
@@ -161,6 +161,7 @@ const FEATURE_MAP = {
   // CLIP's vision encoder ships xnnpack, coreml and mlx, plus a vulkan Android
   // export.
   imageEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx', 'vulkan'], libs: ['opencv'] },
+  decisionMaking: { backends: ['xnnpack', 'coreml', 'mlx'], libs: ['opencv'] },
   // EmbeddingGemma uses OpenCV for image inputs. The MLX variants also need
   // Core ML or XNNPACK for the vision encoder.
   gemmaEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx'], libs: ['opencv'] },

@@ -8,14 +8,10 @@ import { models, useGemmaEmbedder } from 'react-native-executorch';
 import { Button } from '../../components/Button';
 import { ModelStatus } from '../../components/ModelStatus';
 import ScreenWrapper from '../../components/ScreenWrapper';
+import { AUDIO_SAMPLE_RATE, SAMPLE_AUDIO, SAMPLE_IMAGE } from '../../constants/media';
 import { commonStyles, theme } from '../../theme';
 import { skImageToBuffer } from '../../utils';
 
-const SAMPLE_IMAGE =
-  'https://huggingface.co/datasets/huggingface/documentation-images/resolve/38373b030ec8f7ed437e1bb829115c8e86990c8d/pipeline-cat-chonk.jpeg';
-const SAMPLE_AUDIO =
-  'https://huggingface.co/datasets/Xenova/transformers.js-docs/resolve/542437c29cc5273cfd29e25c77696f2b349badd7/jfk.wav';
-const AUDIO_SAMPLE_RATE = 16000;
 const MAX_AUDIO_SAMPLES = 179360;
 const QUERIES = [
   'A cat taking a nap',
