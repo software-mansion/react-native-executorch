@@ -143,6 +143,9 @@ const DETECTOR_PREPROCESSOR_OPTS = {
 };
 const RECOGNIZER_PREPROCESSOR_OPTS = {
   padValue: 128, // neutral gray
+  // PaddleOCR resizes crops to the recognizer height with linear interpolation.
+  // Cubic rings into narrow inter-word gaps and drops spaces (#1721).
+  interpolation: 'linear' as const,
   normalizeOpts: { alpha: 1 / 127.5, beta: -1.0 },
 };
 
@@ -536,6 +539,7 @@ export async function createPaddleOcr(
                 .through(rectifyQuad, tQuad, splitQuad, {
                   contentWidth: Math.min(recWMax, splitAspectW),
                   padValue: RECOGNIZER_PREPROCESSOR_OPTS.padValue,
+                  interpolation: RECOGNIZER_PREPROCESSOR_OPTS.interpolation,
                 })
                 .throughIf(colorCode !== null, cvtColor, tColor, colorCode!)
                 .through(toChannelsFirst, tChanFirst)

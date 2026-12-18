@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <format>
 
 #include "support/JsiTestEnv.h"
@@ -324,7 +325,7 @@ TEST_F(CvOpsTest, RectifyQuadWarpsAnAxisAlignedQuadUnchanged) {
         const src = fillU8(createTensor([2, 2, 1], 'uint8'), [10, 20, 30, 40]);
         const dst = createTensor([2, 2, 1], 'uint8');
         cv.rectifyQuad(src, dst, [0, 0, 2, 0, 2, 2, 0, 2],
-                       {{ contentWidth: 2, padValue: 0, align: 'left' }});
+                       {{ contentWidth: 2, padValue: 0, align: 'left', interpolation: 'cubic' }});
         return readU8(dst);
     )",
                                               kNs));
@@ -339,7 +340,7 @@ TEST_F(CvOpsTest, RectifyQuadPadsTheRestOfTheCanvas) {
         const src = fillU8(createTensor([1, 2, 1], 'uint8'), [10, 20]);
         const dst = createTensor([1, 4, 1], 'uint8');
         cv.rectifyQuad(src, dst, [0, 0, 2, 0, 2, 1, 0, 1],
-                       {{ contentWidth: 2, padValue: 7, align: 'left' }});
+                       {{ contentWidth: 2, padValue: 7, align: 'left', interpolation: 'cubic' }});
         return readU8(dst);
     )",
                                               kNs));
@@ -354,7 +355,7 @@ TEST_F(CvOpsTest, RectifyQuadCentresContentWhenAsked) {
         const src = fillU8(createTensor([1, 2, 1], 'uint8'), [10, 20]);
         const dst = createTensor([1, 4, 1], 'uint8');
         cv.rectifyQuad(src, dst, [0, 0, 2, 0, 2, 1, 0, 1],
-                       {{ contentWidth: 2, padValue: 7, align: 'center' }});
+                       {{ contentWidth: 2, padValue: 7, align: 'center', interpolation: 'cubic' }});
         return readU8(dst);
     )",
                                               kNs));
@@ -373,7 +374,7 @@ TEST_F(CvOpsTest, RectifyQuadClampsContentWidthToTheCanvas) {
         const src = fillU8(createTensor([1, 2, 1], 'uint8'), [10, 20]);
         const dst = createTensor([1, 2, 1], 'uint8');
         cv.rectifyQuad(src, dst, [0, 0, 2, 0, 2, 1, 0, 1],
-                       {{ contentWidth: 99, padValue: 0, align: 'left' }});
+                       {{ contentWidth: 99, padValue: 0, align: 'left', interpolation: 'cubic' }});
         return true;
     )",
                                      kNs)));
@@ -385,16 +386,58 @@ TEST_F(CvOpsTest, RectifyQuadReturnsTheDestinationTensor) {
         const src = fillU8(createTensor([2, 2, 1], 'uint8'), [1, 2, 3, 4]);
         const dst = createTensor([2, 2, 1], 'uint8');
         return cv.rectifyQuad(src, dst, [0, 0, 2, 0, 2, 2, 0, 2],
-                              {{ contentWidth: 2, padValue: 0, align: 'left' }}) === dst;
+                              {{ contentWidth: 2, padValue: 0, align: 'left', interpolation: 'cubic' }}) === dst;
     )",
                                      kNs)));
+}
+
+TEST_F(CvOpsTest, RectifyQuadUsesTheRequestedInterpolation) {
+    // Stretching a hard 0|100 edge 2x: nearest keeps only the two source values,
+    // linear blends at least one pixel between them.
+    const auto rectify = [&](const char *interp) {
+        return evalNumberArray(std::format(R"(
+            {}
+            const src = fillU8(createTensor([1, 2, 1], 'uint8'), [0, 100]);
+            const dst = createTensor([1, 4, 1], 'uint8');
+            cv.rectifyQuad(src, dst, [0, 0, 2, 0, 2, 1, 0, 1],
+                           {{ contentWidth: 4, padValue: 0, align: 'left', interpolation: '{}' }});
+            return readU8(dst);
+        )",
+                                           kNs, interp));
+    };
+    const auto isBlend = [](double v) { return v > 0 && v < 100; };
+    const auto nearest = rectify("nearest");
+    const auto linear = rectify("linear");
+    EXPECT_TRUE(std::none_of(nearest.begin(), nearest.end(), isBlend));
+    EXPECT_TRUE(std::any_of(linear.begin(), linear.end(), isBlend));
+}
+
+TEST_F(CvOpsTest, RectifyQuadRejectsAnUnknownInterpolation) {
+    EXPECT_THAT(evalThrowingMessage(std::format(R"(
+        {}
+        cv.rectifyQuad(createTensor([2, 2, 1], 'uint8'), createTensor([2, 2, 1], 'uint8'),
+                       [0, 0, 2, 0, 2, 2, 0, 2],
+                       {{ contentWidth: 2, padValue: 0, align: 'left', interpolation: 'bogus' }});
+    )",
+                                                kNs)),
+                ::testing::HasSubstr("unsupported interpolation 'bogus'"));
+}
+
+TEST_F(CvOpsTest, RectifyQuadRequiresAnInterpolation) {
+    EXPECT_THAT(evalThrowingMessage(std::format(R"(
+        {}
+        cv.rectifyQuad(createTensor([2, 2, 1], 'uint8'), createTensor([2, 2, 1], 'uint8'),
+                       [0, 0, 2, 0, 2, 2, 0, 2], {{ contentWidth: 2, padValue: 0, align: 'left' }});
+    )",
+                                                kNs)),
+                ::testing::HasSubstr("option 'interpolation' is required"));
 }
 
 TEST_F(CvOpsTest, RectifyQuadRejectsAQuadOfTheWrongLength) {
     EXPECT_TRUE(isCodedError(evalThrowing(std::format(R"(
         {}
         cv.rectifyQuad(createTensor([2, 2, 1], 'uint8'), createTensor([2, 2, 1], 'uint8'),
-                       [0, 0, 2, 0, 2, 2], {{ contentWidth: 2, padValue: 0, align: 'left' }});
+                       [0, 0, 2, 0, 2, 2], {{ contentWidth: 2, padValue: 0, align: 'left', interpolation: 'cubic' }});
     )",
                                                       kNs)),
                              "INVALID_ARGUMENT", "quad must have exactly 8 numbers"));
@@ -404,7 +447,7 @@ TEST_F(CvOpsTest, RectifyQuadRejectsAChannelMismatch) {
     EXPECT_TRUE(isCodedError(evalThrowing(std::format(R"(
         {}
         cv.rectifyQuad(createTensor([2, 2, 3], 'uint8'), createTensor([2, 2, 1], 'uint8'),
-                       [0, 0, 2, 0, 2, 2, 0, 2], {{ contentWidth: 2, padValue: 0, align: 'left' }});
+                       [0, 0, 2, 0, 2, 2, 0, 2], {{ contentWidth: 2, padValue: 0, align: 'left', interpolation: 'cubic' }});
     )",
                                                       kNs)),
                              "INVALID_ARGUMENT", "rectifyQuad: dst"));

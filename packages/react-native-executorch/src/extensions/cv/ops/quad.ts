@@ -8,7 +8,7 @@ import type { Tensor } from '../../../core/tensor';
 import { RnExecuTorchError } from '../../../core/error';
 import { distance, scalePoint, type Point } from './point';
 import type { BoundingBox, BoxFormat } from './box';
-import type { ResizeMode } from './image';
+import type { InterpolationMethod, ResizeMode } from './image';
 
 /**
  * A quadrilateral in pixel space: exactly four corners, in no guaranteed order.
@@ -153,6 +153,8 @@ export type RectifyQuadOptions = {
   readonly align?: 'left' | 'center';
   /** Value the canvas is filled with outside the content. Default `0`. */
   readonly padValue?: number;
+  /** Interpolation used by the perspective warp. Default `'cubic'`. */
+  readonly interpolation?: InterpolationMethod;
 };
 
 /**
@@ -184,5 +186,6 @@ export function rectifyQuad(
     contentWidth: options.contentWidth,
     align: options.align ?? 'left',
     padValue: options.padValue ?? 0,
+    interpolation: options.interpolation ?? 'cubic',
   });
 }
