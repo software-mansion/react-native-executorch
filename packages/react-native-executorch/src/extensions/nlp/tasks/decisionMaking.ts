@@ -22,19 +22,19 @@ export type DecisionResult = {
   readonly probabilities: Readonly<Record<string, number>>;
 };
 
-export type DecisionTask = {
+export type DecisionMaker = {
   readonly dispose: () => void;
   readonly decide: (input: DecisionInput) => Promise<DecisionResult>;
   readonly decideWorklet: (input: DecisionInput) => DecisionResult;
 };
 
-export async function createDecisionTask(
+export async function createDecisionMaker(
   _config: DecisionModel,
   _runtime?: WorkletRuntime
-): Promise<DecisionTask> {
+): Promise<DecisionMaker> {
   // TODO(#1563): Verify d1 prompt formatting and choice scoring against the text export.
   throw RnExecuTorchError(
     'LOAD_FAILED',
-    'createDecisionTask: Decision inference is not implemented.'
+    'createDecisionMaker: Decision inference is not implemented.'
   );
 }

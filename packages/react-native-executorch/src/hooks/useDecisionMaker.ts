@@ -1,10 +1,10 @@
 import { useModel } from './useModel';
 import { useResourceDownload, type ResourceOptions } from './useResourceDownload';
-import { createDecisionTask, type DecisionModel } from '../extensions/nlp/tasks/decision';
+import { createDecisionMaker, type DecisionModel } from '../extensions/nlp/tasks/decisionMaking';
 
-export function useDecisionTask(config: DecisionModel, options?: ResourceOptions) {
+export function useDecisionMaker(config: DecisionModel, options?: ResourceOptions) {
   const { resource, downloadProgress, downloadError } = useResourceDownload(config, options);
-  const { model, error } = useModel(createDecisionTask, resource);
+  const { model, error } = useModel(createDecisionMaker, resource);
 
   return {
     isReady: !!model,
