@@ -28,21 +28,16 @@ export type D1DecisionModel = {
  * @category NLP / Types
  */
 export type DecisionInput = {
-  /** Text to evaluate. */
   readonly state: string;
-
-  /** The question to answer about the state. */
   readonly instructions: string;
 } & (
   | {
       readonly type: 'choice';
-      /** At least two labels. Use an empty description for a self-explanatory label. */
       readonly choices: Readonly<Record<string, string>>;
     }
   | { readonly type: 'boolean' }
   | {
       readonly type: 'score';
-      /** Two to ten level descriptions, ordered from lowest to highest. */
       readonly levels: readonly string[];
     }
 );
@@ -54,23 +49,18 @@ export type DecisionInput = {
 export type DecisionResult =
   | {
       readonly type: 'choice';
-      /** Label with the highest probability. */
       readonly label: string;
-      /** Probability assigned to the winning label. */
       readonly confidence: number;
       readonly probabilities: Readonly<Record<string, number>>;
     }
   | {
       readonly type: 'boolean';
       readonly value: boolean;
-      /** Probability of true, even when the predicted value is false. */
       readonly probability: number;
     }
   | {
       readonly type: 'score';
-      /** Expected zero-based level index, which can be fractional. */
       readonly score: number;
-      /** Probabilities in the same order as the supplied levels. */
       readonly probabilities: readonly number[];
     };
 
