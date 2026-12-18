@@ -180,7 +180,6 @@ function decode(
     if (!Number.isFinite(logits[i])) {
       throw RnExecuTorchError('EXECUTION_FAILED', 'decide: Non-finite choice logit.');
     }
-
     if (logits[i]! > logits[best]!) {
       best = i;
     }
@@ -201,14 +200,12 @@ function decode(
         value: best === 1,
         probability: probabilities[1]!,
       };
-
     case 'score':
       return {
         type,
         score: probabilities.reduce((total, p, i) => total + i * p, 0),
         probabilities,
       };
-
     case 'choice':
       return {
         type,
