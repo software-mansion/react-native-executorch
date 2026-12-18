@@ -22,8 +22,9 @@ export type DecisionModel = D1DecisionModel;
  * @category Hooks
  * @param config The decision model configuration. See {@link DecisionModel}.
  * @param options Load and caching options. See {@link ResourceOptions}.
- * @returns The same object as {@link DecisionMaker} (without `dispose`),
- * combined with loading state and download progress.
+ * @returns Loading state, download progress, resolved resources and the
+ * inference methods of {@link DecisionMaker}. Both methods are `undefined`
+ * until the model is ready.
  * @see {@link DecisionMaker}
  */
 export function useDecisionMaker(config: DecisionModel, options?: ResourceOptions) {

@@ -78,7 +78,13 @@ export type D1DecisionModel = {
 };
 
 /**
- * One question over text, an image, or audio. A media input may include text context.
+ * A question in `instructions` and the input to evaluate. Provide text in
+ * `state`, or supply one image or audio clip with optional text context.
+ *
+ * - `choice` maps labels to descriptions in `choices` (2–32 for D1 Omni 600M).
+ * - `boolean` asks a yes-or-no question.
+ * - `score` takes 2–10 `levels` ordered from lowest to highest.
+ *
  * Images are resized to 256 × 256 RGB. Audio is mono 16 kHz PCM in [-1, 1],
  * up to 30 seconds. Clips shorter than half a second are padded with silence.
  * D1 truncates long instructions and option descriptions before fitting
@@ -99,7 +105,12 @@ export type DecisionInput = {
   );
 
 /**
- * The result matches the question type passed to the decision maker.
+ * The answer to a {@link DecisionInput}, narrowed by the question type.
+ *
+ * - `choice` returns the winning label, its confidence and each label's probability.
+ * - `boolean` returns the predicted value and the probability of `true`.
+ * - `score` returns the probability-weighted average of the zero-based level
+ *   indices and the probabilities in the original level order.
  * @category NLP / Types
  */
 export type DecisionResult =
@@ -123,17 +134,36 @@ export type DecisionResult =
 type ResultFor<T extends DecisionInput> = Extract<DecisionResult, { type: T['type'] }>;
 
 /**
- * Scores one question per forward pass, without generating text.
+ * Decision-making task runner.
  * @category NLP / Types
  */
 export type DecisionMaker = {
-  /** Releases the model, tokenizer and reusable tensors. */
+  /**
+   * Releases all allocated native resources.
+   */
   readonly dispose: () => void;
 
-  /** Runs the question on the worklet runtime. */
+  /**
+   * Asynchronously scores the possible answers to one question.
+   * @typeParam T The input type that determines the shape of the result.
+   * @param input The question and the text, image or audio to evaluate.
+   * See {@link DecisionInput}.
+   * @returns A promise resolving to the {@link DecisionResult} matching
+   * the question type.
+   * @throws {RnExecuTorchError} With code `INVALID_ARGUMENT` if the input is
+   * invalid or the question exceeds the model context, `EXECUTION_FAILED`
+   * if inference fails or produces non-finite logits, `RESOURCE_BUSY` if a
+   * resource is in use, or `RESOURCE_DISPOSED` if disposed.
+   */
   readonly decide: <T extends DecisionInput>(input: T) => Promise<ResultFor<T>>;
 
-  /** Synchronously runs the same question on the calling runtime. */
+  /**
+   * Synchronous version of {@link DecisionMaker.decide} to be executed
+   * directly on the caller or worklet thread.
+   * @typeParam T The input type that determines the shape of the result.
+   * @param input The question and the text, image or audio to evaluate.
+   * @returns The {@link DecisionResult} matching the question type.
+   */
   readonly decideWorklet: <T extends DecisionInput>(input: T) => ResultFor<T>;
 };
 
@@ -217,11 +247,18 @@ function decode(
 }
 
 /**
- * Loads a multimodal LiquidAI d1-omni-600M decision maker.
- * @category NLP / Functions
- * @param config Model and tokenizer sources.
- * @param runtime Optional worklet runtime for asynchronous calls.
- * @returns A decision maker to dispose after use.
+ * Creates a decision maker for Liquid AI D1 Omni 600M.
+ *
+ * Loads the model and tokenizer, validates the vision, audio and decision
+ * methods, and allocates reusable tensors for inference.
+ * @category NLP / Tasks
+ * @param config The local model and tokenizer sources. See {@link D1DecisionModel}.
+ * @param runtime Optional worklet runtime for loading and asynchronous inference.
+ * @returns A promise resolving to a {@link DecisionMaker}. Call `dispose`
+ * when the runner is no longer needed.
+ * @throws {RnExecuTorchError} With code `LOAD_FAILED` if the model or tokenizer
+ * fails to load, `SCHEMA_MISMATCH` if the program lacks the required method
+ * signatures, or `EXECUTION_FAILED` if a required token cannot be resolved.
  */
 export async function createD1DecisionMaker(
   config: D1DecisionModel,

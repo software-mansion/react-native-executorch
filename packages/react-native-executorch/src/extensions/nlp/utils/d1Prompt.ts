@@ -120,7 +120,7 @@ function renderOptions(input: DecisionInput) {
  * Packs one D1 question and records the absolute position of each option marker.
  * Instructions and descriptions have separate budgets. The remaining context
  * holds the start of the state, so truncation cannot drop an option.
- * @param input Text state and question to evaluate.
+ * @param input The question, answer options and optional text context.
  * @param tokenizer D1 tokenizer.
  * @param tokens Delimiters resolved by {@link d1Tokens}.
  * @param maxLength Maximum sequence length accepted by the program.
