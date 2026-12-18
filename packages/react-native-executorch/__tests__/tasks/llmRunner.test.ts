@@ -153,9 +153,12 @@ function registerModelWithSchema(
   });
 }
 
+// The Gemma runner requires its thought-channel markers, ids 5 and 6.
+const CHANNEL_MARKERS = ['<|channel>', '<channel|>'];
+
 beforeEach(() => {
   fakeJsi.registerTokenizer(TOKENIZER_PATH, {
-    tokens: ['<pad>', '<eos>', 'hello', 'world', 'vision'],
+    tokens: ['<pad>', '<eos>', 'hello', 'world', 'vision', ...CHANNEL_MARKERS],
     open: true,
   });
 });
@@ -167,8 +170,13 @@ describe.each([
 ] as const)('%s runner — streaming UTF-8', (_name, schema, modalities) => {
   function registerBytes(pieces: readonly (readonly number[])[]) {
     fakeJsi.registerTokenizer(TOKENIZER_PATH, {
-      tokens: ['prompt', '<eos>', ...pieces.map((_, i) => `piece${i}`)],
-      tokenBytes: [[112], [...Buffer.from('<eos>')], ...pieces],
+      tokens: ['prompt', '<eos>', ...pieces.map((_, i) => `piece${i}`), ...CHANNEL_MARKERS],
+      tokenBytes: [
+        [112],
+        [...Buffer.from('<eos>')],
+        ...pieces,
+        ...CHANNEL_MARKERS.map((m) => [...Buffer.from(m)]),
+      ],
       specialIds: [1],
     });
     registerModelWithSchema(schema, { tokenIds: pieces.map((_, i) => i + 2) });
@@ -859,14 +867,10 @@ describe('createLLMGemmaRunner — execution & multimodal prefill', () => {
 });
 
 describe('createLLMGemmaRunner — thought channel', () => {
-  // '<|channel>' = 5, '<channel|>' = 6; the scripted model emits 'hello <channel|>'.
+  // The scripted model emits 'hello <channel|>'.
   const generateText = async (
     config: Parameters<ReturnType<typeof createLLMGemmaRunner>['generate']>[1]
   ) => {
-    fakeJsi.registerTokenizer(TOKENIZER_PATH, {
-      tokens: ['<pad>', '<eos>', 'hello', 'world', 'vision', '<|channel>', '<channel|>'],
-      open: true,
-    });
     registerModelWithSchema(GEMMA_SPEC, { tokenIds: [2, 6, 1] });
     const model = await loadModel(MODEL_PATH);
     const tokenizer = await loadTokenizer(TOKENIZER_PATH);

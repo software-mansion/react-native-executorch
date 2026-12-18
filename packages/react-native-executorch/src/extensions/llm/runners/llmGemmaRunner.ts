@@ -121,14 +121,8 @@ export function createLLMGemmaRunner(
 
   // Gemma 4 wraps reasoning in `<|channel>`...`<channel|>`. With thinking off it
   // still emits a stray marker now and then, so both are banned unless enabled.
-  const thoughtChannelIds = Int32Array.from(
-    ['<|channel>', '<channel|>'].flatMap((token) => {
-      try {
-        return [tokenizer.tokenToId(token)];
-      } catch {
-        return [];
-      }
-    })
+  const thoughtChannelIds = Int32Array.from(['<|channel>', '<channel|>'], (token) =>
+    tokenizer.tokenToId(token)
   );
 
   if (maxContextLen < maxSeqLen || !Number.isInteger(maxContextLen)) {
@@ -484,7 +478,7 @@ export function createLLMGemmaRunner(
 
     const userConstraints = config?.constraints;
     const constraints: SamplingConstraintsCallback | undefined =
-      config?.enableThinking === true || thoughtChannelIds.length === 0
+      config?.enableThinking === true
         ? userConstraints
         : (ctx) => {
             const userResult = userConstraints?.(ctx);
