@@ -1,5 +1,5 @@
 import { constraint, f32, i64, method, RangeDim, ui8 } from '../../src/core/schema';
-import { createDecisionMaker } from '../../src/extensions/nlp/tasks/decisionMaking';
+import { createD1DecisionMaker } from '../../src/extensions/nlp/tasks/d1DecisionMaking';
 
 import { fakeJsi } from '../support/fakeJsi';
 import type { FakeTensor } from '../support/fakeTensor';
@@ -59,10 +59,10 @@ function register(logits: number[], capacity = 4) {
   return calls;
 }
 
-describe('createDecisionMaker', () => {
+describe('createD1DecisionMaker', () => {
   it('scores the marked choices in insertion order and ignores inactive logits', async () => {
     const calls = register([1000, 1002, 9000, 9000]);
-    const task = tracked(await createDecisionMaker(config));
+    const task = tracked(await createD1DecisionMaker(config));
 
     const result = await task.decide({
       ...question,
@@ -99,7 +99,7 @@ describe('createDecisionMaker', () => {
     [11, 1.372515082359314],
   ] as const)('calibrates %i active choices', async (count, temperature) => {
     register([1], 32);
-    const task = tracked(await createDecisionMaker(config));
+    const task = tracked(await createD1DecisionMaker(config));
 
     const labels = Array.from({ length: count }, (_, i) => ['label' + i, '']);
     const choices = Object.fromEntries(labels);
@@ -112,7 +112,7 @@ describe('createDecisionMaker', () => {
 
   it('escapes special tokens and truncates the state before dropping a marker', async () => {
     const calls = register([0, 1]);
-    const task = tracked(await createDecisionMaker(config));
+    const task = tracked(await createD1DecisionMaker(config));
 
     const result = task.decideWorklet({
       ...question,
@@ -133,7 +133,7 @@ describe('createDecisionMaker', () => {
 
   it('returns the expected level and clears unused markers on the next call', async () => {
     const calls = register([0, 0, 0, 0]);
-    const task = tracked(await createDecisionMaker(config));
+    const task = tracked(await createD1DecisionMaker(config));
 
     const result = await task.decide({
       ...question,
@@ -153,7 +153,7 @@ describe('createDecisionMaker', () => {
 
   it('rejects invalid counts before execution', async () => {
     const calls = register([]);
-    const task = tracked(await createDecisionMaker(config));
+    const task = tracked(await createD1DecisionMaker(config));
 
     await expect(
       task.decide({ ...question, type: 'choice', choices: { A: '' } })
@@ -168,7 +168,7 @@ describe('createDecisionMaker', () => {
 
   it('releases per-call tensors if decoding fails', async () => {
     register([NaN, 0]);
-    const task = tracked(await createDecisionMaker(config));
+    const task = tracked(await createD1DecisionMaker(config));
 
     await expect(task.decide({ ...question, type: 'boolean' })).rejects.toMatchObject({
       code: 'EXECUTION_FAILED',
@@ -179,7 +179,7 @@ describe('createDecisionMaker', () => {
     register([]);
     fakeJsi.registerTokenizer(config.tokenizerPath, { tokens: ['<pad>'] });
 
-    await expect(createDecisionMaker(config)).rejects.toThrow();
+    await expect(createD1DecisionMaker(config)).rejects.toThrow();
   });
 
   it('rejects an incompatible model at construction', async () => {
@@ -187,6 +187,6 @@ describe('createDecisionMaker', () => {
       schema: exported(method('forward', [i64(1, 32)], [f32(1, 4)])),
     });
 
-    await expect(createDecisionMaker(config)).rejects.toMatchObject({ code: 'SCHEMA_MISMATCH' });
+    await expect(createD1DecisionMaker(config)).rejects.toMatchObject({ code: 'SCHEMA_MISMATCH' });
   });
 });

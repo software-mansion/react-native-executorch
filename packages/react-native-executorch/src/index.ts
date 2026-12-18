@@ -92,7 +92,7 @@ export * from './extensions/llm/tasks/llmChatSession';
 export * from './extensions/llm/tasks/llmTranslation';
 export * from './extensions/nlp/tasks/tokenization';
 export * from './extensions/nlp/tasks/textEmbedding';
-export * from './extensions/nlp/tasks/decisionMaking';
+export * from './extensions/nlp/tasks/d1DecisionMaking';
 export * from './extensions/nlp/tasks/colbertEmbedding';
 export * from './extensions/nlp/tasks/gemmaEmbedding';
 export * from './extensions/nlp/tasks/privacyFilter';

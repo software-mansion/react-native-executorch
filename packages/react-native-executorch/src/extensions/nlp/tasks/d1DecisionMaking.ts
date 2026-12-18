@@ -14,7 +14,7 @@ import { d1Tokens, prepareDecision } from '../utils/d1Prompt';
  * Text-only D1 program and matching tokenizer.
  * @category NLP / Types
  */
-export type DecisionModel = {
+export type D1DecisionModel = {
   /** ExecuTorch program containing the text encoder and decision head. */
   readonly modelPath: ModelSource;
 
@@ -154,8 +154,8 @@ function decode(
  * @param runtime Optional worklet runtime for asynchronous calls.
  * @returns A decision maker to dispose after use.
  */
-export async function createDecisionMaker(
-  config: DecisionModel,
+export async function createD1DecisionMaker(
+  config: D1DecisionModel,
   runtime?: WorkletRuntime
 ): Promise<DecisionMaker> {
   const scope = createResourceScope();

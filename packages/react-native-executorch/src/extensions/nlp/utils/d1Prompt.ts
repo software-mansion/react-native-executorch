@@ -1,6 +1,6 @@
 import { RnExecuTorchError } from '../../../core/error';
 import type { Tokenizer } from '../tokenizer';
-import type { DecisionInput } from '../tasks/decisionMaking';
+import type { DecisionInput } from '../tasks/d1DecisionMaking';
 
 // LiquidAI/d1-omni-600M config.json (02b55d7). Columns correspond to the
 // option counts in prompt.py: 2, 3–5, 6–10 and 11+. A boolean has two options.

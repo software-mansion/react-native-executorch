@@ -155,7 +155,7 @@ exports[`public API surface matches the recorded export list 1`] = `
   "WHISPER_SAMPLE_RATE_HZ",
   "createClassifier",
   "createColbertEmbedder",
-  "createDecisionMaker",
+  "createD1DecisionMaker",
   "createDepthEstimator",
   "createFsmnVoiceActivityDetector",
   "createGemmaEmbedder",
