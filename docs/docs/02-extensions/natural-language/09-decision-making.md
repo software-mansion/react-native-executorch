@@ -13,14 +13,14 @@ A decision model answers a question using the options you give it. For example, 
 
 ## Quick Start
 
-The [`useDecisionMaker`](../../06-api-reference/functions/useDecisionMaker.md) hook loads the model and tokenizer, tracks download progress for remote files and releases both assets on unmount. Pass the paths or URLs of the two files from the same [D1 export](#available-models).
+The [`useDecisionMaker`](../../06-api-reference/functions/useDecisionMaker.md) hook downloads the [model and tokenizer](#available-models), loads them and releases both assets on unmount. The `DEFAULT` preset selects a program for the current device.
 
 ```tsx
 import { Button, Text } from 'react-native';
-import { useDecisionMaker, type DecisionModel } from 'react-native-executorch';
+import { models, useDecisionMaker } from 'react-native-executorch';
 
-function CommandRouter({ config }: { config: DecisionModel }) {
-  const decisionMaker = useDecisionMaker(config);
+function CommandRouter() {
+  const decisionMaker = useDecisionMaker(models.decisionMaking.D1_OMNI_600M.DEFAULT);
 
   if (decisionMaker.error) {
     return <Text>{decisionMaker.error.message}</Text>;
@@ -104,9 +104,10 @@ The program fits 887 tokens. An image takes 64 positions and audio takes about o
 Outside React, call [`createD1DecisionMaker`](../../06-api-reference/functions/createD1DecisionMaker.md) with local paths. Reuse the instance across questions and call `dispose()` when you finish.
 
 ```typescript
-import { createD1DecisionMaker } from 'react-native-executorch';
+import { createD1DecisionMaker, download, models } from 'react-native-executorch';
 
-const decisionMaker = await createD1DecisionMaker({ modelPath, tokenizerPath });
+const config = await download(models.decisionMaking.D1_OMNI_600M.DEFAULT);
+const decisionMaker = await createD1DecisionMaker(config);
 
 try {
   const result = await decisionMaker.decide({
@@ -137,14 +138,14 @@ console.log(result.value);
 
 ## Available Models
 
-Use the [D1 Omni 600M export recipe](https://github.com/software-mansion-labs/executorch-export-recipes/pull/37) to produce a multimodal `.pte` file and its matching `tokenizer.json`. Set `modelPath` and `tokenizerPath` to those files. If you select native features individually, enable `decisionMaking`.
+[LiquidAI D1 Omni 600M](https://huggingface.co/software-mansion/d1-omni-600M-ExecuTorch) is available under `models.decisionMaking.D1_OMNI_600M`. Enable `decisionMaking` if you select native features individually.
 
-| Platform         | Recommended program                    | Required backends                                      |
-| ---------------- | -------------------------------------- | ------------------------------------------------------ |
-| Android or iOS   | `d1_omni_multimodal_xnnpack_8da8w.pte` | XNNPACK                                                |
-| iOS with Core ML | `d1_omni_multimodal_coreml_8da8w.pte`  | Core ML for images and XNNPACK for decisions and audio |
+| Preset            | Platform                                        | Backends                                                    |
+| ----------------- | ----------------------------------------------- | ----------------------------------------------------------- |
+| `MLX_COREML_INT8` | Physical iPhone or iPad running iOS 18 or newer | MLX for decisions, Core ML for images and XNNPACK for audio |
+| `XNNPACK_8DA8W`   | Android and iOS                                 | XNNPACK for all inputs                                      |
 
-Both programs include the vision and audio encoders. D1 checks for both when loading, even for text-only use.
+`DEFAULT` selects `MLX_COREML_INT8` on physical iOS devices with MLX and Core ML linked. Android, iOS simulators and builds missing either Apple backend use `XNNPACK_8DA8W`. Both programs include the vision and audio encoders.
 
 ## API Reference
 
@@ -160,6 +161,10 @@ Both programs include the vision and audio encoders. D1 checks for both when loa
 - [`DecisionMaker`](../../06-api-reference/type-aliases/DecisionMaker.md) — Asynchronous and synchronous methods and resource cleanup.
 - [`DecisionInput`](../../06-api-reference/type-aliases/DecisionInput.md) — Supported inputs and question types.
 - [`DecisionResult`](../../06-api-reference/type-aliases/DecisionResult.md) — Return fields for each question type.
+
+### Model Presets
+
+- [`models.decisionMaking`](../../06-api-reference/variables/models.md#decisionmaking) — D1 Omni programs and matching tokenizers.
 
 :::info Source Code
 

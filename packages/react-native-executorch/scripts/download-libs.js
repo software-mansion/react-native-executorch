@@ -161,7 +161,7 @@ const FEATURE_MAP = {
   // CLIP's vision encoder ships xnnpack, coreml and mlx, plus a vulkan Android
   // export.
   imageEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx', 'vulkan'], libs: ['opencv'] },
-  decisionMaking: { backends: ['xnnpack'], libs: ['opencv'] },
+  decisionMaking: { backends: ['xnnpack', 'coreml', 'mlx'], libs: ['opencv'] },
   // EmbeddingGemma uses OpenCV for image inputs. The MLX variants also need
   // Core ML or XNNPACK for the vision encoder.
   gemmaEmbeddings: { backends: ['xnnpack', 'coreml', 'mlx'], libs: ['opencv'] },

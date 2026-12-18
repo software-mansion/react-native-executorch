@@ -105,7 +105,7 @@ Specifying a task under `features` is shorthand: it automatically expands to the
 | `translation`          | xnnpack, mlx                 | —                   |
 | `textEmbeddings`       | xnnpack, coreml, mlx, vulkan | —                   |
 | `imageEmbeddings`      | xnnpack, coreml, mlx, vulkan | opencv              |
-| `decisionMaking`       | xnnpack                      | opencv              |
+| `decisionMaking`       | xnnpack, coreml, mlx         | opencv              |
 | `gemmaEmbeddings`      | xnnpack, coreml, mlx         | opencv              |
 | `classification`       | xnnpack, coreml              | opencv              |
 | `depthEstimation`      | xnnpack, coreml, vulkan      | opencv              |
