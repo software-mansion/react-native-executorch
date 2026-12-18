@@ -4,6 +4,7 @@ exports[`public API surface exports one hook per user-facing task 1`] = `
 [
   "useClassifier",
   "useColbertEmbedder",
+  "useDecisionMaker",
   "useDepthEstimator",
   "useGemmaEmbedder",
   "useImageEmbedder",
@@ -154,6 +155,7 @@ exports[`public API surface matches the recorded export list 1`] = `
   "WHISPER_SAMPLE_RATE_HZ",
   "createClassifier",
   "createColbertEmbedder",
+  "createDecisionMaker",
   "createDepthEstimator",
   "createFsmnVoiceActivityDetector",
   "createGemmaEmbedder",
@@ -199,6 +201,7 @@ exports[`public API surface matches the recorded export list 1`] = `
   "tensor",
   "useClassifier",
   "useColbertEmbedder",
+  "useDecisionMaker",
   "useDepthEstimator",
   "useGemmaEmbedder",
   "useImageEmbedder",
