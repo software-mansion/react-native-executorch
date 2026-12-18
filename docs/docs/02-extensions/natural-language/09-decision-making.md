@@ -20,17 +20,17 @@ you plan to ask text questions. Each request runs only the encoder it needs.
 import { createD1DecisionMaker, type D1DecisionModel, type cv } from 'react-native-executorch';
 
 export async function inspectPhoto(config: D1DecisionModel, image: cv.ImageBuffer) {
-  const task = await createD1DecisionMaker(config);
+  const decisionMaker = await createD1DecisionMaker(config);
 
   try {
-    return await task.decide({
+    return await decisionMaker.decide({
       image,
       type: 'choice',
       instructions: 'Which room is pictured?',
       choices: { kitchen: '', bedroom: '', other: 'Any other room' },
     });
   } finally {
-    task.dispose();
+    decisionMaker.dispose();
   }
 }
 ```
