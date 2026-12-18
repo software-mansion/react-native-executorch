@@ -7,12 +7,16 @@ import type { DecisionInput } from '../tasks/d1DecisionMaking';
 const OPTION_LIMITS = [2, 5, 10, Infinity] as const;
 
 const TEMPERATURES = {
+  boolean: [1.6663223505020142],
   choice: [1.7465145587921143, 1.3998981714248657, 1.1751071214675903, 1.372515082359314],
   score: [1, 1.7301132678985596, 1],
-  boolean: [1.6663223505020142],
 } as const;
 
-const QUESTION_TYPES = { choice: 0, score: 1, boolean: 2 } as const;
+const QUESTION_TYPES = {
+  boolean: 2,
+  choice: 0,
+  score: 1,
+} as const;
 
 const MAX_SCORE_LEVELS = 10;
 const MIN_OPTION_BUDGET = 96;
@@ -30,10 +34,12 @@ export function d1Tokens(tokenizer: Tokenizer) {
     bos: tokenizer.tokenToId('<|startoftext|>'),
     state: tokenizer.tokenToId('<|reserved_7|>'),
     question: tokenizer.tokenToId('<|reserved_8|>'),
+
     option: tokenizer.tokenToId('<|reserved_9|>'),
-    end: tokenizer.tokenToId('<|reserved_10|>'),
-    decide: tokenizer.tokenToId('<|reserved_11|>'),
     marker: tokenizer.tokenToId('<|mask|>'),
+    end: tokenizer.tokenToId('<|reserved_10|>'),
+
+    decide: tokenizer.tokenToId('<|reserved_11|>'),
   };
 }
 
@@ -69,7 +75,7 @@ function temperatureFor(type: DecisionInput['type'], count: number) {
 }
 
 /**
- * Renders the option strings in the order expected by the D1 text head.
+ * Renders the option strings in the order expected by the D1 decision head.
  * @param input A single choice, score or boolean question.
  * @returns Ordered option descriptions and the original labels for choice results.
  */
@@ -79,8 +85,14 @@ function renderOptions(input: DecisionInput) {
   switch (input.type) {
     case 'choice': {
       const labels = Object.keys(input.choices);
-      const options = labels.map((label) => {
+      const options = labels.map((label, index) => {
         const description = input.choices[label];
+
+        if (input.audio) {
+          const key = String(index).padStart(3, '0');
+          return 'option_' + key + ': ' + (description || label);
+        }
+
         return description ? label + ': ' + description : label;
       });
 
@@ -95,7 +107,10 @@ function renderOptions(input: DecisionInput) {
 
     case 'boolean': {
       // The text head always scores false first and true second.
-      const options = ['false: no, the statement does not hold', 'true: yes, the statement holds'];
+      const options =
+        input.image || input.audio
+          ? ['false: no', 'true: yes']
+          : ['false: no, the statement does not hold', 'true: yes, the statement holds'];
 
       return { labels: [], options };
     }
@@ -114,6 +129,7 @@ function renderOptions(input: DecisionInput) {
  * @param tokens Delimiters resolved by {@link d1Tokens}.
  * @param maxLength Maximum sequence length accepted by the program.
  * @param capacity Number of option slots in the decision head.
+ * @param mediaTokens Number of media embeddings preceding the text.
  * @returns Token IDs, zero-padded marker positions and metadata for decoding.
  * @throws {RnExecuTorchError} If the options or question do not fit the model.
  */
@@ -122,7 +138,8 @@ export function prepareDecision(
   tokenizer: Tokenizer,
   tokens: ReturnType<typeof d1Tokens>,
   maxLength: number,
-  capacity: number
+  capacity: number,
+  mediaTokens: number
 ) {
   'worklet';
 
@@ -140,8 +157,9 @@ export function prepareDecision(
 
   // Reserve the question first. Each option needs three delimiters in
   // addition to its share of the text budget.
+  const textLength = maxLength - mediaTokens;
   const requested = TOKENS_PER_OPTION * count + QUESTION_OVERHEAD;
-  const budget = Math.max(MIN_OPTION_BUDGET, Math.min(requested, Math.floor(maxLength / 2)));
+  const budget = Math.max(MIN_OPTION_BUDGET, Math.min(requested, Math.floor(textLength / 2)));
   const perOption = Math.max(2, Math.floor(budget / count) - OPTION_DELIMITERS);
 
   const question = [tokens.question, ...encode(tokenizer, input.instructions, budget - 1)];
@@ -157,7 +175,7 @@ export function prepareDecision(
   question.push(tokens.decide);
 
   // Leave two positions for BOS and the state delimiter.
-  const room = maxLength - question.length - 2;
+  const room = textLength - question.length - 2;
 
   if (room < 0) {
     throw RnExecuTorchError(
@@ -166,14 +184,15 @@ export function prepareDecision(
     );
   }
 
-  const prefix = [tokens.bos, tokens.state, ...encode(tokenizer, input.state, room)];
+  const state = input.state ?? (input.audio ? '{}' : '');
+  const prefix = [tokens.bos, tokens.state, ...encode(tokenizer, state, room)];
   const positions = new BigInt64Array(capacity);
 
   for (let i = 0; i < count; i++) {
-    positions[i] = BigInt(prefix.length + markers[i]!);
+    positions[i] = BigInt(mediaTokens + prefix.length + markers[i]!);
   }
 
-  const temperature = temperatureFor(input.type, count);
+  const temperature = mediaTokens ? 1 : temperatureFor(input.type, count);
 
   return { ids: prefix.concat(question), positions, count, labels, temperature, questionType };
 }

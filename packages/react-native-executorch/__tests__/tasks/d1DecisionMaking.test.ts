@@ -3,7 +3,7 @@ import { createD1DecisionMaker } from '../../src/extensions/nlp/tasks/d1Decision
 
 import { fakeJsi } from '../support/fakeJsi';
 import type { FakeTensor } from '../support/fakeTensor';
-import { exported } from '../support/fixtures';
+import { exported, imageBuffer } from '../support/fixtures';
 import { tracked } from '../support/lifetime';
 
 const config = { modelPath: '/d1.pte', tokenizerPath: '/tokenizer.json' };
@@ -23,6 +23,8 @@ const tokens = [
   'B:',
   'volume',
   '<¦mask¦>',
+  'option_000:',
+  'option_001:',
 ];
 
 const question = { state: 'state', instructions: 'question' };
@@ -31,27 +33,55 @@ function read(tensor: FakeTensor) {
   return Array.from({ length: tensor.numel }, (_, i) => tensor.getElement(i));
 }
 
+function decisionSchema(capacity: number) {
+  const length = RangeDim(2, 128);
+
+  return exported({
+    ...method('encode_vision', [f32(1, 3, 256, 256)], [f32(1, 64, 1024)]),
+    ...method('encode_audio', [f32(1, 32000)], [f32(1, 64, 1024)]),
+    ...method(
+      'forward',
+      [
+        i64(1, length),
+        ui8(1, length),
+        i64(1, capacity),
+        ui8(1, capacity),
+        i64(1),
+        f32(1, 64, 1024),
+        i64(1),
+      ],
+      [f32(1, capacity)],
+      [
+        constraint.equality(
+          { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
+          { paramSide: 'input', tensorIdx: 1, dimIdx: 1 }
+        ),
+      ]
+    ),
+  });
+}
+
 function register(logits: number[], capacity = 4) {
   const calls: number[][][] = [];
-  const length = RangeDim(2, 64);
 
   fakeJsi.registerTokenizer(config.tokenizerPath, { tokens });
   fakeJsi.registerModel(config.modelPath, {
-    schema: exported(
-      method(
-        'forward',
-        [i64(1, length), ui8(1, length), i64(1, capacity), ui8(1, capacity), i64(1)],
-        [f32(1, capacity)],
-        [
-          constraint.equality(
-            { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
-            { paramSide: 'input', tensorIdx: 1, dimIdx: 1 }
-          ),
-        ]
-      )
-    ),
-    execute: (_, inputs, [output]) => {
-      calls.push((inputs as FakeTensor[]).map(read));
+    schema: decisionSchema(capacity),
+    execute: (name, inputs, [output]) => {
+      const tensors = inputs as FakeTensor[];
+
+      if (name === 'encode_vision' || name === 'encode_audio') {
+        output!.setElement(0, tensors[0]!.getElement(0));
+        output!.setElement(1, tensors[0]!.getElement(tensors[0]!.numel - 1));
+        return;
+      }
+
+      const media = tensors[5]!;
+      calls.push([
+        ...tensors.slice(0, 5).map(read),
+        [media.getElement(0), media.getElement(1)],
+        read(tensors[6]!),
+      ]);
       logits.forEach((value, i) => output!.setElement(i, value));
     },
   });
@@ -76,6 +106,8 @@ describe('createD1DecisionMaker', () => {
         Array(15).fill(1),
         [6, 10, 0, 0],
         [1, 1, 0, 0],
+        [0],
+        [0, 0],
         [0],
       ],
     ]);
@@ -117,12 +149,12 @@ describe('createD1DecisionMaker', () => {
     const result = task.decideWorklet({
       ...question,
       type: 'boolean',
-      state: '<|mask|> ' + 'state '.repeat(100),
+      state: '<|mask|> ' + 'state '.repeat(200),
     });
 
     const [ids, , positions, , type] = calls[0]!;
 
-    expect(ids).toHaveLength(64);
+    expect(ids).toHaveLength(128);
     expect(ids![2]).toBe(13);
     expect(positions!.slice(0, 2).map((i) => ids![i])).toEqual([7, 7]);
     expect(type).toEqual([2]);
@@ -149,6 +181,80 @@ describe('createD1DecisionMaker', () => {
 
     expect(calls[1]![3]).toEqual([1, 1, 0, 0]);
     expect(calls[1]![2]!.slice(2)).toEqual([0, 0]);
+  });
+
+  it('reserves image embeddings before truncating text and resets the prefix on text calls', async () => {
+    const calls = register([0, 1]);
+    const task = tracked(await createD1DecisionMaker(config));
+
+    const image = imageBuffer(1, 1, 'bgra');
+    image.data.set([0, 0, 255, 255]);
+
+    const result = task.decideWorklet({
+      ...question,
+      type: 'boolean',
+      image,
+      state: 'state '.repeat(200),
+    });
+
+    const [ids, mask, positions, , , media, prefix] = calls[0]!;
+
+    expect(ids).toHaveLength(128);
+    expect(ids!.slice(64, 67)).toEqual([1, 2, 8]);
+    expect(mask).toEqual(Array(128).fill(1));
+    expect(positions!.slice(0, 2).map((i) => ids![i])).toEqual([7, 7]);
+    expect(media).toEqual([1, -1]);
+    expect(prefix).toEqual([64]);
+    expect(result.probability).toBeCloseTo(1 / (1 + Math.exp(-1)));
+
+    await task.decide({ ...question, type: 'boolean' });
+    expect(calls[1]![6]).toEqual([0]);
+  });
+
+  it('pads audio and uses the spoken option format without text calibration', async () => {
+    const calls = register([0, 2]);
+    const task = tracked(await createD1DecisionMaker(config));
+
+    const result = await task.decide({
+      instructions: 'question',
+      audio: Float32Array.of(0.5),
+      type: 'choice',
+      choices: { A: '', B: 'volume' },
+    });
+
+    const [ids, , positions, , , media, prefix] = calls[0]!;
+
+    expect(media).toEqual([0.5, 0]);
+    expect(prefix).toEqual([25]);
+    expect(ids![25]).toBe(1);
+    expect(positions!.slice(0, 2).map((i) => ids![i + 1])).toEqual([14, 15]);
+    expect(result.label).toBe('B');
+    expect(result.confidence).toBeCloseTo(1 / (1 + Math.exp(-2)));
+  });
+
+  it('rejects malformed or mixed media before execution', async () => {
+    const calls = register([]);
+    const task = tracked(await createD1DecisionMaker(config));
+    const input = { ...question, type: 'boolean' } as const;
+
+    for (const length of [0, 32001]) {
+      await expect(
+        task.decide({ ...input, audio: new Float32Array(length) })
+      ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
+    }
+
+    const image = imageBuffer(2, 2);
+
+    await expect(task.decide({ ...input, image: { ...image, width: 0 } })).rejects.toMatchObject({
+      code: 'INVALID_ARGUMENT',
+    });
+
+    // @ts-expect-error JavaScript callers can supply both modalities.
+    await expect(task.decide({ ...input, image, audio: Float32Array.of(1) })).rejects.toMatchObject(
+      { code: 'INVALID_ARGUMENT' }
+    );
+
+    expect(calls).toHaveLength(0);
   });
 
   it('rejects invalid counts before execution', async () => {
@@ -180,6 +286,17 @@ describe('createD1DecisionMaker', () => {
     fakeJsi.registerTokenizer(config.tokenizerPath, { tokens: ['<pad>'] });
 
     await expect(createD1DecisionMaker(config)).rejects.toThrow();
+  });
+
+  it.each(['encode_vision', 'encode_audio'])('requires %s at construction', async (missing) => {
+    const schema = Object.fromEntries(
+      Object.entries(decisionSchema(4)).filter(([name]) => name !== missing)
+    );
+
+    fakeJsi.registerTokenizer(config.tokenizerPath, { tokens });
+    fakeJsi.registerModel(config.modelPath, { schema });
+
+    await expect(createD1DecisionMaker(config)).rejects.toMatchObject({ code: 'SCHEMA_MISMATCH' });
   });
 
   it('rejects an incompatible model at construction', async () => {

@@ -15,27 +15,50 @@ import {
 } from '../../../core/schema';
 import { tensor } from '../../../core/tensor';
 
+import type { ImageBuffer } from '../../cv/image';
+import {
+  createImagePreprocessor,
+  type ImagePreprocessorOptions,
+} from '../../cv/utils/imagePreprocessor';
 import { loadTokenizer } from '../tokenizer';
 import { d1Tokens, prepareDecision } from '../utils/d1Prompt';
 
-const D1_DECISION_SPEC = method(
-  'forward',
-  [i64(1, Dyn('S')), ui8(1, Dyn('S')), i64(1, 'K'), ui8(1, 'K'), i64(1)],
-  [f32(1, 'K')],
-  [
-    constraint.equality(
-      { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
-      { paramSide: 'input', tensorIdx: 1, dimIdx: 1 }
-    ),
-  ]
-);
+const IMAGE_SHAPE = [1, 3, 256, 256];
+const IMAGE_OPTIONS: ImagePreprocessorOptions = {
+  resizeMode: 'stretch',
+  interpolation: 'linear',
+  normalizeOpts: { alpha: 1 / 127.5, beta: -1 },
+};
+
+const AUDIO_SAMPLES = 32000;
+const IMAGE_TOKENS = 64;
+const AUDIO_TOKENS = 25;
+const HIDDEN_SIZE = 1024;
+
+const MEDIA = f32(1, IMAGE_TOKENS, HIDDEN_SIZE);
+
+const D1_DECISION_SPEC = {
+  ...method('encode_vision', [f32(...IMAGE_SHAPE)], [MEDIA]),
+  ...method('encode_audio', [f32(1, AUDIO_SAMPLES)], [MEDIA]),
+  ...method(
+    'forward',
+    [i64(1, Dyn('S')), ui8(1, Dyn('S')), i64(1, 'K'), ui8(1, 'K'), i64(1), MEDIA, i64(1)],
+    [f32(1, 'K')],
+    [
+      constraint.equality(
+        { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
+        { paramSide: 'input', tensorIdx: 1, dimIdx: 1 }
+      ),
+    ]
+  ),
+};
 
 /**
- * Text-only D1 program and matching tokenizer.
+ * Multimodal D1 program and matching tokenizer.
  * @category NLP / Types
  */
 export type D1DecisionModel = {
-  /** ExecuTorch program containing the text encoder and decision head. */
+  /** ExecuTorch program containing the vision and audio encoders, backbone and decision head. */
   readonly modelPath: ModelSource;
 
   /** Path or URL of the checkpoint's tokenizer.json. */
@@ -43,24 +66,25 @@ export type D1DecisionModel = {
 };
 
 /**
- * One question over a text state. D1 truncates long instructions and option
- * descriptions, then fits as much of the state as possible from the start.
+ * One question over text, an image, or audio. A media input may include text context.
+ * Images are resized to 256 × 256 RGB. Audio is mono 16 kHz PCM in [-1, 1],
+ * up to two seconds, with shorter clips padded with silence.
+ * D1 truncates long instructions and option descriptions before fitting
+ * the beginning of the text state into the remaining context.
  * @category NLP / Types
  */
 export type DecisionInput = {
-  readonly state: string;
   readonly instructions: string;
 } & (
-  | {
-      readonly type: 'choice';
-      readonly choices: Readonly<Record<string, string>>;
-    }
-  | { readonly type: 'boolean' }
-  | {
-      readonly type: 'score';
-      readonly levels: readonly string[];
-    }
-);
+  | { readonly state: string; readonly image?: never; readonly audio?: never }
+  | { readonly state?: string; readonly image: ImageBuffer; readonly audio?: never }
+  | { readonly state?: string; readonly image?: never; readonly audio: Float32Array }
+) &
+  (
+    | { readonly type: 'boolean' }
+    | { readonly type: 'choice'; readonly choices: Readonly<Record<string, string>> }
+    | { readonly type: 'score'; readonly levels: readonly string[] }
+  );
 
 /**
  * The result matches the question type passed to the decision maker.
@@ -158,7 +182,7 @@ function decode(
 }
 
 /**
- * Loads a text-only LiquidAI d1-omni-600M decision maker.
+ * Loads a multimodal LiquidAI d1-omni-600M decision maker.
  * @category NLP / Functions
  * @param config Model and tokenizer sources.
  * @param runtime Optional worklet runtime for asynchronous calls.
@@ -175,7 +199,7 @@ export async function createD1DecisionMaker(
     const { modelPath, tokenizerPath } = config;
     const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath));
 
-    const { dims } = validateSpec(model.schema, { text: D1_DECISION_SPEC });
+    const { dims } = validateSpec(model.schema, { fused: D1_DECISION_SPEC });
 
     const [capacity] = dims.constant('K');
     const [range] = dims.range('S');
@@ -183,7 +207,15 @@ export async function createD1DecisionMaker(
     const tokenizer = scope.track(await wrapAsync(loadTokenizer, runtime)(tokenizerPath));
     const tokens = d1Tokens(tokenizer);
 
+    const preprocessor = scope.track(createImagePreprocessor(IMAGE_OPTIONS, IMAGE_SHAPE));
+
     const tensors = [
+      // Audio samples, shared media embeddings and prefix length
+      tensor('float32', [1, AUDIO_SAMPLES]),
+      tensor('float32', [1, IMAGE_TOKENS, HIDDEN_SIZE]),
+      tensor('int64', [1]),
+
+      // Option positions, active mask, question type and output logits
       tensor('int64', [1, capacity]),
       tensor('uint8', [1, capacity]),
       tensor('int64', [1]),
@@ -192,22 +224,58 @@ export async function createD1DecisionMaker(
 
     tensors.forEach(scope.track);
 
-    const [tPositions, tActive, tType, tLogits] = tensors;
+    const [tAudio, tMedia, tPrefix, tPositions, tActive, tType, tLogits] = tensors;
 
-    const decideWorklet = (input: DecisionInput): DecisionResult => {
+    tMedia.setData(new Float32Array(tMedia.numel));
+
+    const decideWorklet = <T extends DecisionInput>(input: T): ResultFor<T> => {
       'worklet';
 
-      const prompt = prepareDecision(input, tokenizer, tokens, range.max, capacity);
+      if (input.image && input.audio) {
+        throw RnExecuTorchError(
+          'INVALID_ARGUMENT',
+          'decide: Supply an image or audio, never both.'
+        );
+      }
+
+      const prefix = input.image ? IMAGE_TOKENS : input.audio ? AUDIO_TOKENS : 0;
+      const prompt = prepareDecision(input, tokenizer, tokens, range.max, capacity, prefix);
       const { ids, positions, questionType, count } = prompt;
 
-      const steps = Math.ceil((ids.length - range.min) / range.step);
+      if (input.image) {
+        const { width, height } = input.image;
+
+        if (!Number.isInteger(width) || !Number.isInteger(height) || width <= 0 || height <= 0) {
+          throw RnExecuTorchError('INVALID_ARGUMENT', 'decide: Invalid image dimensions.');
+        }
+
+        const tPixels = preprocessor.process(input.image);
+
+        model.execute('encode_vision', [tPixels], [tMedia]);
+      } else if (input.audio) {
+        if (!input.audio.length || input.audio.length > AUDIO_SAMPLES) {
+          throw RnExecuTorchError(
+            'INVALID_ARGUMENT',
+            'decide: Expected up to two seconds of nonempty mono 16 kHz PCM.'
+          );
+        }
+
+        const samples = new Float32Array(AUDIO_SAMPLES);
+        samples.set(input.audio);
+
+        tAudio.setData(samples);
+        model.execute('encode_audio', [tAudio], [tMedia]);
+      }
+
+      const used = prefix + ids.length;
+      const steps = Math.ceil((used - range.min) / range.step);
       const length = range.min + Math.max(0, steps) * range.step;
 
       const tokenIds = new BigInt64Array(length);
-      const attentionMask = new Uint8Array(length).fill(1, 0, ids.length);
+      const attentionMask = new Uint8Array(length).fill(1, 0, used);
 
       for (let i = 0; i < ids.length; i++) {
-        tokenIds[i] = BigInt(ids[i]!);
+        tokenIds[prefix + i] = BigInt(ids[i]!);
       }
 
       const inputs = createResourceScope();
@@ -216,15 +284,20 @@ export async function createD1DecisionMaker(
         const tIds = inputs.track(tensor('int64', [1, length], tokenIds));
         const tValid = inputs.track(tensor('uint8', [1, length], attentionMask));
 
+        tPrefix.setData(BigInt64Array.of(BigInt(prefix)));
         tPositions.setData(positions);
         tActive.setData(new Uint8Array(capacity).fill(1, 0, count));
         tType.setData(new BigInt64Array([BigInt(questionType)]));
 
-        model.execute('forward', [tIds, tValid, tPositions, tActive, tType], [tLogits]);
+        model.execute(
+          'forward',
+          [tIds, tValid, tPositions, tActive, tType, tMedia, tPrefix],
+          [tLogits]
+        );
 
         const logits = tLogits.getData(new Float32Array(capacity));
 
-        return decode(input.type, logits, prompt);
+        return decode(input.type, logits, prompt) as ResultFor<T>;
       } finally {
         inputs.dispose();
       }
@@ -232,8 +305,11 @@ export async function createD1DecisionMaker(
 
     const decide = wrapAsync(decideWorklet, runtime);
 
-    // Both entry points preserve the input discriminant through decode().
-    return { decide, decideWorklet, dispose } as DecisionMaker;
+    return {
+      decide,
+      decideWorklet,
+      dispose,
+    };
   } catch (error) {
     dispose();
     throw error;

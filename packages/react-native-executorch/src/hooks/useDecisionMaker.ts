@@ -12,7 +12,7 @@ import {
 export type DecisionModel = D1DecisionModel;
 
 /**
- * Loads a text decision model and releases its resources on unmount or configuration change.
+ * Loads a decision model and releases its resources on unmount or configuration change.
  * For imperative use, see {@link createD1DecisionMaker}.
  * @category Hooks
  * @param config Decision model configuration. See {@link DecisionModel}.
