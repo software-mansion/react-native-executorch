@@ -2235,7 +2235,8 @@ const PPOCRV6_OPTS = { defaultConfidenceThreshold: 0.5 };
 // Every OCR export is mixed-precision, and the tag in each filename below names
 // the DETECTOR's precision only: `pp_ocrv6_xnnpack_int8.pte` is an int8 DBNet
 // paired with an fp32 SVTR recognizer, kept fp32 because int8 is lossy on the
-// SVTR attention stack.
+// SVTR attention stack. The Core ML file is the exception: both its stages are
+// weight-only int8.
 const PPOCRV6_CHARSET = `${BASE_URL}/PP-OCRv6-ExecuTorch/${VERSION_TAG}/charset.json`;
 const PPOCRV6_SMALL_XNNPACK_INT8: PaddleOcrModel = {
   modelPath: `${BASE_URL}/PP-OCRv6-ExecuTorch/${VERSION_TAG}/xnnpack/pp_ocrv6_xnnpack_int8.pte`,
@@ -4206,17 +4207,22 @@ export const models = {
      * PP-OCRv6 small — DBNet detector plus an SVTR recognizer, one model for
      * every language.
      *
-     * On Android, `VULKAN` is the faster choice.
+     * On Android, `VULKAN` is the faster choice. On iOS, `DEFAULT` is
+     * `XNNPACK`: `COREML` is about 4x faster but its int8 recognizer loses
+     * accuracy (22% vs 15% CER on document pages).
      */
     PADDLE: {
       /**
        * PP-OCRv6 Small multilingual OCR model.
        */
-      PPOCRV6_SMALL: variants({
-        XNNPACK: PPOCRV6_SMALL_XNNPACK_INT8,
-        COREML: PPOCRV6_SMALL_COREML_INT8,
-        VULKAN: PPOCRV6_SMALL_VULKAN_FP16,
-      }),
+      PPOCRV6_SMALL: variants(
+        {
+          XNNPACK: PPOCRV6_SMALL_XNNPACK_INT8,
+          COREML: PPOCRV6_SMALL_COREML_INT8,
+          VULKAN: PPOCRV6_SMALL_VULKAN_FP16,
+        },
+        { ios: 'XNNPACK' }
+      ),
     },
   },
 };
