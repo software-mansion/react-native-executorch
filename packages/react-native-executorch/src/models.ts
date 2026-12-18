@@ -3959,10 +3959,20 @@ export const models = {
   },
 
   /**
-   * Decision models used with {@link createD1DecisionMaker} or {@link useDecisionMaker}.
+   * Decision models score the possible answers to a question in one pass.
+   * Use {@link useDecisionMaker} or {@link createD1DecisionMaker} to choose
+   * a label, answer a yes-or-no question or rate an input on an ordered scale.
    */
   decisionMaking: {
-    /** Choose a label, answer a yes-or-no question or rate text, an image or audio. */
+    /**
+     * Liquid AI D1 Omni 600M accepts text, one image or up to 30 seconds of audio.
+     * Both media inputs support optional text context. D1 returns probabilities
+     * for each label or rating level, or the probability of `true` for a boolean.
+     *
+     * `DEFAULT` uses MLX with Core ML vision on physical iOS devices with both
+     * backends linked. It uses XNNPACK on Android, iOS simulators and builds
+     * missing either Apple backend.
+     */
     D1_OMNI_600M: variants({
       MLX_COREML_INT8: D1_OMNI_600M_MLX_COREML_INT8,
       XNNPACK_8DA8W: D1_OMNI_600M_XNNPACK_8DA8W,
