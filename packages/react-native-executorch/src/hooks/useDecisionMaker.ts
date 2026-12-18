@@ -12,12 +12,19 @@ import {
 export type DecisionModel = D1DecisionModel;
 
 /**
- * Loads a decision model and releases its resources on unmount or configuration change.
- * For imperative use, see {@link createD1DecisionMaker}.
+ * React hook to load and run a decision model over text, images or audio.
+ *
+ * This hook downloads the model and tokenizer when given remote URLs, loads
+ * both assets, tracks download progress and load errors, and releases native
+ * memory when the component unmounts or the configuration changes.
+ *
+ * For imperative usage, see {@link createD1DecisionMaker}.
  * @category Hooks
- * @param config Decision model configuration. See {@link DecisionModel}.
- * @param options Download and caching options.
- * @returns Loading status and the decision methods once the model is ready.
+ * @param config The decision model configuration. See {@link DecisionModel}.
+ * @param options Load and caching options. See {@link ResourceOptions}.
+ * @returns The same object as {@link DecisionMaker} (without `dispose`),
+ * combined with loading state and download progress.
+ * @see {@link DecisionMaker}
  */
 export function useDecisionMaker(config: DecisionModel, options?: ResourceOptions) {
   const { resource, downloadProgress, downloadError } = useResourceDownload(config, options);
