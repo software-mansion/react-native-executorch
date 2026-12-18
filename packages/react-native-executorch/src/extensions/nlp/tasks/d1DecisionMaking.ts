@@ -184,11 +184,13 @@ export async function createD1DecisionMaker(
     const tokens = d1Tokens(tokenizer);
 
     const tensors = [
-      scope.track(tensor('int64', [1, capacity])),
-      scope.track(tensor('uint8', [1, capacity])),
-      scope.track(tensor('int64', [1])),
-      scope.track(tensor('float32', [1, capacity])),
+      tensor('int64', [1, capacity]),
+      tensor('uint8', [1, capacity]),
+      tensor('int64', [1]),
+      tensor('float32', [1, capacity]),
     ] as const;
+
+    tensors.forEach(scope.track);
 
     const [tPositions, tActive, tType, tLogits] = tensors;
 
