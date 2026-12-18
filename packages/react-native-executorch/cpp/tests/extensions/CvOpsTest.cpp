@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <format>
 
 #include "support/JsiTestEnv.h"
@@ -388,6 +389,38 @@ TEST_F(CvOpsTest, RectifyQuadReturnsTheDestinationTensor) {
                               {{ contentWidth: 2, padValue: 0, align: 'left' }}) === dst;
     )",
                                      kNs)));
+}
+
+TEST_F(CvOpsTest, RectifyQuadUsesTheRequestedInterpolation) {
+    // Stretching a hard 0|100 edge 2x: nearest keeps only the two source values,
+    // linear blends at least one pixel between them.
+    const auto rectify = [&](const char *interp) {
+        return evalNumberArray(std::format(R"(
+            {}
+            const src = fillU8(createTensor([1, 2, 1], 'uint8'), [0, 100]);
+            const dst = createTensor([1, 4, 1], 'uint8');
+            cv.rectifyQuad(src, dst, [0, 0, 2, 0, 2, 1, 0, 1],
+                           {{ contentWidth: 4, padValue: 0, align: 'left', interpolation: '{}' }});
+            return readU8(dst);
+        )",
+                                           kNs, interp));
+    };
+    const auto isBlend = [](double v) { return v > 0 && v < 100; };
+    const auto nearest = rectify("nearest");
+    const auto linear = rectify("linear");
+    EXPECT_TRUE(std::none_of(nearest.begin(), nearest.end(), isBlend));
+    EXPECT_TRUE(std::any_of(linear.begin(), linear.end(), isBlend));
+}
+
+TEST_F(CvOpsTest, RectifyQuadRejectsAnUnknownInterpolation) {
+    EXPECT_THAT(evalThrowingMessage(std::format(R"(
+        {}
+        cv.rectifyQuad(createTensor([2, 2, 1], 'uint8'), createTensor([2, 2, 1], 'uint8'),
+                       [0, 0, 2, 0, 2, 2, 0, 2],
+                       {{ contentWidth: 2, padValue: 0, align: 'left', interpolation: 'bogus' }});
+    )",
+                                                kNs)),
+                ::testing::HasSubstr("unsupported interpolation 'bogus'"));
 }
 
 TEST_F(CvOpsTest, RectifyQuadRejectsAQuadOfTheWrongLength) {

@@ -472,6 +472,8 @@ void install_rectifyQuad(jsi::Runtime &rt, jsi::Object &module) {
             std::clamp(conversions::getRequiredProperty<int32_t>(rt, "rectifyQuad: options", opts, "contentWidth"), 1, canvasW);
         const auto padValue = conversions::getRequiredProperty<double>(rt, "rectifyQuad: options", opts, "padValue");
         const auto align = conversions::getRequiredProperty<std::string>(rt, "rectifyQuad: options", opts, "align");
+        const int interpFlag = interpToFlag(
+            conversions::getOptionalProperty<std::string>(rt, "rectifyQuad: options", opts, "interpolation").value_or("cubic"));
 
         std::array<::cv::Point2f, 4> quad;
         for (std::size_t i = 0; i < 4; ++i) {
@@ -493,7 +495,7 @@ void install_rectifyQuad(jsi::Runtime &rt, jsi::Object &module) {
 
             ::cv::Mat m = ::cv::getPerspectiveTransform(srcPts.data(), dstPts.data());
             ::cv::Mat content;
-            ::cv::warpPerspective(srcMat, content, m, ::cv::Size(contentWidth, recH), ::cv::INTER_CUBIC, ::cv::BORDER_REPLICATE);
+            ::cv::warpPerspective(srcMat, content, m, ::cv::Size(contentWidth, recH), interpFlag, ::cv::BORDER_REPLICATE);
 
             // Fill the whole canvas first, then blit the content into its slot:
             // whatever the content does not cover stays flat padding.
