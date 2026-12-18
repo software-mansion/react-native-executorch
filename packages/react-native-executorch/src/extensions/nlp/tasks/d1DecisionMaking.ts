@@ -10,6 +10,19 @@ import { tensor } from '../../../core/tensor';
 import { loadTokenizer } from '../tokenizer';
 import { d1Tokens, prepareDecision } from '../utils/d1Prompt';
 
+// S varies per call. K is the fixed number of slots shared by markers, their mask and logits.
+const D1_DECISION_SPEC = method(
+  'forward',
+  [i64(1, DynamicDim('S')), ui8(1, DynamicDim('S')), i64(1, 'K'), ui8(1, 'K'), i64(1)],
+  [f32(1, 'K')],
+  [
+    constraint.equality(
+      { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
+      { paramSide: 'input', tensorIdx: 1, dimIdx: 1 }
+    ),
+  ]
+);
+
 /**
  * Text-only D1 program and matching tokenizer.
  * @category NLP / Types
@@ -155,21 +168,7 @@ export async function createD1DecisionMaker(
     const { modelPath, tokenizerPath } = config;
     const model = scope.track(await wrapAsync(loadModel, runtime)(modelPath));
 
-    // The sequence length varies per call. The number of option slots is
-    // fixed by the export and shared by the markers, their mask and logits.
-    const { dims } = validateSpec(model.schema, {
-      text: method(
-        'forward',
-        [i64(1, DynamicDim('S')), ui8(1, DynamicDim('S')), i64(1, 'K'), ui8(1, 'K'), i64(1)],
-        [f32(1, 'K')],
-        [
-          constraint.equality(
-            { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
-            { paramSide: 'input', tensorIdx: 1, dimIdx: 1 }
-          ),
-        ]
-      ),
-    });
+    const { dims } = validateSpec(model.schema, { text: D1_DECISION_SPEC });
 
     const [capacity] = dims.constant('K');
     const [range] = dims.range('S');
