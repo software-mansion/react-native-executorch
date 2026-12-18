@@ -22,6 +22,7 @@ import {
   type ImagePreprocessorOptions,
 } from '../../cv/utils/imagePreprocessor';
 import { loadTokenizer } from '../tokenizer';
+
 import { d1Tokens, prepareDecision } from '../utils/d1Prompt';
 
 const IMAGE_SHAPE = [1, 3, 256, 256];
@@ -31,10 +32,10 @@ const IMAGE_OPTIONS: ImagePreprocessorOptions = {
   normalizeOpts: { alpha: 1 / 127.5, beta: -1 },
 };
 
-const MIN_AUDIO_SAMPLES = 8000;
-const MAX_AUDIO_SAMPLES = 480000;
 const FRAME_HOP = 160;
 const FRAMES_PER_TOKEN = 8;
+const MIN_AUDIO_SAMPLES = 8000;
+const MAX_AUDIO_SAMPLES = 480000;
 const SAMPLES_PER_TOKEN = FRAME_HOP * FRAMES_PER_TOKEN;
 const MIN_BLOCKS = Math.ceil(MIN_AUDIO_SAMPLES / SAMPLES_PER_TOKEN);
 const MEDIA_SLOTS = MAX_AUDIO_SAMPLES / SAMPLES_PER_TOKEN;
@@ -180,7 +181,9 @@ function decode(
       throw RnExecuTorchError('EXECUTION_FAILED', 'decide: Non-finite choice logit.');
     }
 
-    if (logits[i]! > logits[best]!) best = i;
+    if (logits[i]! > logits[best]!) {
+      best = i;
+    }
   }
 
   const peak = logits[best]!;
@@ -193,7 +196,11 @@ function decode(
 
   switch (type) {
     case 'boolean':
-      return { type, value: best === 1, probability: probabilities[1]! };
+      return {
+        type,
+        value: best === 1,
+        probability: probabilities[1]!,
+      };
 
     case 'score':
       return {
@@ -288,11 +295,11 @@ export async function createD1DecisionMaker(
         }
 
         const tPixels = preprocessor.process(input.image);
-
         model.execute('encode_vision', [tPixels], [tMedia]);
       } else if (input.audio) {
         const length = Math.max(input.audio.length, MIN_AUDIO_SAMPLES);
         const blocks = Math.ceil(length / SAMPLES_PER_TOKEN);
+
         const samples = new Float32Array(blocks * SAMPLES_PER_TOKEN);
         samples.set(input.audio);
 
@@ -318,7 +325,6 @@ export async function createD1DecisionMaker(
       }
 
       const inputs = createResourceScope();
-
       try {
         const tIds = inputs.track(tensor('int64', [1, length], tokenIds));
         const tValid = inputs.track(tensor('uint8', [1, length], attentionMask));

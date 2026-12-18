@@ -92,16 +92,13 @@ function renderOptions(input: DecisionInput) {
           const key = String(index).padStart(3, '0');
           return 'option_' + key + ': ' + (description || label);
         }
-
         return description ? label + ': ' + description : label;
       });
-
       return { labels, options };
     }
 
     case 'score': {
       const options = input.levels.map((level, i) => 'level ' + i + ': ' + level);
-
       return { labels: [], options };
     }
 
@@ -111,7 +108,6 @@ function renderOptions(input: DecisionInput) {
         input.image || input.audio
           ? ['false: no', 'true: yes']
           : ['false: no, the statement does not hold', 'true: yes, the statement holds'];
-
       return { labels: [], options };
     }
 
