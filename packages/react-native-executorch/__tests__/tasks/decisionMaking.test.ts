@@ -31,7 +31,7 @@ function read(tensor: FakeTensor) {
   return Array.from({ length: tensor.numel }, (_, i) => tensor.getElement(i));
 }
 
-function register(logits: number[]) {
+function register(logits: number[], capacity = 4) {
   const calls: number[][][] = [];
   const length = RangeDim(2, 64);
 
@@ -40,8 +40,8 @@ function register(logits: number[]) {
     schema: exported(
       method(
         'forward',
-        [i64(1, length), ui8(1, length), i64(1, 4), ui8(1, 4), i64(1)],
-        [f32(1, 4)],
+        [i64(1, length), ui8(1, length), i64(1, capacity), ui8(1, capacity), i64(1)],
+        [f32(1, capacity)],
         [
           constraint.equality(
             { paramSide: 'input', tensorIdx: 0, dimIdx: 1 },
@@ -86,6 +86,28 @@ describe('createDecisionMaker', () => {
     expect(result.confidence).toBeCloseTo(expected);
     expect(result.probabilities.A).toBeCloseTo(1 - expected);
     expect(result.probabilities.B).toBeCloseTo(expected);
+  });
+
+  // The head has 32 slots in every case. Only the active labels determine
+  // which of the checkpoint's four choice temperatures to use.
+  it.each([
+    [2, 1.7465145587921143],
+    [3, 1.3998981714248657],
+    [5, 1.3998981714248657],
+    [6, 1.1751071214675903],
+    [10, 1.1751071214675903],
+    [11, 1.372515082359314],
+  ] as const)('calibrates %i active choices', async (count, temperature) => {
+    register([1], 32);
+    const task = tracked(await createDecisionMaker(config));
+
+    const labels = Array.from({ length: count }, (_, i) => ['label' + i, '']);
+    const choices = Object.fromEntries(labels);
+
+    const result = await task.decide({ ...question, type: 'choice', choices });
+    const expected = 1 / (1 + (count - 1) * Math.exp(-1 / temperature));
+
+    expect(result.confidence).toBeCloseTo(expected, 6);
   });
 
   it('escapes special tokens and truncates the state before dropping a marker', async () => {

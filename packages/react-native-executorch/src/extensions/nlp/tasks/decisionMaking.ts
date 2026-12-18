@@ -91,6 +91,13 @@ export type DecisionMaker = {
   readonly decideWorklet: <T extends DecisionInput>(input: T) => ResultFor<T>;
 };
 
+/**
+ * Converts active logits into a distribution and decodes the requested answer.
+ * @param type Question type determining how probabilities are interpreted.
+ * @param logits Raw output for all marker slots, including padding.
+ * @param prompt Option order, active count and calibration for this question.
+ * @returns The winning label, boolean decision or expected score.
+ */
 function decode(
   type: DecisionInput['type'],
   logits: Float32Array,

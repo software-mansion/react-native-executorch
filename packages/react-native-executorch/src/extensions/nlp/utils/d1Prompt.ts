@@ -2,8 +2,29 @@ import { RnExecuTorchError } from '../../../core/error';
 import type { Tokenizer } from '../tokenizer';
 import type { DecisionInput } from '../tasks/decisionMaking';
 
-// LiquidAI/d1-omni-600M prompt.py, revision 02b55d7. Resolve delimiters once
-// and encode user text separately so it cannot inject an option marker.
+// LiquidAI/d1-omni-600M config.json (02b55d7). Columns correspond to the
+// option counts in prompt.py: 2, 3–5, 6–10 and 11+. A boolean has two options.
+const OPTION_LIMITS = [2, 5, 10, Infinity] as const;
+
+const TEMPERATURES = {
+  choice: [1.7465145587921143, 1.3998981714248657, 1.1751071214675903, 1.372515082359314],
+  score: [1, 1.7301132678985596, 1],
+  boolean: [1.6663223505020142],
+} as const;
+
+const QUESTION_TYPES = { choice: 0, score: 1, boolean: 2 } as const;
+
+const MAX_SCORE_LEVELS = 10;
+const MIN_OPTION_BUDGET = 96;
+const TOKENS_PER_OPTION = 24;
+const QUESTION_OVERHEAD = 32;
+const OPTION_DELIMITERS = 3;
+
+/**
+ * Resolves the reserved D1 tokens once when the decision maker is created.
+ * @param tokenizer Tokenizer shipped with the D1 checkpoint.
+ * @returns Token IDs for the prompt delimiters and the option marker.
+ */
 export function d1Tokens(tokenizer: Tokenizer) {
   return {
     bos: tokenizer.tokenToId('<|startoftext|>'),
@@ -16,6 +37,14 @@ export function d1Tokens(tokenizer: Tokenizer) {
   };
 }
 
+/**
+ * Escapes reserved token spellings in user text before tokenization so that
+ * a literal marker in the state cannot introduce another option.
+ * @param tokenizer D1 tokenizer.
+ * @param text User-provided state, instructions or option text.
+ * @param limit Maximum number of tokens to keep from the start.
+ * @returns Token IDs without automatically inserted delimiters.
+ */
 function encode(tokenizer: Tokenizer, text: string, limit: number) {
   'worklet';
 
@@ -25,21 +54,25 @@ function encode(tokenizer: Tokenizer, text: string, limit: number) {
   return Array.from(ids.subarray(0, limit));
 }
 
-// D1 calibrates its logits by question type and number of actual options.
-// Values come from the text checkpoint's config.json.
+/**
+ * Looks up the checkpoint temperature for a validated question.
+ * @param type Question type as supplied by the caller.
+ * @param count Number of active options, excluding padding.
+ * @returns Divisor applied to the logits before softmax.
+ */
 function temperatureFor(type: DecisionInput['type'], count: number) {
   'worklet';
 
-  if (type === 'boolean') return 1.6663223505020142;
-  if (type === 'score') return count >= 3 && count <= 5 ? 1.7301132678985596 : 1;
+  const bucket = OPTION_LIMITS.findIndex((limit) => count <= limit);
 
-  if (count === 2) return 1.7465145587921143;
-  if (count <= 5) return 1.3998981714248657;
-  if (count <= 10) return 1.1751071214675903;
-
-  return 1.372515082359314;
+  return TEMPERATURES[type][bucket]!;
 }
 
+/**
+ * Renders the option strings in the order expected by the D1 text head.
+ * @param input A single choice, score or boolean question.
+ * @returns Ordered option descriptions and the original labels for choice results.
+ */
 function renderOptions(input: DecisionInput) {
   'worklet';
 
@@ -51,20 +84,20 @@ function renderOptions(input: DecisionInput) {
         return description ? label + ': ' + description : label;
       });
 
-      return { labels, options, questionType: 0 };
+      return { labels, options };
     }
 
     case 'score': {
       const options = input.levels.map((level, i) => 'level ' + i + ': ' + level);
 
-      return { labels: [], options, questionType: 1 };
+      return { labels: [], options };
     }
 
     case 'boolean': {
       // The text head always scores false first and true second.
       const options = ['false: no, the statement does not hold', 'true: yes, the statement holds'];
 
-      return { labels: [], options, questionType: 2 };
+      return { labels: [], options };
     }
 
     default:
@@ -72,6 +105,18 @@ function renderOptions(input: DecisionInput) {
   }
 }
 
+/**
+ * Packs one D1 question and records the absolute position of each option marker.
+ * Instructions and descriptions have separate budgets. The remaining context
+ * holds the start of the state, so truncation cannot drop an option.
+ * @param input Text state and question to evaluate.
+ * @param tokenizer D1 tokenizer.
+ * @param tokens Delimiters resolved by {@link d1Tokens}.
+ * @param maxLength Maximum sequence length accepted by the program.
+ * @param capacity Number of option slots in the decision head.
+ * @returns Token IDs, zero-padded marker positions and metadata for decoding.
+ * @throws {RnExecuTorchError} If the options or question do not fit the model.
+ */
 export function prepareDecision(
   input: DecisionInput,
   tokenizer: Tokenizer,
@@ -81,9 +126,10 @@ export function prepareDecision(
 ) {
   'worklet';
 
-  const { labels, options, questionType } = renderOptions(input);
+  const { labels, options } = renderOptions(input);
+  const questionType = QUESTION_TYPES[input.type];
   const count = options.length;
-  const max = input.type === 'score' ? Math.min(10, capacity) : capacity;
+  const max = input.type === 'score' ? Math.min(MAX_SCORE_LEVELS, capacity) : capacity;
 
   if (count < 2 || count > max) {
     throw RnExecuTorchError(
@@ -94,8 +140,9 @@ export function prepareDecision(
 
   // Reserve the question first. Each option needs three delimiters in
   // addition to its share of the text budget.
-  const budget = Math.max(96, Math.min(24 * count + 32, Math.floor(maxLength / 2)));
-  const perOption = Math.max(2, Math.floor((budget - 3 * count) / count));
+  const requested = TOKENS_PER_OPTION * count + QUESTION_OVERHEAD;
+  const budget = Math.max(MIN_OPTION_BUDGET, Math.min(requested, Math.floor(maxLength / 2)));
+  const perOption = Math.max(2, Math.floor(budget / count) - OPTION_DELIMITERS);
 
   const question = [tokens.question, ...encode(tokenizer, input.instructions, budget - 1)];
   const markers: number[] = [];
