@@ -4,16 +4,23 @@ import { RnExecuTorchError } from '../../../core/error';
 import { createResourceScope } from '../../../core/lifetime';
 import { loadModel, type ModelSource } from '../../../core/model';
 import { wrapAsync } from '../../../core/runtime';
-import { constraint, DynamicDim, f32, i64, method, ui8, validateSpec } from '../../../core/schema';
+import {
+  constraint,
+  DynamicDim as Dyn,
+  f32,
+  i64,
+  method,
+  ui8,
+  validateSpec,
+} from '../../../core/schema';
 import { tensor } from '../../../core/tensor';
 
 import { loadTokenizer } from '../tokenizer';
 import { d1Tokens, prepareDecision } from '../utils/d1Prompt';
 
-// S varies per call. K is the fixed number of slots shared by markers, their mask and logits.
 const D1_DECISION_SPEC = method(
   'forward',
-  [i64(1, DynamicDim('S')), ui8(1, DynamicDim('S')), i64(1, 'K'), ui8(1, 'K'), i64(1)],
+  [i64(1, Dyn('S')), ui8(1, Dyn('S')), i64(1, 'K'), ui8(1, 'K'), i64(1)],
   [f32(1, 'K')],
   [
     constraint.equality(
