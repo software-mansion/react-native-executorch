@@ -43,9 +43,10 @@ calling `decide`. The hook handles downloads and cleanup.
 
 - Pass a string as `state` for text. You can also include it as context with one image or audio clip.
 - Pass a decoded `cv.ImageBuffer` as `image`. The task converts it to RGB and stretches it to 256 × 256 pixels.
-- Pass a `Float32Array` as `audio` containing mono 16 kHz PCM in the range [-1, 1]. The task pads shorter clips with silence and rejects empty clips or clips longer than two seconds.
+- Pass a `Float32Array` as `audio` containing mono 16 kHz PCM in the range [-1, 1]. The task accepts up to 30 seconds, pads clips shorter than half a second with silence and rejects empty or oversized clips.
 
-The export fits 512 tokens, including 64 for an image or 25 for audio. Long
+The export fits 887 tokens. An image uses 64 positions. Audio uses roughly
+one position per 80 ms, leaving 512 positions for text at 30 seconds. Long
 instructions and option descriptions are truncated. The remaining space holds
 the beginning of the text state.
 

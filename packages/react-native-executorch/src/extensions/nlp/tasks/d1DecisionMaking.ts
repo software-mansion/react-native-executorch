@@ -10,6 +10,7 @@ import {
   f32,
   i64,
   method,
+  RangeDim,
   ui8,
   validateSpec,
 } from '../../../core/schema';
@@ -30,16 +31,26 @@ const IMAGE_OPTIONS: ImagePreprocessorOptions = {
   normalizeOpts: { alpha: 1 / 127.5, beta: -1 },
 };
 
-const AUDIO_SAMPLES = 32000;
+const MIN_AUDIO_SAMPLES = 8000;
+const MAX_AUDIO_SAMPLES = 480000;
+const FRAME_HOP = 160;
+const FRAMES_PER_TOKEN = 8;
+const SAMPLES_PER_TOKEN = FRAME_HOP * FRAMES_PER_TOKEN;
+const MIN_BLOCKS = Math.ceil(MIN_AUDIO_SAMPLES / SAMPLES_PER_TOKEN);
+const MEDIA_SLOTS = MAX_AUDIO_SAMPLES / SAMPLES_PER_TOKEN;
+
 const IMAGE_TOKENS = 64;
-const AUDIO_TOKENS = 25;
 const HIDDEN_SIZE = 1024;
 
-const MEDIA = f32(1, IMAGE_TOKENS, HIDDEN_SIZE);
+const MEDIA = f32(1, MEDIA_SLOTS, HIDDEN_SIZE);
 
 const D1_DECISION_SPEC = {
   ...method('encode_vision', [f32(...IMAGE_SHAPE)], [MEDIA]),
-  ...method('encode_audio', [f32(1, AUDIO_SAMPLES)], [MEDIA]),
+  ...method(
+    'encode_audio',
+    [f32(1, RangeDim(MIN_BLOCKS, MEDIA_SLOTS), SAMPLES_PER_TOKEN), i64(1)],
+    [MEDIA]
+  ),
   ...method(
     'forward',
     [i64(1, Dyn('S')), ui8(1, Dyn('S')), i64(1, 'K'), ui8(1, 'K'), i64(1), MEDIA, i64(1)],
@@ -68,7 +79,7 @@ export type D1DecisionModel = {
 /**
  * One question over text, an image, or audio. A media input may include text context.
  * Images are resized to 256 × 256 RGB. Audio is mono 16 kHz PCM in [-1, 1],
- * up to two seconds, with shorter clips padded with silence.
+ * up to 30 seconds. Clips shorter than half a second are padded with silence.
  * D1 truncates long instructions and option descriptions before fitting
  * the beginning of the text state into the remaining context.
  * @category NLP / Types
@@ -124,6 +135,26 @@ export type DecisionMaker = {
   /** Synchronously runs the same question on the calling runtime. */
   readonly decideWorklet: <T extends DecisionInput>(input: T) => ResultFor<T>;
 };
+
+/**
+ * Counts the valid media tokens after D1 drops the incomplete mel frame
+ * and produces one token per group of up to eight frames.
+ * @param samples Number of mono PCM samples at 16 kHz.
+ * @returns Number of audio positions preceding the question.
+ */
+function audioTokenCount(samples: number) {
+  'worklet';
+
+  if (!samples || samples > MAX_AUDIO_SAMPLES) {
+    throw RnExecuTorchError(
+      'INVALID_ARGUMENT',
+      'decide: Expected nonempty mono 16 kHz PCM up to 30 seconds.'
+    );
+  }
+
+  const frames = Math.floor(Math.max(samples, MIN_AUDIO_SAMPLES) / FRAME_HOP);
+  return Math.ceil(frames / FRAMES_PER_TOKEN);
+}
 
 /**
  * Converts active logits into a distribution and decodes the requested answer.
@@ -210,9 +241,9 @@ export async function createD1DecisionMaker(
     const preprocessor = scope.track(createImagePreprocessor(IMAGE_OPTIONS, IMAGE_SHAPE));
 
     const tensors = [
-      // Audio samples, shared media embeddings and prefix length
-      tensor('float32', [1, AUDIO_SAMPLES]),
-      tensor('float32', [1, IMAGE_TOKENS, HIDDEN_SIZE]),
+      // Audio sample count, shared media embeddings and prefix length
+      tensor('int64', [1]),
+      tensor('float32', [1, MEDIA_SLOTS, HIDDEN_SIZE]),
       tensor('int64', [1]),
 
       // Option positions, active mask, question type and output logits
@@ -224,7 +255,7 @@ export async function createD1DecisionMaker(
 
     tensors.forEach(scope.track);
 
-    const [tAudio, tMedia, tPrefix, tPositions, tActive, tType, tLogits] = tensors;
+    const [tSampleCount, tMedia, tPrefix, tPositions, tActive, tType, tLogits] = tensors;
 
     tMedia.setData(new Float32Array(tMedia.numel));
 
@@ -238,7 +269,14 @@ export async function createD1DecisionMaker(
         );
       }
 
-      const prefix = input.image ? IMAGE_TOKENS : input.audio ? AUDIO_TOKENS : 0;
+      let prefix = 0;
+
+      if (input.image) {
+        prefix = IMAGE_TOKENS;
+      } else if (input.audio) {
+        prefix = audioTokenCount(input.audio.length);
+      }
+
       const prompt = prepareDecision(input, tokenizer, tokens, range.max, capacity, prefix);
       const { ids, positions, questionType, count } = prompt;
 
@@ -253,18 +291,19 @@ export async function createD1DecisionMaker(
 
         model.execute('encode_vision', [tPixels], [tMedia]);
       } else if (input.audio) {
-        if (!input.audio.length || input.audio.length > AUDIO_SAMPLES) {
-          throw RnExecuTorchError(
-            'INVALID_ARGUMENT',
-            'decide: Expected up to two seconds of nonempty mono 16 kHz PCM.'
-          );
-        }
-
-        const samples = new Float32Array(AUDIO_SAMPLES);
+        const length = Math.max(input.audio.length, MIN_AUDIO_SAMPLES);
+        const blocks = Math.ceil(length / SAMPLES_PER_TOKEN);
+        const samples = new Float32Array(blocks * SAMPLES_PER_TOKEN);
         samples.set(input.audio);
 
-        tAudio.setData(samples);
-        model.execute('encode_audio', [tAudio], [tMedia]);
+        const tAudio = tensor('float32', [1, blocks, SAMPLES_PER_TOKEN], samples);
+
+        try {
+          tSampleCount.setData(BigInt64Array.of(BigInt(length)));
+          model.execute('encode_audio', [tAudio, tSampleCount], [tMedia]);
+        } finally {
+          tAudio.dispose();
+        }
       }
 
       const used = prefix + ids.length;

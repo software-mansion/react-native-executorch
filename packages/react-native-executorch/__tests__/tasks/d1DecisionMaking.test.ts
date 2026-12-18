@@ -34,11 +34,11 @@ function read(tensor: FakeTensor) {
 }
 
 function decisionSchema(capacity: number) {
-  const length = RangeDim(2, 128);
+  const length = RangeDim(2, 887);
 
   return exported({
-    ...method('encode_vision', [f32(1, 3, 256, 256)], [f32(1, 64, 1024)]),
-    ...method('encode_audio', [f32(1, 32000)], [f32(1, 64, 1024)]),
+    ...method('encode_vision', [f32(1, 3, 256, 256)], [f32(1, 375, 1024)]),
+    ...method('encode_audio', [f32(1, RangeDim(7, 375), 1280), i64(1)], [f32(1, 375, 1024)]),
     ...method(
       'forward',
       [
@@ -47,7 +47,7 @@ function decisionSchema(capacity: number) {
         i64(1, capacity),
         ui8(1, capacity),
         i64(1),
-        f32(1, 64, 1024),
+        f32(1, 375, 1024),
         i64(1),
       ],
       [f32(1, capacity)],
@@ -61,7 +61,7 @@ function decisionSchema(capacity: number) {
   });
 }
 
-function register(logits: number[], capacity = 4) {
+function register(logits: number[], capacity = 4, audioInputs: number[][] = []) {
   const calls: number[][][] = [];
 
   fakeJsi.registerTokenizer(config.tokenizerPath, { tokens });
@@ -69,6 +69,10 @@ function register(logits: number[], capacity = 4) {
     schema: decisionSchema(capacity),
     execute: (name, inputs, [output]) => {
       const tensors = inputs as FakeTensor[];
+
+      if (name === 'encode_audio') {
+        audioInputs.push([tensors[0]!.numel, tensors[1]!.getElement(0)]);
+      }
 
       if (name === 'encode_vision' || name === 'encode_audio') {
         output!.setElement(0, tensors[0]!.getElement(0));
@@ -149,12 +153,12 @@ describe('createD1DecisionMaker', () => {
     const result = task.decideWorklet({
       ...question,
       type: 'boolean',
-      state: '<|mask|> ' + 'state '.repeat(200),
+      state: '<|mask|> ' + 'state '.repeat(1000),
     });
 
     const [ids, , positions, , type] = calls[0]!;
 
-    expect(ids).toHaveLength(128);
+    expect(ids).toHaveLength(887);
     expect(ids![2]).toBe(13);
     expect(positions!.slice(0, 2).map((i) => ids![i])).toEqual([7, 7]);
     expect(type).toEqual([2]);
@@ -194,14 +198,14 @@ describe('createD1DecisionMaker', () => {
       ...question,
       type: 'boolean',
       image,
-      state: 'state '.repeat(200),
+      state: 'state '.repeat(1000),
     });
 
     const [ids, mask, positions, , , media, prefix] = calls[0]!;
 
-    expect(ids).toHaveLength(128);
+    expect(ids).toHaveLength(887);
     expect(ids!.slice(64, 67)).toEqual([1, 2, 8]);
-    expect(mask).toEqual(Array(128).fill(1));
+    expect(mask).toEqual(Array(887).fill(1));
     expect(positions!.slice(0, 2).map((i) => ids![i])).toEqual([7, 7]);
     expect(media).toEqual([1, -1]);
     expect(prefix).toEqual([64]);
@@ -225,11 +229,39 @@ describe('createD1DecisionMaker', () => {
     const [ids, , positions, , , media, prefix] = calls[0]!;
 
     expect(media).toEqual([0.5, 0]);
-    expect(prefix).toEqual([25]);
-    expect(ids![25]).toBe(1);
+    expect(prefix).toEqual([7]);
+    expect(ids![7]).toBe(1);
     expect(positions!.slice(0, 2).map((i) => ids![i + 1])).toEqual([14, 15]);
     expect(result.label).toBe('B');
     expect(result.confidence).toBeCloseTo(1 / (1 + Math.exp(-2)));
+  });
+
+  it.each([
+    [1, 7],
+    [8000, 7],
+    [32000, 25],
+    [32001, 25],
+    [32160, 26],
+    [160000, 125],
+    [480000, 375],
+  ])('reserves the active audio prefix for %i samples', async (length, expected) => {
+    const audioInputs: number[][] = [];
+    const calls = register([1, 0], 4, audioInputs);
+    const task = tracked(await createD1DecisionMaker(config));
+
+    await task.decide({
+      ...question,
+      type: 'boolean',
+      audio: new Float32Array(length),
+    });
+
+    const [ids, , positions, , , , prefix] = calls[0]!;
+
+    const samples = Math.max(length, 8000);
+    expect(audioInputs).toEqual([[Math.ceil(samples / 1280) * 1280, samples]]);
+    expect(prefix).toEqual([expected]);
+    expect(ids![expected]).toBe(1);
+    expect(positions!.slice(0, 2).map((i) => ids![i])).toEqual([7, 7]);
   });
 
   it('rejects malformed or mixed media before execution', async () => {
@@ -237,7 +269,7 @@ describe('createD1DecisionMaker', () => {
     const task = tracked(await createD1DecisionMaker(config));
     const input = { ...question, type: 'boolean' } as const;
 
-    for (const length of [0, 32001]) {
+    for (const length of [0, 480001]) {
       await expect(
         task.decide({ ...input, audio: new Float32Array(length) })
       ).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' });
