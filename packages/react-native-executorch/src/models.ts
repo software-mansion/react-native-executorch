@@ -3968,10 +3968,6 @@ export const models = {
      * Liquid AI D1 Omni 600M accepts text, one image or up to 30 seconds of audio.
      * Both media inputs support optional text context. D1 returns probabilities
      * for each label or rating level, or the probability of `true` for a boolean.
-     *
-     * `DEFAULT` uses MLX with Core ML vision on physical iOS devices with both
-     * backends linked. It uses XNNPACK on Android, iOS simulators and builds
-     * missing either Apple backend.
      */
     D1_OMNI_600M: variants({
       MLX_COREML_INT8: D1_OMNI_600M_MLX_COREML_INT8,
