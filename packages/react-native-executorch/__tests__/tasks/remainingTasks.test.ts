@@ -20,6 +20,7 @@ import { createKeypointDetector } from '../../src/extensions/cv/tasks/keypointDe
 import { createSdxsTextToImage } from '../../src/extensions/cv/tasks/sdxsTextToImage';
 import { createFsmnVoiceActivityDetector } from '../../src/extensions/speech/tasks/fsmnVoiceActivityDetection';
 import { createWhisperSpeechToText } from '../../src/extensions/speech/tasks/whisperSpeechToText';
+import { models } from '../../src/models';
 import { fakeJsi } from '../support/fakeJsi';
 import type { FakeTensor } from '../support/fakeTensor';
 import { tracked } from '../support/lifetime';
@@ -46,6 +47,19 @@ describe('createKeypointDetector', () => {
       defaultConfidenceThreshold: 0.5,
     },
   } as const;
+
+  it('maps short-range BlazeFace landmarks back through letterboxing at the default threshold', async () => {
+    const { modelOpts } = models.keypointDetection.BLAZEFACE_SHORT.XNNPACK_FP32;
+    fakeJsi.registerModel(MODEL_PATH, {
+      schema: exported(method('forward', [f32(1, 3, 128, 128)], [f32(1, 4), f32(1), f32(1, 6, 3)])),
+      execute: writesOutputs([32, 48, 96, 80], [0.6], Array(6).fill([64, 64, 1]).flat()),
+    });
+    const detector = tracked(await createKeypointDetector({ modelPath: MODEL_PATH, modelOpts }));
+    const image = imageBuffer(256, 128);
+    const [face] = await detector.detectKeypoints(image);
+    expect(face?.landmarks.noseTip).toMatchObject({ x: 128, y: 64 });
+    expect(await detector.detectKeypoints(image, { confidenceThreshold: 0.75 })).toEqual([]);
+  });
 
   it('accepts a model whose keypoint output matches the landmark count', async () => {
     fakeJsi.registerModel(MODEL_PATH, {
