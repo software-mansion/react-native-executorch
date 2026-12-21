@@ -24,11 +24,6 @@ const MODEL_OPTIONS: ModelOption[] = [
     value: models.keypointDetection.BLAZEFACE_SHORT.XNNPACK_FP32,
   },
   {
-    label: 'BlazeFace Short (Vulkan FP16)',
-    value: models.keypointDetection.BLAZEFACE_SHORT.VULKAN_FP16,
-    disabled: Platform.OS !== 'android',
-  },
-  {
     label: 'Face Mesh (XNNPACK FP32)',
     value: models.keypointDetection.FACEMESH.XNNPACK_FP32,
   },
