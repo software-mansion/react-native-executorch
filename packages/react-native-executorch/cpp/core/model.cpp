@@ -24,6 +24,7 @@
 
 #include <jsi/jsi.h>
 
+#include <executorch/backends/mlx/runtime/backend_options.h>
 #include <executorch/runtime/backend/interface.h>
 #include <executorch/runtime/backend/options.h>
 #include <executorch/runtime/core/error.h>
@@ -45,8 +46,8 @@ void capMlxBufferCache() {
     static std::once_flag once;
     std::call_once(once, [] {
         executorch::runtime::BackendOptions<1> options;
-        options.set_option("cache_limit_bytes", kMlxCacheLimitBytes);
-        std::ignore = executorch::runtime::set_option("MLXBackend", options.view());
+        options.set_option(executorch::backends::mlx::kCacheLimitBytesKey, kMlxCacheLimitBytes);
+        std::ignore = executorch::runtime::set_option(executorch::backends::mlx::kMLXBackendId, options.view());
     });
 }
 
