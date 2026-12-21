@@ -20,6 +20,10 @@ const MODEL_OPTIONS: ModelOption[] = [
     value: models.keypointDetection.BLAZEFACE.XNNPACK_FP32,
   },
   {
+    label: 'BlazeFace Short (XNNPACK FP32)',
+    value: models.keypointDetection.BLAZEFACE_SHORT.XNNPACK_FP32,
+  },
+  {
     label: 'Face Mesh (XNNPACK FP32)',
     value: models.keypointDetection.FACEMESH.XNNPACK_FP32,
   },

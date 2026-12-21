@@ -927,6 +927,11 @@ const BLAZEFACE_VULKAN_FP16: KeypointDetectorModel<'xyxy', BlazeFaceLandmark> = 
   modelOpts: BLAZEFACE_XNNPACK_FP32.modelOpts,
 };
 
+const BLAZEFACE_SHORT_XNNPACK_FP32: KeypointDetectorModel<'xyxy', BlazeFaceLandmark> = {
+  modelPath: `${BASE_URL}/BlazeFace-Short-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/blazeface_short_xnnpack_fp32.pte`,
+  modelOpts: { ...BLAZEFACE_XNNPACK_FP32.modelOpts, defaultConfidenceThreshold: 0.5 },
+};
+
 const YOLO26_POSE_OPTS = {
   boxFormat: 'xyxy' as const,
   resizeMode: 'letterbox' as const,
@@ -3207,13 +3212,20 @@ export const models = {
    */
   keypointDetection: {
     /**
-     * MediaPipe BlazeFace lightweight face detection and 6-point facial
+     * MediaPipe BlazeFace (256×256 back camera) face detection and 6-point facial
      * landmark locator (eyes, nose, mouth, ears, see
      * {@link BLAZEFACE_LANDMARKS}).
      */
     BLAZEFACE: variants({
       XNNPACK_FP32: BLAZEFACE_XNNPACK_FP32,
       VULKAN_FP16: BLAZEFACE_VULKAN_FP16,
+    }),
+    /**
+     * MediaPipe BlazeFace Short (128×128) for selfies and close-up faces.
+     * Returns the same six {@link BLAZEFACE_LANDMARKS} as BLAZEFACE.
+     */
+    BLAZEFACE_SHORT: variants({
+      XNNPACK_FP32: BLAZEFACE_SHORT_XNNPACK_FP32,
     }),
     /**
      * MediaPipe Face Mesh: a dense 468-point 3-D mesh (see
