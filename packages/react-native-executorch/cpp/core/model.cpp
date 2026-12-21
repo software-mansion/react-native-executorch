@@ -47,7 +47,7 @@ void capMlxBufferCache() {
     std::call_once(once, [] {
         executorch::runtime::BackendOptions<1> options;
         options.set_option(executorch::backends::mlx::kCacheLimitBytesKey, kMlxCacheLimitBytes);
-        std::ignore = executorch::runtime::set_option(executorch::backends::mlx::kMLXBackendId, options.view());
+        std::ignore = executorch::runtime::set_option(static_cast<const char *>(executorch::backends::mlx::kMLXBackendId), options.view());
     });
 }
 
