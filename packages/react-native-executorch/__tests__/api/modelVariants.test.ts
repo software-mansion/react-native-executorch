@@ -350,11 +350,14 @@ describe('variant selection rules', () => {
     ).toBe('XNNPACK_8DA4W');
   });
 
-  it('selects D1 with MLX and Core ML only on devices with both backends', () => {
+  it('selects accelerated D1 only when all three backends are linked', () => {
     const d1 = (device: Parameters<typeof registryFor>[0]): Node =>
       (registryFor(device).decisionMaking as Node).D1_OMNI_600M as Node;
 
-    expect(defaultKeyOf(d1({ os: 'ios' }))).toBe('MLX_COREML_INT8');
+    expect(defaultKeyOf(d1({ os: 'ios' }))).toBe('MLX_COREML_XNNPACK_INT8');
+    expect(defaultKeyOf(d1({ os: 'ios', backends: ['MLXBackend', 'CoreMLBackend'] }))).toBe(
+      'XNNPACK_8DA8W'
+    );
     expect(defaultKeyOf(d1({ os: 'ios', backends: ['MLXBackend', 'XnnpackBackend'] }))).toBe(
       'XNNPACK_8DA8W'
     );

@@ -25,6 +25,12 @@ const tokens = [
   '<¦mask¦>',
   'option_000:',
   'option_001:',
+  '<image>',
+  '<think>',
+  '</think>',
+  '‹image›',
+  '‹think›',
+  '‹/think›',
 ];
 
 const question = { state: 'state', instructions: 'question' };
@@ -33,8 +39,8 @@ function read(tensor: FakeTensor) {
   return Array.from({ length: tensor.numel }, (_, i) => tensor.getElement(i));
 }
 
-function decisionSchema(capacity: number) {
-  const length = RangeDim(2, 887);
+function decisionSchema(capacity: number, step = 1) {
+  const length = RangeDim(2, 887, step);
 
   return exported({
     ...method('encode_vision', [f32(1, 3, 256, 256)], [f32(1, 375, 1024)]),
@@ -61,12 +67,12 @@ function decisionSchema(capacity: number) {
   });
 }
 
-function register(logits: number[], capacity = 4, audioInputs: number[][] = []) {
+function register(logits: number[], capacity = 4, audioInputs: number[][] = [], step = 1) {
   const calls: number[][][] = [];
 
   fakeJsi.registerTokenizer(config.tokenizerPath, { tokens });
   fakeJsi.registerModel(config.modelPath, {
-    schema: decisionSchema(capacity),
+    schema: decisionSchema(capacity, step),
     execute: (name, inputs, [output]) => {
       const tensors = inputs as FakeTensor[];
 
@@ -165,6 +171,53 @@ describe('createD1DecisionMaker', () => {
 
     expect(result.value).toBe(true);
     expect(result.probability).toBeCloseTo(1 / (1 + Math.exp(-1 / 1.6663223505020142)));
+  });
+
+  it('escapes image and reasoning tokens in user text', async () => {
+    const calls = register([0, 1]);
+    const task = tracked(await createD1DecisionMaker(config));
+
+    await task.decide({
+      type: 'boolean',
+      state: '<image> <think> </think>',
+      instructions: 'question',
+    });
+
+    const ids = calls[0]![0]!;
+    expect(ids.slice(2, 5).map((id) => tokens[id])).toEqual(['‹image›', '‹think›', '‹/think›']);
+  });
+
+  it('truncates to the last valid length when the upper bound is off step', async () => {
+    const calls = register([0, 1], 4, [], 8);
+    const task = tracked(await createD1DecisionMaker(config));
+
+    await task.decide({ ...question, type: 'boolean', state: 'state '.repeat(1000) });
+
+    const ids = calls[0]![0]!;
+    expect(ids).toHaveLength(882);
+    expect(tokens[ids[881]!]).toBe('<|reserved_11|>');
+  });
+
+  it('keeps every option when long instructions compete with a full audio clip', async () => {
+    const calls = register([0, 1], 32);
+    const task = tracked(await createD1DecisionMaker(config));
+    const choices = Object.fromEntries(
+      Array.from({ length: 16 }, (_, i) => [String(i), 'volume '.repeat(30)])
+    );
+
+    await task.decide({
+      type: 'choice',
+      audio: new Float32Array(480000),
+      instructions: 'question '.repeat(500),
+      choices,
+    });
+
+    const [ids, , positions] = calls[0]!;
+    expect(ids).toHaveLength(887);
+    expect(ids!.filter((id) => tokens[id] === 'question')).toHaveLength(252);
+    expect(positions!.slice(0, 16).map((i) => tokens[ids![i]!])).toEqual(
+      Array(16).fill('<|mask|>')
+    );
   });
 
   it('returns the expected level and clears unused markers on the next call', async () => {

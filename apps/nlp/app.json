@@ -15,14 +15,18 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.nlp"
+      "bundleIdentifier": "com.anonymous.nlp",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Record an audio clip for the decision model to analyze on your device."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icons/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.anonymous.nlp"
+      "package": "com.anonymous.nlp",
+      "permissions": ["android.permission.RECORD_AUDIO"]
     },
     "web": {
       "favicon": "./assets/icons/favicon.png"

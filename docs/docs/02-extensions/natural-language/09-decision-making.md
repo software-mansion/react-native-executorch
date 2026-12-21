@@ -140,12 +140,12 @@ console.log(result.value);
 
 [LiquidAI D1 Omni 600M](https://huggingface.co/software-mansion/d1-omni-600M-ExecuTorch) is available under `models.decisionMaking.D1_OMNI_600M`. Enable `decisionMaking` if you select native features individually.
 
-| Preset            | Platform                                        | Backends                                                    |
-| ----------------- | ----------------------------------------------- | ----------------------------------------------------------- |
-| `MLX_COREML_INT8` | Physical iPhone or iPad running iOS 18 or newer | MLX for decisions, Core ML for images and XNNPACK for audio |
-| `XNNPACK_8DA8W`   | Android and iOS                                 | XNNPACK for all inputs                                      |
+| Preset                    | Platform                                        | Backends                                                    |
+| ------------------------- | ----------------------------------------------- | ----------------------------------------------------------- |
+| `MLX_COREML_XNNPACK_INT8` | Physical iPhone or iPad running iOS 18 or newer | MLX for decisions, Core ML for images and XNNPACK for audio |
+| `XNNPACK_8DA8W`           | Android and iOS                                 | XNNPACK for all inputs                                      |
 
-`DEFAULT` selects `MLX_COREML_INT8` on physical iOS devices with MLX and Core ML linked. Android, iOS simulators and builds missing either Apple backend use `XNNPACK_8DA8W`. Both programs include the vision and audio encoders.
+Both variants require XNNPACK. On physical iOS devices that also link MLX and Core ML, `DEFAULT` selects `MLX_COREML_XNNPACK_INT8`. Otherwise it selects `XNNPACK_8DA8W`.
 
 ## API Reference
 

@@ -23,6 +23,7 @@ const MIN_OPTION_BUDGET = 96;
 const TOKENS_PER_OPTION = 24;
 const QUESTION_OVERHEAD = 32;
 const OPTION_DELIMITERS = 3;
+const PROMPT_DELIMITERS = 4; // BOS, state, question and decide.
 
 /**
  * Resolves the reserved D1 tokens once when the decision maker is created.
@@ -54,7 +55,9 @@ export function d1Tokens(tokenizer: Tokenizer) {
 function encode(tokenizer: Tokenizer, text: string, limit: number) {
   'worklet';
 
-  const escaped = text.replace(/<\|([A-Za-z0-9_]+)\|>/g, '<¦$1¦>');
+  const escaped = text
+    .replace(/<\|([A-Za-z0-9_]+)\|>/g, '<¦$1¦>')
+    .replace(/<(image|\/?think)>/g, '‹$1›');
   const ids = tokenizer.encode(escaped);
 
   return Array.from(ids.subarray(0, limit));
@@ -158,28 +161,29 @@ export function prepareDecision(
   const budget = Math.max(MIN_OPTION_BUDGET, Math.min(requested, Math.floor(textLength / 2)));
   const perOption = Math.max(2, Math.floor(budget / count) - OPTION_DELIMITERS);
 
-  const question = [tokens.question, ...encode(tokenizer, input.instructions, budget - 1)];
-  const markers: number[] = [];
+  const descriptions = options.map((option) => encode(tokenizer, ' ' + option, perOption));
+  const optionLength = descriptions.reduce((sum, ids) => sum + ids.length + OPTION_DELIMITERS, 0);
+  const available = textLength - PROMPT_DELIMITERS - optionLength;
 
-  for (const option of options) {
-    const description = encode(tokenizer, ' ' + option, perOption);
-
-    markers.push(question.length + 1);
-    question.push(tokens.option, tokens.marker, ...description, tokens.end);
-  }
-
-  question.push(tokens.decide);
-
-  // Leave two positions for BOS and the state delimiter.
-  const room = textLength - question.length - 2;
-
-  if (room < 0) {
+  if (available < 0) {
     throw RnExecuTorchError(
       'INVALID_ARGUMENT',
       'decide: Question and options exceed the model context.'
     );
   }
 
+  const instructions = encode(tokenizer, input.instructions, Math.min(budget - 1, available));
+  const question = [tokens.question, ...instructions];
+  const markers: number[] = [];
+
+  for (const description of descriptions) {
+    markers.push(question.length + 1);
+    question.push(tokens.option, tokens.marker, ...description, tokens.end);
+  }
+
+  question.push(tokens.decide);
+
+  const room = available - instructions.length;
   const state = input.state ?? (input.audio ? '{}' : '');
   const prefix = [tokens.bos, tokens.state, ...encode(tokenizer, state, room)];
   const positions = new BigInt64Array(capacity);

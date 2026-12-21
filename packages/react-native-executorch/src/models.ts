@@ -2191,7 +2191,7 @@ const D1_OMNI_600M_XNNPACK_8DA8W: D1DecisionModel = {
   tokenizerPath: D1_OMNI_600M_TOKENIZER,
 };
 
-const D1_OMNI_600M_MLX_COREML_INT8: D1DecisionModel = {
+const D1_OMNI_600M_MLX_COREML_XNNPACK_INT8: D1DecisionModel = {
   modelPath: `${D1_OMNI_600M_BASE_URL}/mlx/d1_omni_600m_coreml_mlx_int8.pte`,
   tokenizerPath: D1_OMNI_600M_TOKENIZER,
 };
@@ -3970,8 +3970,8 @@ export const models = {
      * for each label or rating level, or the probability of `true` for a boolean.
      */
     D1_OMNI_600M: variants({
-      MLX_COREML_INT8: D1_OMNI_600M_MLX_COREML_INT8,
       XNNPACK_8DA8W: D1_OMNI_600M_XNNPACK_8DA8W,
+      MLX_COREML_XNNPACK_INT8: D1_OMNI_600M_MLX_COREML_XNNPACK_INT8,
     }),
   },
 

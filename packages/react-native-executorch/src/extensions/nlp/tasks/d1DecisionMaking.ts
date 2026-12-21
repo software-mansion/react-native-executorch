@@ -275,6 +275,7 @@ export async function createD1DecisionMaker(
 
     const [capacity] = dims.constant('K');
     const [range] = dims.range('S');
+    const maxLength = range.max - ((range.max - range.min) % range.step);
 
     const tokenizer = scope.track(await wrapAsync(loadTokenizer, runtime)(tokenizerPath));
     const tokens = d1Tokens(tokenizer);
@@ -318,7 +319,7 @@ export async function createD1DecisionMaker(
         prefix = audioTokenCount(input.audio.length);
       }
 
-      const prompt = prepareDecision(input, tokenizer, tokens, range.max, capacity, prefix);
+      const prompt = prepareDecision(input, tokenizer, tokens, maxLength, capacity, prefix);
       const { ids, positions, questionType, count } = prompt;
 
       if (input.image) {
