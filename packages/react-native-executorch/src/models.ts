@@ -2662,15 +2662,16 @@ const QWEN2_5_3B_MLX_INT4: LLMModel = {
 };
 
 const GEMMA4_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-text-ExecuTorch/${VERSION_TAG}`;
-// v1.1.0-dev until 1.1.0: the omni repo's v1.0.0 tag holds ExecuTorch 1.4.1
+// v0.11.1 until 1.1.0: the omni repo's v1.0.0 tag holds ExecuTorch 1.4.1
 // exports (#1682). The text-only repo above has no such conflict.
-const GEMMA4_OMNI_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${NEXT_VERSION_TAG}`;
+const GEMMA4_OMNI_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${PREVIOUS_VERSION_TAG}`;
+// XNNPACK and MLX encode images at the HF geometry, 672x960 (#1661).
+const GEMMA4_OMNI_NEXT_BASE_URL = `${BASE_URL}/gemma-4-E2B-it-ExecuTorch/${NEXT_VERSION_TAG}`;
 
-const GEMMA4_OMNI_PREPROCESSOR_CONFIG = {
+const gemma4OmniPreprocessorConfig = (height: number, width: number) => ({
   image: {
     visionToken: { start: '<|image>', end: '<image|>' },
-    // HF geometry: 3x3 pooling, 280 soft tokens (#1661).
-    targetShape: [1, 3, 672, 960] as const,
+    targetShape: [1, 3, height, width] as const,
     preprocessorOpts: {
       resizeMode: 'letterbox' as const,
       interpolation: 'linear' as const,
@@ -2680,7 +2681,7 @@ const GEMMA4_OMNI_PREPROCESSOR_CONFIG = {
   audio: {
     audioToken: { start: '<|audio>', end: '<audio|>' },
   },
-};
+});
 
 const GEMMA4_E2B_XNNPACK_8DA4W: LLMModel = {
   modelPath: `${GEMMA4_BASE_URL}/e2b/xnnpack/gemma_4_e2b_xnnpack_8da4w.pte`,
@@ -2698,25 +2699,25 @@ const GEMMA4_E2B_MLX_INT4: LLMModel = {
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
 };
 const GEMMA4_OMNI_E2B_XNNPACK_8DA4W: LLMModel = {
-  modelPath: `${GEMMA4_OMNI_BASE_URL}/e2b/xnnpack/gemma_4_e2b_xnnpack_8da4w.pte`,
+  modelPath: `${GEMMA4_OMNI_NEXT_BASE_URL}/e2b/xnnpack/gemma_4_e2b_xnnpack_8da4w.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
-  preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
+  preprocessorConfig: gemma4OmniPreprocessorConfig(672, 960),
 };
 const GEMMA4_OMNI_E2B_VULKAN_8DA4W: LLMModel = {
   modelPath: `${GEMMA4_OMNI_BASE_URL}/e2b/vulkan/gemma_4_e2b_vulkan_8da4w.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
-  preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
+  preprocessorConfig: gemma4OmniPreprocessorConfig(448, 640),
 };
 const GEMMA4_OMNI_E2B_MLX_INT4: LLMModel = {
-  modelPath: `${GEMMA4_OMNI_BASE_URL}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
+  modelPath: `${GEMMA4_OMNI_NEXT_BASE_URL}/e2b/mlx/gemma_4_e2b_mlx_int4.pte`,
   tokenizerPath: `${GEMMA4_BASE_URL}/e2b/tokenizer.json`,
   tokenizerConfigPath: `${GEMMA4_BASE_URL}/e2b/tokenizer_config.json`,
   modalities: ['image', 'audio'],
-  preprocessorConfig: GEMMA4_OMNI_PREPROCESSOR_CONFIG,
+  preprocessorConfig: gemma4OmniPreprocessorConfig(672, 960),
 };
 
 const QWEN3_BASE_URL = `${BASE_URL}/Qwen3-ExecuTorch/${VERSION_TAG}`;
