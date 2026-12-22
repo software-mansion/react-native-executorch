@@ -110,7 +110,10 @@ export default function App() {
         <Text style={styles.title}>ExecuTorch benchmarks</Text>
         <Text style={styles.meta}>
           {config.label} · {config.only.length > 0 ? 'custom' : config.suite} ·{' '}
-          {selection.cases.length} models × {config.repeats} runs · {config.iterations} iterations
+          {selection.cases.length} models ·{' '}
+          {config.qualityOnly
+            ? 'quality only'
+            : `${config.repeats} runs × ${config.iterations} iterations`}
         </Text>
         <Text style={styles.meta}>
           sink: {config.sink ?? 'console only'}

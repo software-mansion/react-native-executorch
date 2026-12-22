@@ -644,6 +644,7 @@ async function main() {
         buildType: options.buildType,
         clocksPinned,
         settings: body.settings,
+        // Keep explicit ids even if a model disappeared or was skipped.
         plannedCases: options.only ? options.only.split(',').map((id) => id.trim()) : body.cases,
         startedAt: new Date().toISOString(),
       };
@@ -667,6 +668,12 @@ async function main() {
       }
       if (existing.header) {
         const mismatches = headerMismatches(existing.header, runHeader);
+        if (
+          options.qualityOnly &&
+          JSON.stringify(existing.header.plannedCases) !== JSON.stringify(runHeader.plannedCases)
+        ) {
+          mismatches.push('different quality-only case selection');
+        }
         if (mismatches.length > 0) {
           fatal(
             `--resume would mix incomparable measurements into ${paths.jsonl}:\n  ` +

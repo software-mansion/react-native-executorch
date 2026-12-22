@@ -897,6 +897,15 @@ const marianTranslation: Driver<MarianInstance> = {
   }),
 };
 
+const englishToGermanQuality = async (instance: VersorTranslator | LLMTranslator) => ({
+  kind: 'translation',
+  text: await instance.translate(TRANSLATION_TEXT.en!, {
+    sourceLanguage: 'en',
+    targetLanguage: 'de',
+  }),
+  reference: TRANSLATION_TEXT.de,
+});
+
 /** versorMT: one model for every pair, timed on English to German on the worklet. */
 const versorTranslation: Driver<VersorTranslator> = {
   create: (config: VersorTranslatorModel) => createVersorTranslator(config),
@@ -907,6 +916,7 @@ const versorTranslation: Driver<VersorTranslator> = {
       return translateWorklet(text, { sourceLanguage: 'en', targetLanguage: 'de' }).length;
     };
   },
+  quality: englishToGermanQuality,
   note: 'English to German; the output length decides the decode count.',
 };
 
@@ -917,14 +927,7 @@ const llmTranslation: Driver<LLMTranslator> = {
   runAsync: (instance) => async () =>
     (await instance.translate(TRANSLATION_TEXT.en!, { sourceLanguage: 'en', targetLanguage: 'de' }))
       .length,
-  quality: async (instance) => ({
-    kind: 'translation',
-    text: await instance.translate(TRANSLATION_TEXT.en!, {
-      sourceLanguage: 'en',
-      targetLanguage: 'de',
-    }),
-    reference: TRANSLATION_TEXT.de,
-  }),
+  quality: englishToGermanQuality,
   note: 'English to German; the output length decides the decode count.',
 };
 

@@ -158,8 +158,11 @@ export interface RunSettings {
 export function runSettings(): RunSettings {
   return {
     suite: config.only.length > 0 ? config.only.join(',') : config.suite,
-    ...(config.suite === 'llm-rewind' ? { workload: 'llm-rewind' } : {}),
-    ...(config.qualityOnly ? { workload: 'quality-only' as const } : {}),
+    workload: config.qualityOnly
+      ? 'quality-only'
+      : config.suite === 'llm-rewind'
+        ? 'llm-rewind'
+        : undefined,
     iterations: config.iterations,
     warmup: config.warmup,
     memoryIterations: config.memoryIterations,
