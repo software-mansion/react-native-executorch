@@ -1,0 +1,22 @@
+{
+  "inputSpecVersion": 1,
+  "quality": {
+    "v": 2,
+    "kind": "detections",
+    "detections": [
+      {
+        "label": "keypoints",
+        "confidence": 0.891,
+        "box": [176.8, 100.8, 364.1, 288.1],
+        "landmarks": {
+          "leftEye": [225.2, 153],
+          "rightEye": [305.7, 148.2],
+          "noseTip": [265.8, 193.8],
+          "mouthCenter": [268.9, 234.4],
+          "leftEar": [188.7, 177.3],
+          "rightEar": [352, 168.2]
+        }
+      }
+    ]
+  }
+}

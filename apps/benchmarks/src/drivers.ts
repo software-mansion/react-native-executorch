@@ -82,7 +82,7 @@ import {
   labelMap,
   poolMap,
   SPEECH_REFERENCE,
-  thumbnail,
+  imageSummary,
   top,
   vector,
   xyxy,
@@ -178,10 +178,7 @@ const styleTransfer: Driver = {
     'worklet';
     return instance.transferStyleWorklet(IMAGE_512).width;
   },
-  quality: async (instance, { photo512 }) => ({
-    kind: 'image',
-    thumbnail: thumbnail(await instance.transferStyle(photo512)),
-  }),
+  quality: async (instance, { photo512 }) => imageSummary(await instance.transferStyle(photo512)),
 };
 
 const semanticSegmentation: Driver = {
@@ -326,10 +323,8 @@ const inpainting: Driver = {
     'worklet';
     return instance.inpaintWorklet(IMAGE_512, INPAINTING_MASK).data.length;
   },
-  quality: async (instance, { photo512 }) => ({
-    kind: 'image',
-    thumbnail: thumbnail(await instance.inpaint(photo512, INPAINTING_MASK)),
-  }),
+  quality: async (instance, { photo512 }) =>
+    imageSummary(await instance.inpaint(photo512, INPAINTING_MASK)),
 };
 
 const colbertEmbeddings: Driver = {
@@ -471,10 +466,7 @@ const textToImage: Driver = {
     'worklet';
     return instance.generateWorklet(SDXS_PROMPT, SDXS_SEED).width;
   },
-  quality: async (instance) => ({
-    kind: 'image',
-    thumbnail: thumbnail(await instance.generate(SDXS_PROMPT, SDXS_SEED)),
-  }),
+  quality: async (instance) => imageSummary(await instance.generate(SDXS_PROMPT, SDXS_SEED)),
 };
 
 /**
@@ -905,6 +897,15 @@ const marianTranslation: Driver<MarianInstance> = {
   }),
 };
 
+const englishToGermanQuality = async (instance: VersorTranslator | LLMTranslator) => ({
+  kind: 'translation',
+  text: await instance.translate(TRANSLATION_TEXT.en!, {
+    sourceLanguage: 'en',
+    targetLanguage: 'de',
+  }),
+  reference: TRANSLATION_TEXT.de,
+});
+
 /** versorMT: one model for every pair, timed on English to German on the worklet. */
 const versorTranslation: Driver<VersorTranslator> = {
   create: (config: VersorTranslatorModel) => createVersorTranslator(config),
@@ -915,6 +916,7 @@ const versorTranslation: Driver<VersorTranslator> = {
       return translateWorklet(text, { sourceLanguage: 'en', targetLanguage: 'de' }).length;
     };
   },
+  quality: englishToGermanQuality,
   note: 'English to German; the output length decides the decode count.',
 };
 
@@ -925,14 +927,7 @@ const llmTranslation: Driver<LLMTranslator> = {
   runAsync: (instance) => async () =>
     (await instance.translate(TRANSLATION_TEXT.en!, { sourceLanguage: 'en', targetLanguage: 'de' }))
       .length,
-  quality: async (instance) => ({
-    kind: 'translation',
-    text: await instance.translate(TRANSLATION_TEXT.en!, {
-      sourceLanguage: 'en',
-      targetLanguage: 'de',
-    }),
-    reference: TRANSLATION_TEXT.de,
-  }),
+  quality: englishToGermanQuality,
   note: 'English to German; the output length decides the decode count.',
 };
 

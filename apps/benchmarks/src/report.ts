@@ -137,7 +137,7 @@ export interface CaseResult {
 /** The settings a run was taken under. Two runs are compared against these. */
 export interface RunSettings {
   readonly suite: string;
-  readonly workload?: 'llm-rewind';
+  readonly workload?: 'llm-rewind' | 'quality-only';
   readonly iterations: number;
   readonly warmup: number;
   readonly memoryIterations: number;
@@ -158,7 +158,11 @@ export interface RunSettings {
 export function runSettings(): RunSettings {
   return {
     suite: config.only.length > 0 ? config.only.join(',') : config.suite,
-    ...(config.suite === 'llm-rewind' ? { workload: 'llm-rewind' } : {}),
+    workload: config.qualityOnly
+      ? 'quality-only'
+      : config.suite === 'llm-rewind'
+        ? 'llm-rewind'
+        : undefined,
     iterations: config.iterations,
     warmup: config.warmup,
     memoryIterations: config.memoryIterations,

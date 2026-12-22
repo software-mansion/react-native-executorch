@@ -208,6 +208,66 @@ baseline, against the same variant's previous output. Exits 1
 on any failure, on a baseline case the candidate did not score, or when nothing
 was scored; LLM checks only warn. `--no-quality` skips the pass.
 
+## Approving model outputs
+
+Use a fixed list of variants to check an export on a device. From this directory,
+with an Android phone connected, run
+
+```bash
+yarn bench --platform android --quality-only \
+  --only classification/efficientnet-v2-s-xnnpack-int8,style-transfer/candy-xnnpack-int8 \
+  --out results/check
+yarn bench:verify results/check.jsonl
+```
+
+To run all reviewed iOS cases, set `IOS_DEVICE_ID` to the phone's identifier from
+Xcode’s Devices and Simulators window. Connect the phone and Mac to the same network
+and allow local network access when prompted.
+
+```bash
+ids=$(cd approved/ios && printf '%s\n' */*.json | sed 's/\.json$//' | paste -sd, -)
+yarn bench --platform ios --quality-only --only "$ids" --out results/ios
+yarn bench:verify results/ios.jsonl
+```
+
+The speech references include transcripts from the [quality inputs](quality-inputs/README.md),
+which lists their sources and licenses.
+
+`--quality-only` loads each model once, runs its quality check and disposes it.
+It skips the thermal gate, warmup, timing and memory passes. Use one repeat and
+a standard suite. Choose a fresh `--out` for the next run or use `--resume` with
+the same selection after an interruption. Use `--url-map` to test a new export
+under the same variant id.
+
+Verification checks every id in the recorded plan. With `--only`, this includes
+explicitly requested models even if they disappeared or the phone skipped them.
+With broader filters the plan covers the runnable models. A missing result or
+reference, incompatible input or quality version, changed output kind, failed
+check, warning (including LLM drift) or case without a score fails verification.
+Other variants outside the plan can have their own runs.
+
+Inspect `results/check.jsonl.review/` before updating references. The received
+JSON contains the quality summary. For images, open the received JPEG alongside
+the approved JPEG and the absolute pixel difference when a reference exists.
+The same 25 dB minimum PSNR applies to the 16×16 RGB thumbnail and the 128×128
+JPEG preview. The larger preview is collected only with `--quality-only`.
+For SDXS the prompt and seed are fixed in `src/inputs.ts`.
+
+For a new variant, the first verification reports a missing approval and still
+writes the received files. Once you have checked **every** output in the run
+against a known-good export, explicitly accept the selection and verify again.
+
+```bash
+yarn bench:approve results/check.jsonl
+yarn bench:verify results/check.jsonl
+git status --short approved/
+```
+
+Approval replaces the selected references in `approved/<platform>/<task>/`.
+It validates the whole selection before writing. Commit only the reviewed JSON
+and matching JPEG files. Run the models again to check repeatability. Keep raw
+runs and review artifacts under the ignored `results/` directory.
+
 ## Publishing to the docs
 
 The docs benchmarks page reads `measured.json`. Its source runs are committed

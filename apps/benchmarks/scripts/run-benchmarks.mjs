@@ -80,6 +80,7 @@ function parseArgs(argv) {
     launch: true,
     memory: true,
     quality: true,
+    qualityOnly: false,
     resume: false,
     keepModels: false,
     order: 'registry',
@@ -90,6 +91,7 @@ function parseArgs(argv) {
     const arg = argv[i];
     if (arg === '--no-launch') options.launch = false;
     else if (arg === '--no-memory') options.memory = false;
+    else if (arg === '--quality-only') options.qualityOnly = true;
     else if (arg === '--no-quality') options.quality = false;
     else if (arg === '--resume') options.resume = true;
     else if (arg === '--keep-models') options.keepModels = true;
@@ -102,6 +104,14 @@ function parseArgs(argv) {
     } else throw new Error(`Unexpected argument ${arg}`);
   }
 
+  if (options.qualityOnly) {
+    if (!options.quality || options.suite === 'llm-rewind' || Number(options.repeats) !== 1) {
+      throw new Error('--quality-only requires quality enabled, one repeat and a standard suite');
+    }
+    options.iterations = options.warmup = options.memoryIterations = '0';
+    options.loadIterations = '1';
+    options.memory = false;
+  }
   if (options.urlMap) {
     // Inline JSON or a path to a JSON file, normalised to compact JSON for the app.
     const raw = existsSync(options.urlMap) ? readFileSync(options.urlMap, 'utf8') : options.urlMap;
@@ -600,7 +610,11 @@ async function main() {
       // would be labelled with settings that were not the ones requested.
       const stale = [];
       if (body.label !== options.label) stale.push(`label ${body.label} != ${options.label}`);
-      const workload = options.suite === 'llm-rewind' ? 'llm-rewind' : undefined;
+      const workload = options.qualityOnly
+        ? 'quality-only'
+        : options.suite === 'llm-rewind'
+          ? 'llm-rewind'
+          : undefined;
       if (body.settings?.workload !== workload) {
         stale.push(
           `workload ${body.settings?.workload ?? 'standard'} != ${workload ?? 'standard'}`
@@ -630,6 +644,8 @@ async function main() {
         buildType: options.buildType,
         clocksPinned,
         settings: body.settings,
+        // Keep explicit ids even if a model disappeared or was skipped.
+        plannedCases: options.only ? options.only.split(',').map((id) => id.trim()) : body.cases,
         startedAt: new Date().toISOString(),
       };
 
@@ -652,6 +668,12 @@ async function main() {
       }
       if (existing.header) {
         const mismatches = headerMismatches(existing.header, runHeader);
+        if (
+          options.qualityOnly &&
+          JSON.stringify(existing.header.plannedCases) !== JSON.stringify(runHeader.plannedCases)
+        ) {
+          mismatches.push('different quality-only case selection');
+        }
         if (mismatches.length > 0) {
           fatal(
             `--resume would mix incomparable measurements into ${paths.jsonl}:\n  ` +
@@ -856,6 +878,7 @@ async function main() {
     EXPO_PUBLIC_BENCH_KEEP_MODELS: options.keepModels ? '1' : '0',
     EXPO_PUBLIC_BENCH_ORDER: options.order,
     EXPO_PUBLIC_BENCH_MEMORY: options.memory ? '1' : '0',
+    EXPO_PUBLIC_BENCH_QUALITY_ONLY: options.qualityOnly ? '1' : '0',
     EXPO_PUBLIC_BENCH_QUALITY: options.quality ? '1' : '0',
     EXPO_PUBLIC_BENCH_SINK: sink,
     EXPO_PUBLIC_BENCH_AUTOSTART: '1',
@@ -961,6 +984,7 @@ async function main() {
   const measured = readJsonl(paths.jsonl).cases;
   writeJson(paths.json, {
     ...report,
+    plannedCases: header.plannedCases,
     clocksPinned,
     buildType: options.buildType,
     relaunches,

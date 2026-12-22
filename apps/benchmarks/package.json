@@ -23,6 +23,8 @@
     "lint": "eslint . --ext .ts,.tsx --fix",
     "bench": "node scripts/run-benchmarks.mjs",
     "bench:compare": "node scripts/compare.mjs",
+    "bench:verify": "node scripts/approvals.mjs verify",
+    "bench:approve": "node scripts/approvals.mjs approve",
     "bench:quality": "node scripts/compare-quality.mjs",
     "bench:summary": "node scripts/summarize.mjs",
     "bench:sizes": "node scripts/fetch-variant-sizes.mjs",
