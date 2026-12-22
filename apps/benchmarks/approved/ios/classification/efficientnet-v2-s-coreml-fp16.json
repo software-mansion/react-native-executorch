@@ -1,0 +1,29 @@
+{
+  "inputSpecVersion": 1,
+  "quality": {
+    "v": 2,
+    "kind": "labels",
+    "top": [
+      {
+        "label": "military uniform",
+        "confidence": 0.824
+      },
+      {
+        "label": "suit, suit of clothes",
+        "confidence": 0.016
+      },
+      {
+        "label": "bow tie, bow-tie, bowtie",
+        "confidence": 0.009
+      },
+      {
+        "label": "bearskin, busby, shako",
+        "confidence": 0.006
+      },
+      {
+        "label": "Windsor tie",
+        "confidence": 0.003
+      }
+    ]
+  }
+}

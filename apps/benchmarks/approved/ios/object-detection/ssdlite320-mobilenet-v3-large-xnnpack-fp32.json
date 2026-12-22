@@ -1,0 +1,14 @@
+{
+  "inputSpecVersion": 1,
+  "quality": {
+    "v": 2,
+    "kind": "detections",
+    "detections": [
+      {
+        "label": "person",
+        "confidence": 0.998,
+        "box": [4.3, 1.2, 638.2, 637.6]
+      }
+    ]
+  }
+}

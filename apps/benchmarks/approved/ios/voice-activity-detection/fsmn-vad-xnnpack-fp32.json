@@ -1,0 +1,14 @@
+{
+  "inputSpecVersion": 1,
+  "quality": {
+    "v": 2,
+    "kind": "segments",
+    "durationS": 11,
+    "segments": [
+      [0.27, 2.22],
+      [3.26, 4.59],
+      [5.35, 7.99],
+      [8.14, 10.88]
+    ]
+  }
+}

@@ -220,6 +220,19 @@ yarn bench --platform android --quality-only \
 yarn bench:verify results/check.jsonl
 ```
 
+To run all reviewed iOS cases, set `IOS_DEVICE_ID` to the phone's identifier from
+Xcode’s Devices and Simulators window. Connect the phone and Mac to the same network
+and allow local network access when prompted.
+
+```bash
+ids=$(cd approved/ios && printf '%s\n' */*.json | sed 's/\.json$//' | paste -sd, -)
+yarn bench --platform ios --quality-only --only "$ids" --out results/ios
+yarn bench:verify results/ios.jsonl
+```
+
+The speech references include transcripts from the [quality inputs](quality-inputs/README.md),
+which lists their sources and licenses.
+
 `--quality-only` loads each model once, runs its quality check and disposes it.
 It skips the thermal gate, warmup, timing and memory passes. Use one repeat and
 a standard suite. Choose a fresh `--out` for the next run or use `--resume` with
