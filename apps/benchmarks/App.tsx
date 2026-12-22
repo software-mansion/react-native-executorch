@@ -139,8 +139,10 @@ export default function App() {
               {result.status === 'skipped' && <Text style={styles.rowPending}>{result.error}</Text>}
               {result.status === 'ok' && (
                 <Text style={styles.rowStats}>
-                  pipeline {result.pipeline?.median ?? 0} ms · load {Math.round(result.taskLoadMs)}{' '}
-                  ms
+                  {result.pipeline
+                    ? `pipeline ${result.pipeline.median} ms`
+                    : `quality ${result.quality?.kind}`}{' '}
+                  · load {Math.round(result.taskLoadMs)} ms
                   {result.memory ? ` · peak ${result.memory.peakMb} MB` : ''}
                   {result.gate?.temperatureC != null ? ` · ${result.gate.temperatureC}C` : ''}
                 </Text>
