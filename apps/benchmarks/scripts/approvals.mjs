@@ -104,14 +104,21 @@ export function review(run, { approve, root, output }) {
       const ok = findings.every((f) => f.level === 'ok');
       results.push({ id, ok, text: findings.map((f) => f.text).join(', ') });
       if (approve) {
-        pending.set(path + '.json', data);
+        // Preserve the repo formatter's compact arrays on a repeat approval.
+        const file = path + '.json';
+        const previous = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null;
+        if (JSON.stringify(previous) !== JSON.stringify(snapshot)) pending.set(file, data);
         if (image) pending.set(path + '.jpg', image);
       }
     } catch (error) {
       results.push({ id, ok: false, text: error.message });
     }
   }
-  if (results.every((r) => r.ok)) for (const [path, data] of pending) write(path, data);
+  if (results.every((r) => r.ok)) {
+    for (const [path, data] of pending) {
+      write(path, data);
+    }
+  }
   return results;
 }
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -96,4 +96,14 @@ test('higher-resolution PSNR catches changes with identical pooled thumbnails', 
     assert.ok(existsSync(artifact + '.' + name + '.jpg'));
   preview.pop();
   assert.equal(check(true)[0].ok, false);
+});
+
+test('approving the same output preserves existing JSON formatting', (t) => {
+  const { check, path } = fixture(t);
+  check(true);
+  const file = path + '.json';
+  const compact = JSON.stringify(JSON.parse(readFileSync(file, 'utf8')));
+  writeFileSync(file, compact);
+  assert.ok(check(true)[0].ok);
+  assert.equal(readFileSync(file, 'utf8'), compact);
 });
