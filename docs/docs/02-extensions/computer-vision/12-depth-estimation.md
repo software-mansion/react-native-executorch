@@ -126,11 +126,11 @@ See [Worklets & Threading](../../03-core-and-advanced/06-worklets-and-threading.
 
 Ready-to-use models are available in [`models.depthEstimation`](../../06-api-reference/variables/models.md#depthestimation):
 
-| Model Family                | Variants                                                                                 | Size Range         | Supported Backends                               | Notes                                                                       |
-| :-------------------------- | :--------------------------------------------------------------------------------------- | :----------------- | :----------------------------------------------- | :-------------------------------------------------------------------------- |
-| **Depth Anything V2 Small** | [See](../../06-api-reference/variables/models.md#depthestimationdepth_anything_v2_small) | 35.5 MB – 99.0 MB  | XNNPACK (CPU), Core ML (Apple), Vulkan (Android) | ViT-S/14 backbone with a 518 × 518 input and relative inverse depth output. |
-| **Depth Anything 3 Small**  | [See](../../06-api-reference/variables/models.md#depthestimationdepth_anything_v3_small) | 40.7 MB – 106.5 MB | XNNPACK (CPU), Core ML (Apple), Vulkan (Android) | Single-image relative depth with a 518 × 518 input.                         |
-| **ZipDepth Base**           | [See](../../06-api-reference/variables/models.md#depthestimationzipdepth_base)           | 12.8 MB – 24.9 MB  | XNNPACK (CPU), Core ML (Apple), Vulkan (Android) | Fast preset with a 384 × 384 input and relative inverse depth output.       |
+| Model Family                | Variants                                                                                 | Size Range         | Supported Backends                                       | Notes                                                                       |
+| :-------------------------- | :--------------------------------------------------------------------------------------- | :----------------- | :------------------------------------------------------- | :-------------------------------------------------------------------------- |
+| **Depth Anything V2 Small** | [See](../../06-api-reference/variables/models.md#depthestimationdepth_anything_v2_small) | 35.5 MB – 99.0 MB  | XNNPACK (CPU), Core ML (Apple), Vulkan and QNN (Android) | ViT-S/14 backbone with a 518 × 518 input and relative inverse depth output. |
+| **Depth Anything 3 Small**  | [See](../../06-api-reference/variables/models.md#depthestimationdepth_anything_v3_small) | 40.7 MB – 106.5 MB | XNNPACK (CPU), Core ML (Apple), Vulkan and QNN (Android) | Single-image relative depth with a 518 × 518 input.                         |
+| **ZipDepth Base**           | [See](../../06-api-reference/variables/models.md#depthestimationzipdepth_base)           | 12.8 MB – 24.9 MB  | XNNPACK (CPU), Core ML (Apple), Vulkan and QNN (Android) | Fast preset with a 384 × 384 input and relative inverse depth output.       |
 
 Depth Anything V2 and ZipDepth return relative inverse depth (larger means nearer), while Depth Anything 3 returns relative depth (larger means farther). All presets return raw float values through the same `DepthMap` API.
 
