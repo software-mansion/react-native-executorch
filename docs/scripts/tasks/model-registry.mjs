@@ -232,8 +232,10 @@ function collectLeaves(node, path, out, file) {
       if (ts.isCallExpression(init) && init.expression.getText(file) === 'deprecated') continue;
       const config = init.getText(file);
       const [backend, ...rest] = prop.name.getText(file).toLowerCase().split('_');
+      // Hybrid variants list every required backend before the precision.
+      const precisionParts = rest.filter((part) => !(part in BACKEND_LABELS));
       // OCR keys name only the backend; the precision is in the constant's name.
-      const precision = rest.length > 0 ? rest.join('_') : config.toLowerCase().split('_').pop();
+      const precision = precisionParts.join('_') || config.toLowerCase().split('_').pop();
       variants.push({ backend, precision, config });
     }
     if (variants.length > 0) out.push({ path, variants });
