@@ -2191,6 +2191,11 @@ const D1_OMNI_600M_XNNPACK_8DA8W: D1DecisionModel = {
   tokenizerPath: D1_OMNI_600M_TOKENIZER,
 };
 
+const D1_OMNI_600M_QNN_XNNPACK_8DA8W: D1DecisionModel = {
+  modelPath: `${D1_OMNI_600M_BASE_URL}/qnn/d1_omni_600m_qnn_8da8w_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: D1_OMNI_600M_TOKENIZER,
+};
+
 const D1_OMNI_600M_MLX_COREML_XNNPACK_INT8: D1DecisionModel = {
   modelPath: `${D1_OMNI_600M_BASE_URL}/mlx/d1_omni_600m_coreml_mlx_int8.pte`,
   tokenizerPath: D1_OMNI_600M_TOKENIZER,
@@ -3971,6 +3976,7 @@ export const models = {
      */
     D1_OMNI_600M: variants({
       XNNPACK_8DA8W: D1_OMNI_600M_XNNPACK_8DA8W,
+      QNN_XNNPACK_8DA8W: D1_OMNI_600M_QNN_XNNPACK_8DA8W,
       MLX_COREML_XNNPACK_INT8: D1_OMNI_600M_MLX_COREML_XNNPACK_INT8,
     }),
   },

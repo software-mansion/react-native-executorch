@@ -60,7 +60,7 @@ import {
 import RNBlobUtil from 'react-native-blob-util';
 
 import {
-  DECISION_INPUT,
+  DECISION_PROMPT,
   IMAGE_512,
   IMAGE_640,
   INPAINTING_MASK,
@@ -292,11 +292,11 @@ const decisionMaking: Driver<DecisionMaker> = {
   create: createD1DecisionMaker,
   run: (instance) => () => {
     'worklet';
-    const result = instance.decideWorklet(DECISION_INPUT);
+    const result = instance.decideWorklet({ ...DECISION_PROMPT, image: IMAGE_512 });
     return Object.keys(result.probabilities).length;
   },
-  quality: async (instance) => {
-    const { probabilities } = await instance.decide(DECISION_INPUT);
+  quality: async (instance, { photo512 }) => {
+    const { probabilities } = await instance.decide({ ...DECISION_PROMPT, image: photo512 });
     return {
       kind: 'labels',
       top: Object.entries(probabilities)
@@ -304,7 +304,7 @@ const decisionMaking: Driver<DecisionMaker> = {
         .sort((a, b) => b.confidence - a.confidence),
     };
   },
-  note: 'Text classification with four choices.',
+  note: 'Image classification with four choices, including image encoding.',
 };
 
 // Timed on text only, like the text embedders; the image and audio paths

@@ -143,9 +143,12 @@ console.log(result.value);
 | Preset                    | Platform                                        | Backends                                                    |
 | ------------------------- | ----------------------------------------------- | ----------------------------------------------------------- |
 | `MLX_COREML_XNNPACK_INT8` | Physical iPhone or iPad running iOS 18 or newer | MLX for decisions, Core ML for images and XNNPACK for audio |
+| `QNN_XNNPACK_8DA8W`       | Supported Snapdragon devices running Android    | QNN for images and XNNPACK for audio and decisions          |
 | `XNNPACK_8DA8W`           | Android and iOS                                 | XNNPACK for all inputs                                      |
 
-Both variants require XNNPACK. On physical iOS devices that also link MLX and Core ML, `DEFAULT` selects `MLX_COREML_XNNPACK_INT8`. Otherwise it selects `XNNPACK_8DA8W`.
+All variants require XNNPACK. On supported Android devices, `DEFAULT` selects `QNN_XNNPACK_8DA8W` when you [enable QNN](../../03-core-and-advanced/08-native-libraries.md#qnn). Only the image encoder runs on the NPU.
+
+On physical iOS devices that link MLX and Core ML, `DEFAULT` selects `MLX_COREML_XNNPACK_INT8`. All other configurations use `XNNPACK_8DA8W`.
 
 ## API Reference
 

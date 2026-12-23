@@ -7,7 +7,8 @@
       "xnnpack",
       "coreml",
       "mlx",
-      "vulkan"
+      "vulkan",
+      "qnn"
     ],
     "features": [
       "tokenizer",

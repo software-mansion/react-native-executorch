@@ -177,11 +177,10 @@ export const SAMPLE_TEXT =
   'resolves the delegates it was exported against, and executes it against ' +
   'pre-allocated tensors so that inference costs no allocations per frame.';
 
-export const DECISION_INPUT = {
+export const DECISION_PROMPT = {
   type: 'choice',
-  state: SAMPLE_TEXT,
-  instructions: 'What is the main topic of this paragraph?',
-  choices: { technology: '', sports: '', travel: '', other: 'Any other topic' },
+  instructions: 'What is the main subject of this image?',
+  choices: { person: '', animal: '', vehicle: '', other: 'Any other subject' },
 } as const;
 
 /**

@@ -37,7 +37,16 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "useLegacyPackaging": true,
+            "packagingOptions": {
+              "exclude": [
+                "**/libQnnHtpPrepare.so",
+                "**/libQnnGpu.so",
+                "**/libQnnDsp*.so",
+                "**/libQnnHtpV68*.so"
+              ]
+            }
           },
           "ios": {
             "deploymentTarget": "17.0"
