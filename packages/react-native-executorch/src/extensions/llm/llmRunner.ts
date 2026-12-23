@@ -31,7 +31,10 @@ import { createLLMGemmaRunner, LLM_GEMMA_SPEC } from './runners/llmGemmaRunner';
  * @category LLM / Types
  */
 export type LLMGenerationConfig = SamplingConfig & {
-  /** Sets `enable_thinking` in supported chat templates; ignored by raw runners. */
+  /**
+   * Sets `enable_thinking` in supported chat templates. The Gemma runner also
+   * suppresses thought-channel tokens unless this is `true`.
+   */
   readonly enableThinking?: boolean;
   /** Whether to ignore EOS tokens during generation. */
   readonly ignoreEos?: boolean;
