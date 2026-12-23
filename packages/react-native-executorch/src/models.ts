@@ -444,7 +444,7 @@ const MIGAN_FACES_256_VULKAN_FP16: InpainterModel = {
 // Semantic Segmentation
 // =============================================================================
 const SELFIE_SEGMENTATION_XNNPACK_FP32: SemanticSegmenterModel<'background' | 'person'> = {
-  modelPath: `${BASE_URL}/MediaPipe-Selfie-Segmentation-ExecuTorch/${VERSION_TAG}/xnnpack/selfie_segmentation_xnnpack_fp32.pte`,
+  modelPath: `${BASE_URL}/MediaPipe-Selfie-Segmentation-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/selfie_segmentation_xnnpack_fp32.pte`,
   modelOpts: {
     labels: ['background', 'person'] as const,
     resizeMode: 'stretch',
@@ -460,7 +460,7 @@ const SELFIE_SEGMENTATION_COREML_FP16: SemanticSegmenterModel<'background' | 'pe
 };
 const SELFIE_SEGMENTATION_LANDSCAPE_XNNPACK_FP32: SemanticSegmenterModel<'background' | 'person'> =
   {
-    modelPath: `${BASE_URL}/MediaPipe-Selfie-Segmentation-ExecuTorch/${VERSION_TAG}/xnnpack/selfie_segmentation_landscape_xnnpack_fp32.pte`,
+    modelPath: `${BASE_URL}/MediaPipe-Selfie-Segmentation-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/selfie_segmentation_landscape_xnnpack_fp32.pte`,
     modelOpts: SELFIE_SEGMENTATION_XNNPACK_FP32.modelOpts,
   };
 const SELFIE_SEGMENTATION_LANDSCAPE_COREML_FP16: SemanticSegmenterModel<'background' | 'person'> = {
@@ -476,11 +476,11 @@ const U2NETP_OPTS = {
   outInterpolation: 'linear' as const,
 };
 const U2NETP_XNNPACK_FP32: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/xnnpack/u2netp_xnnpack_fp32.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/u2netp_xnnpack_fp32.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_XNNPACK_INT8: SemanticSegmenterModel<'background' | 'foreground'> = {
-  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${VERSION_TAG}/xnnpack/u2netp_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/U2NetP-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/u2netp_xnnpack_int8.pte`,
   modelOpts: U2NETP_OPTS,
 };
 const U2NETP_VULKAN_FP16: SemanticSegmenterModel<'background' | 'foreground'> = {
@@ -526,7 +526,7 @@ const DEEPLAB_V3_OPTS = {
   normalizeOpts: IMAGENET_NORM,
 };
 const DEEPLAB_V3_RESNET50_XNNPACK_INT8: SemanticSegmenterModel<PascalVocLabel> = {
-  modelPath: `${BASE_URL}/DeepLabV3-ExecuTorch/${VERSION_TAG}/xnnpack/deeplab_v3_resnet50_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/DeepLabV3-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/deeplab_v3_resnet50_xnnpack_int8.pte`,
   modelOpts: DEEPLAB_V3_OPTS,
 };
 const DEEPLAB_V3_RESNET50_COREML_FP16: SemanticSegmenterModel<PascalVocLabel> = {
@@ -544,7 +544,7 @@ const DEEPLAB_V3_RESNET101_QNN_A8W8: SemanticSegmenterModel<PascalVocLabel> = {
   modelOpts: DEEPLAB_V3_OPTS,
 };
 const DEEPLAB_V3_RESNET101_XNNPACK_INT8: SemanticSegmenterModel<PascalVocLabel> = {
-  modelPath: `${BASE_URL}/DeepLabV3-ExecuTorch/${VERSION_TAG}/xnnpack/deeplab_v3_resnet101_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/DeepLabV3-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/deeplab_v3_resnet101_xnnpack_int8.pte`,
   modelOpts: DEEPLAB_V3_OPTS,
 };
 const DEEPLAB_V3_RESNET101_COREML_FP16: SemanticSegmenterModel<PascalVocLabel> = {
@@ -552,7 +552,7 @@ const DEEPLAB_V3_RESNET101_COREML_FP16: SemanticSegmenterModel<PascalVocLabel> =
   modelOpts: DEEPLAB_V3_OPTS,
 };
 const DEEPLAB_V3_MOBILENET_V3_LARGE_XNNPACK_INT8: SemanticSegmenterModel<PascalVocLabel> = {
-  modelPath: `${BASE_URL}/DeepLabV3-ExecuTorch/${VERSION_TAG}/xnnpack/deeplab_v3_mobilenet_v3_large_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/DeepLabV3-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/deeplab_v3_mobilenet_v3_large_xnnpack_int8.pte`,
   modelOpts: DEEPLAB_V3_OPTS,
 };
 const DEEPLAB_V3_MOBILENET_V3_LARGE_COREML_FP16: SemanticSegmenterModel<PascalVocLabel> = {
@@ -575,7 +575,7 @@ const FCN_OPTS = {
   normalizeOpts: IMAGENET_NORM,
 };
 const FCN_RESNET50_XNNPACK_INT8: SemanticSegmenterModel<PascalVocLabel> = {
-  modelPath: `${BASE_URL}/FCN-ExecuTorch/${VERSION_TAG}/xnnpack/fcn_resnet50_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/FCN-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/fcn_resnet50_xnnpack_int8.pte`,
   modelOpts: FCN_OPTS,
 };
 const FCN_RESNET50_COREML_FP16: SemanticSegmenterModel<PascalVocLabel> = {
@@ -583,7 +583,7 @@ const FCN_RESNET50_COREML_FP16: SemanticSegmenterModel<PascalVocLabel> = {
   modelOpts: FCN_OPTS,
 };
 const FCN_RESNET101_XNNPACK_INT8: SemanticSegmenterModel<PascalVocLabel> = {
-  modelPath: `${BASE_URL}/FCN-ExecuTorch/${VERSION_TAG}/xnnpack/fcn_resnet101_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/FCN-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/fcn_resnet101_xnnpack_int8.pte`,
   modelOpts: FCN_OPTS,
 };
 const FCN_RESNET101_COREML_FP16: SemanticSegmenterModel<PascalVocLabel> = {
@@ -614,7 +614,7 @@ const SSDLITE320_MOBILENET_V3_LARGE_OPTS = {
   defaultIouThreshold: 0.55,
 };
 const SSDLITE320_MOBILENET_V3_LARGE_XNNPACK_FP32: ObjectDetectorModel<'xyxy', CocoClass> = {
-  modelPath: `${BASE_URL}/SSDlite320-MobileNetV3-Large-ExecuTorch/${VERSION_TAG}/xnnpack/ssdlite320_mobilenet_v3_large_xnnpack_fp32.pte`,
+  modelPath: `${BASE_URL}/SSDlite320-MobileNetV3-Large-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/ssdlite320_mobilenet_v3_large_xnnpack_fp32.pte`,
   modelOpts: SSDLITE320_MOBILENET_V3_LARGE_OPTS,
 };
 const SSDLITE320_MOBILENET_V3_LARGE_COREML_FP16: ObjectDetectorModel<'xyxy', CocoClass> = {
@@ -911,7 +911,7 @@ const YOLO26_XLARGE_640_QNN_FP16: ObjectDetectorModel<'xyxy', CocoClassYolo> = {
 // Keypoint Detection
 // =============================================================================
 const BLAZEFACE_XNNPACK_FP32: KeypointDetectorModel<'xyxy', BlazeFaceLandmark> = {
-  modelPath: `${BASE_URL}/BlazeFace-ExecuTorch/${VERSION_TAG}/xnnpack/blazeface_xnnpack_fp32.pte`,
+  modelPath: `${BASE_URL}/BlazeFace-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/blazeface_xnnpack_fp32.pte`,
   modelOpts: {
     boxFormat: 'xyxy',
     resizeMode: 'letterbox',
@@ -942,7 +942,7 @@ const YOLO26_POSE_OPTS = {
   landmarks: COCO_LANDMARKS,
 };
 const YOLO26_POSE_384_XNNPACK_INT8: KeypointDetectorModel<'xyxy', CocoLandmark> = {
-  modelPath: `${BASE_URL}/YOLO26-pose-ExecuTorch/${VERSION_TAG}/xnnpack/yolo26n_pose_384_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/YOLO26-pose-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/yolo26n_pose_384_xnnpack_int8.pte`,
   modelOpts: YOLO26_POSE_OPTS,
 };
 const YOLO26_POSE_384_COREML_FP16: KeypointDetectorModel<'xyxy', CocoLandmark> = {
@@ -954,7 +954,7 @@ const YOLO26_POSE_384_VULKAN_FP16: KeypointDetectorModel<'xyxy', CocoLandmark> =
   modelOpts: YOLO26_POSE_OPTS,
 };
 const YOLO26_POSE_512_XNNPACK_INT8: KeypointDetectorModel<'xyxy', CocoLandmark> = {
-  modelPath: `${BASE_URL}/YOLO26-pose-ExecuTorch/${VERSION_TAG}/xnnpack/yolo26n_pose_512_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/YOLO26-pose-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/yolo26n_pose_512_xnnpack_int8.pte`,
   modelOpts: YOLO26_POSE_OPTS,
 };
 const YOLO26_POSE_512_COREML_FP16: KeypointDetectorModel<'xyxy', CocoLandmark> = {
@@ -966,7 +966,7 @@ const YOLO26_POSE_512_VULKAN_FP16: KeypointDetectorModel<'xyxy', CocoLandmark> =
   modelOpts: YOLO26_POSE_OPTS,
 };
 const YOLO26_POSE_640_XNNPACK_INT8: KeypointDetectorModel<'xyxy', CocoLandmark> = {
-  modelPath: `${BASE_URL}/YOLO26-pose-ExecuTorch/${VERSION_TAG}/xnnpack/yolo26n_pose_640_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/YOLO26-pose-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/yolo26n_pose_640_xnnpack_int8.pte`,
   modelOpts: YOLO26_POSE_OPTS,
 };
 const YOLO26_POSE_640_COREML_FP16: KeypointDetectorModel<'xyxy', CocoLandmark> = {
@@ -1012,7 +1012,7 @@ const FACEMESH_OPTS = {
   landmarks: FACEMESH_LANDMARKS,
 };
 const FACEMESH_XNNPACK_FP32: KeypointDetectorModel<'xyxy', number> = {
-  modelPath: `${BASE_URL}/FaceMesh-ExecuTorch/${VERSION_TAG}/xnnpack/facemesh_xnnpack_fp32.pte`,
+  modelPath: `${BASE_URL}/FaceMesh-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/facemesh_xnnpack_fp32.pte`,
   modelOpts: FACEMESH_OPTS,
 };
 const FACEMESH_COREML_FP16: KeypointDetectorModel<'xyxy', number> = {
@@ -1281,7 +1281,7 @@ const YOLO26_XLARGE_SEG_640_VULKAN_FP16: InstanceSegmenterModel<'xyxy', CocoClas
 // Text Embeddings
 // =============================================================================
 const ALL_MINILM_L6_V2_XNNPACK_INT8: TextEmbedderModel = {
-  modelPath: `${BASE_URL}/all-MiniLM-L6-v2-ExecuTorch/${VERSION_TAG}/xnnpack/all_minilm_l6_v2_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/all-MiniLM-L6-v2-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/all_minilm_l6_v2_xnnpack_int8.pte`,
   tokenizerPath: `${BASE_URL}/all-MiniLM-L6-v2-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const ALL_MINILM_L6_V2_COREML_INT8: TextEmbedderModel = {
@@ -1297,7 +1297,7 @@ const ALL_MINILM_L6_V2_VULKAN_FP16: TextEmbedderModel = {
   tokenizerPath: `${BASE_URL}/all-MiniLM-L6-v2-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const ALL_MPNET_BASE_V2_XNNPACK_INT8: TextEmbedderModel = {
-  modelPath: `${BASE_URL}/all-mpnet-base-v2-ExecuTorch/${VERSION_TAG}/xnnpack/all_mpnet_base_v2_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/all-mpnet-base-v2-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/all_mpnet_base_v2_xnnpack_int8.pte`,
   tokenizerPath: `${BASE_URL}/all-mpnet-base-v2-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const ALL_MPNET_BASE_V2_XNNPACK_8DA4W: TextEmbedderModel = {
@@ -1313,7 +1313,7 @@ const ALL_MPNET_BASE_V2_VULKAN_FP16: TextEmbedderModel = {
   tokenizerPath: `${BASE_URL}/all-mpnet-base-v2-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const MULTI_QA_MINILM_L6_COS_V1_XNNPACK_INT8: TextEmbedderModel = {
-  modelPath: `${BASE_URL}/multi-qa-MiniLM-L6-cos-v1-ExecuTorch/${VERSION_TAG}/xnnpack/multi_qa_minilm_l6_cos_v1_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/multi-qa-MiniLM-L6-cos-v1-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/multi_qa_minilm_l6_cos_v1_xnnpack_int8.pte`,
   tokenizerPath: `${BASE_URL}/multi-qa-MiniLM-L6-cos-v1-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const MULTI_QA_MINILM_L6_COS_V1_COREML_INT8: TextEmbedderModel = {
@@ -1329,7 +1329,7 @@ const MULTI_QA_MINILM_L6_COS_V1_VULKAN_FP16: TextEmbedderModel = {
   tokenizerPath: `${BASE_URL}/multi-qa-MiniLM-L6-cos-v1-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const MULTI_QA_MPNET_BASE_DOT_V1_XNNPACK_INT8: TextEmbedderModel = {
-  modelPath: `${BASE_URL}/multi-qa-mpnet-base-dot-v1-ExecuTorch/${VERSION_TAG}/xnnpack/multi_qa_mpnet_base_dot_v1_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/multi-qa-mpnet-base-dot-v1-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/multi_qa_mpnet_base_dot_v1_xnnpack_int8.pte`,
   tokenizerPath: `${BASE_URL}/multi-qa-mpnet-base-dot-v1-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const MULTI_QA_MPNET_BASE_DOT_V1_XNNPACK_8DA4W: TextEmbedderModel = {
@@ -1345,7 +1345,7 @@ const MULTI_QA_MPNET_BASE_DOT_V1_VULKAN_FP16: TextEmbedderModel = {
   tokenizerPath: `${BASE_URL}/multi-qa-mpnet-base-dot-v1-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_EMBEDDINGS: TextEmbedderModel = {
-  modelPath: `${BASE_URL}/paraphrase-multilingual-MiniLM-L12-v2-ExecuTorch/${VERSION_TAG}/xnnpack/paraphrase_multilingual_minilm_l12_v2_xnnpack_8da4w.pte`,
+  modelPath: `${BASE_URL}/paraphrase-multilingual-MiniLM-L12-v2-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/paraphrase_multilingual_minilm_l12_v2_xnnpack_8da4w.pte`,
   tokenizerPath: `${BASE_URL}/paraphrase-multilingual-MiniLM-L12-v2-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_COREML_INT8: TextEmbedderModel = {
@@ -1381,7 +1381,7 @@ const DISTILUSE_BASE_MULTILINGUAL_CASED_V2_VULKAN_FP16: TextEmbedderModel = {
   tokenizerPath: `${BASE_URL}/distiluse-base-multilingual-cased-v2-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const CLIP_VIT_BASE_PATCH32_TEXT_XNNPACK_INT8: TextEmbedderModel = {
-  modelPath: `${BASE_URL}/clip-vit-base-patch32-ExecuTorch/${VERSION_TAG}/xnnpack/clip_vit_base_patch32_text_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/clip-vit-base-patch32-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/clip_vit_base_patch32_text_xnnpack_int8.pte`,
   tokenizerPath: `${BASE_URL}/clip-vit-base-patch32-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const CLIP_VIT_BASE_PATCH32_TEXT_COREML_INT8: TextEmbedderModel = {
@@ -1397,7 +1397,7 @@ const CLIP_VIT_BASE_PATCH32_TEXT_VULKAN_FP16: TextEmbedderModel = {
   tokenizerPath: `${BASE_URL}/clip-vit-base-patch32-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
 };
 const LFM2_5_EMBEDDING_350M_EMBEDDINGS: TextEmbedderModel = {
-  modelPath: `${BASE_URL}/LFM2.5-Embedding-350M-ExecuTorch/${VERSION_TAG}/xnnpack/lfm_2_5_embedding_350m_xnnpack_8da4w.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-Embedding-350M-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/lfm_2_5_embedding_350m_xnnpack_8da4w.pte`,
   tokenizerPath: `${BASE_URL}/LFM2.5-Embedding-350M-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
   defaultPrompt: 'query: ',
 };
@@ -1420,7 +1420,7 @@ const LFM2_5_COLBERT_350M_OPTS = {
   skiplistTokens: [...'!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~'],
 };
 const LFM2_5_COLBERT_350M_XNNPACK_8DA4W: ColbertEmbedderModel = {
-  modelPath: `${BASE_URL}/LFM2.5-ColBERT-350M-ExecuTorch/${VERSION_TAG}/xnnpack/lfm_2_5_colbert_350m_xnnpack_8da4w.pte`,
+  modelPath: `${BASE_URL}/LFM2.5-ColBERT-350M-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/lfm_2_5_colbert_350m_xnnpack_8da4w.pte`,
   tokenizerPath: `${BASE_URL}/LFM2.5-ColBERT-350M-ExecuTorch/${VERSION_TAG}/tokenizer.json`,
   modelOpts: LFM2_5_COLBERT_350M_OPTS,
 };
@@ -1444,7 +1444,7 @@ const CLIP_IMAGE_EMBEDDINGS_OPTS = {
   },
 };
 const CLIP_VIT_BASE_PATCH32_IMAGE_XNNPACK_INT8: ImageEmbedderModel = {
-  modelPath: `${BASE_URL}/clip-vit-base-patch32-ExecuTorch/${VERSION_TAG}/xnnpack/clip_vit_base_patch32_image_xnnpack_int8.pte`,
+  modelPath: `${BASE_URL}/clip-vit-base-patch32-ExecuTorch/${NEXT_VERSION_TAG}/xnnpack/clip_vit_base_patch32_image_xnnpack_int8.pte`,
   modelOpts: CLIP_IMAGE_EMBEDDINGS_OPTS,
 };
 const CLIP_VIT_BASE_PATCH32_IMAGE_COREML_FP16: ImageEmbedderModel = {
@@ -3895,52 +3895,77 @@ export const models = {
      * vector space. Optimized for fast, general-purpose semantic search,
      * sentence similarity, and clustering.
      */
-    ALL_MINILM_L6_V2: variants({
-      XNNPACK_INT8: ALL_MINILM_L6_V2_XNNPACK_INT8,
-      COREML_INT8: ALL_MINILM_L6_V2_COREML_INT8,
-      COREML_FP16: ALL_MINILM_L6_V2_COREML_FP16,
-      VULKAN_FP16: ALL_MINILM_L6_V2_VULKAN_FP16,
-    }),
+    ALL_MINILM_L6_V2: variants(
+      {
+        XNNPACK_INT8: ALL_MINILM_L6_V2_XNNPACK_INT8,
+        COREML_INT8: ALL_MINILM_L6_V2_COREML_INT8,
+        COREML_FP16: ALL_MINILM_L6_V2_COREML_FP16,
+        VULKAN_FP16: ALL_MINILM_L6_V2_VULKAN_FP16,
+      },
+      // XNNPACK over Vulkan on Android since the ExecuTorch 1.6 re-export:
+      // faster on both Adreno (S26) and Mali (S10).
+      { android: 'XNNPACK_INT8' }
+    ),
     /**
      * High-quality 768-dimensional sentence transformer model based on MPNet.
      * Provides higher quality semantic embeddings compared to MiniLM.
      */
-    ALL_MPNET_BASE_V2: variants({
-      XNNPACK_INT8: ALL_MPNET_BASE_V2_XNNPACK_INT8,
-      XNNPACK_8DA4W: ALL_MPNET_BASE_V2_XNNPACK_8DA4W,
-      VULKAN_FP16: ALL_MPNET_BASE_V2_VULKAN_FP16,
-      VULKAN_INT8: ALL_MPNET_BASE_V2_VULKAN_INT8,
-    }),
+    ALL_MPNET_BASE_V2: variants(
+      {
+        XNNPACK_INT8: ALL_MPNET_BASE_V2_XNNPACK_INT8,
+        XNNPACK_8DA4W: ALL_MPNET_BASE_V2_XNNPACK_8DA4W,
+        VULKAN_FP16: ALL_MPNET_BASE_V2_VULKAN_FP16,
+        VULKAN_INT8: ALL_MPNET_BASE_V2_VULKAN_INT8,
+      },
+      // XNNPACK over Vulkan on Android since the ExecuTorch 1.6 re-export:
+      // faster on both Adreno (S26) and Mali (S10).
+      { android: 'XNNPACK_INT8' }
+    ),
     /**
      * 384-dimensional sentence transformer fine-tuned specifically for semantic
      * QA matching using cosine similarity.
      */
-    MULTI_QA_MINILM_L6_COS_V1: variants({
-      XNNPACK_INT8: MULTI_QA_MINILM_L6_COS_V1_XNNPACK_INT8,
-      COREML_INT8: MULTI_QA_MINILM_L6_COS_V1_COREML_INT8,
-      COREML_FP16: MULTI_QA_MINILM_L6_COS_V1_COREML_FP16,
-      VULKAN_FP16: MULTI_QA_MINILM_L6_COS_V1_VULKAN_FP16,
-    }),
+    MULTI_QA_MINILM_L6_COS_V1: variants(
+      {
+        XNNPACK_INT8: MULTI_QA_MINILM_L6_COS_V1_XNNPACK_INT8,
+        COREML_INT8: MULTI_QA_MINILM_L6_COS_V1_COREML_INT8,
+        COREML_FP16: MULTI_QA_MINILM_L6_COS_V1_COREML_FP16,
+        VULKAN_FP16: MULTI_QA_MINILM_L6_COS_V1_VULKAN_FP16,
+      },
+      // XNNPACK over Vulkan on Android since the ExecuTorch 1.6 re-export:
+      // faster on both Adreno (S26) and Mali (S10).
+      { android: 'XNNPACK_INT8' }
+    ),
     /**
      * 768-dimensional sentence transformer fine-tuned specifically for
      * question-answering matching using dot product distance.
      */
-    MULTI_QA_MPNET_BASE_DOT_V1: variants({
-      XNNPACK_INT8: MULTI_QA_MPNET_BASE_DOT_V1_XNNPACK_INT8,
-      XNNPACK_8DA4W: MULTI_QA_MPNET_BASE_DOT_V1_XNNPACK_8DA4W,
-      VULKAN_FP16: MULTI_QA_MPNET_BASE_DOT_V1_VULKAN_FP16,
-      VULKAN_INT8: MULTI_QA_MPNET_BASE_DOT_V1_VULKAN_INT8,
-    }),
+    MULTI_QA_MPNET_BASE_DOT_V1: variants(
+      {
+        XNNPACK_INT8: MULTI_QA_MPNET_BASE_DOT_V1_XNNPACK_INT8,
+        XNNPACK_8DA4W: MULTI_QA_MPNET_BASE_DOT_V1_XNNPACK_8DA4W,
+        VULKAN_FP16: MULTI_QA_MPNET_BASE_DOT_V1_VULKAN_FP16,
+        VULKAN_INT8: MULTI_QA_MPNET_BASE_DOT_V1_VULKAN_INT8,
+      },
+      // XNNPACK over Vulkan on Android since the ExecuTorch 1.6 re-export:
+      // faster on both Adreno (S26) and Mali (S10).
+      { android: 'XNNPACK_INT8' }
+    ),
     /**
      * 384-dimensional sentence transformer supporting 50+ languages for
      * cross-lingual semantic similarity.
      */
-    PARAPHRASE_MULTILINGUAL_MINILM_L12_V2: variants({
-      XNNPACK_8DA4W: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_EMBEDDINGS,
-      COREML_INT8: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_COREML_INT8,
-      COREML_FP16: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_COREML_FP16,
-      VULKAN_FP16: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_VULKAN_FP16,
-    }),
+    PARAPHRASE_MULTILINGUAL_MINILM_L12_V2: variants(
+      {
+        XNNPACK_8DA4W: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_EMBEDDINGS,
+        COREML_INT8: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_COREML_INT8,
+        COREML_FP16: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_COREML_FP16,
+        VULKAN_FP16: PARAPHRASE_MULTILINGUAL_MINILM_L12_V2_VULKAN_FP16,
+      },
+      // XNNPACK over Vulkan on Android since the ExecuTorch 1.6 re-export:
+      // faster on both Adreno (S26) and Mali (S10).
+      { android: 'XNNPACK_8DA4W' }
+    ),
     /**
      * Multilingual sentence transformer supporting 50+ languages, based on
      * distilled Universal Sentence Encoder (512-dim output).
@@ -3965,12 +3990,17 @@ export const models = {
      * `imageEmbeddings.CLIP_VIT_BASE_PATCH32` for zero-shot text-to-image
      * search.
      */
-    CLIP_VIT_BASE_PATCH32_TEXT: variants({
-      XNNPACK_INT8: CLIP_VIT_BASE_PATCH32_TEXT_XNNPACK_INT8,
-      COREML_INT8: CLIP_VIT_BASE_PATCH32_TEXT_COREML_INT8,
-      COREML_FP16: CLIP_VIT_BASE_PATCH32_TEXT_COREML_FP16,
-      VULKAN_FP16: CLIP_VIT_BASE_PATCH32_TEXT_VULKAN_FP16,
-    }),
+    CLIP_VIT_BASE_PATCH32_TEXT: variants(
+      {
+        XNNPACK_INT8: CLIP_VIT_BASE_PATCH32_TEXT_XNNPACK_INT8,
+        COREML_INT8: CLIP_VIT_BASE_PATCH32_TEXT_COREML_INT8,
+        COREML_FP16: CLIP_VIT_BASE_PATCH32_TEXT_COREML_FP16,
+        VULKAN_FP16: CLIP_VIT_BASE_PATCH32_TEXT_VULKAN_FP16,
+      },
+      // XNNPACK over Vulkan on Android since the ExecuTorch 1.6 re-export:
+      // faster on both Adreno (S26) and Mali (S10).
+      { android: 'XNNPACK_INT8' }
+    ),
     /**
      * Liquid AI LFM 2.5 350M parameter embedding model for asymmetric search
      * and retrieval tasks. Prompts queries with `query: ` (the default) and
@@ -4089,7 +4119,9 @@ export const models = {
       },
       // Core ML over MLX: 3.5 ms against 14.1 on an iPhone 16, the widest
       // margin of any pair that ships both.
-      { ios: 'COREML_FP16' }
+      // XNNPACK over Vulkan on Android since the ExecuTorch 1.6 re-export
+      // (S26 and S10).
+      { ios: 'COREML_FP16', android: 'XNNPACK_INT8' }
     ),
   },
 
