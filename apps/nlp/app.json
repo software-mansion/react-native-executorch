@@ -15,14 +15,18 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.nlp"
+      "bundleIdentifier": "com.anonymous.nlp",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Record an audio clip for the decision model to analyze on your device."
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/icons/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "package": "com.anonymous.nlp"
+      "package": "com.anonymous.nlp",
+      "permissions": ["android.permission.RECORD_AUDIO"]
     },
     "web": {
       "favicon": "./assets/icons/favicon.png"
@@ -33,7 +37,16 @@
         "expo-build-properties",
         {
           "android": {
-            "minSdkVersion": 26
+            "minSdkVersion": 26,
+            "useLegacyPackaging": true,
+            "packagingOptions": {
+              "exclude": [
+                "**/libQnnHtpPrepare.so",
+                "**/libQnnGpu.so",
+                "**/libQnnDsp*.so",
+                "**/libQnnHtpV68*.so"
+              ]
+            }
           },
           "ios": {
             "deploymentTarget": "17.0"

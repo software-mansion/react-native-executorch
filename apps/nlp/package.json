@@ -7,12 +7,14 @@
       "xnnpack",
       "coreml",
       "mlx",
-      "vulkan"
+      "vulkan",
+      "qnn"
     ],
     "features": [
       "tokenizer",
       "textEmbeddings",
       "gemmaEmbeddings",
+      "decisionMaking",
       "privacyFilter",
       "multimodalLLM"
     ]

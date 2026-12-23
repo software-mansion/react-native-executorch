@@ -177,6 +177,12 @@ export const SAMPLE_TEXT =
   'resolves the delegates it was exported against, and executes it against ' +
   'pre-allocated tensors so that inference costs no allocations per frame.';
 
+export const DECISION_PROMPT = {
+  type: 'choice',
+  instructions: 'What is the main subject of this image?',
+  choices: { person: '', animal: '', vehicle: '', other: 'Any other subject' },
+} as const;
+
 /**
  * One fixed paragraph per translation source language, the same text in each,
  * so every Opus-MT pair translates comparable work.

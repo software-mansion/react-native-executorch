@@ -29,6 +29,7 @@ import type { SdxsTextToImageModel } from './extensions/cv/tasks/sdxsTextToImage
 import type { TextEmbedderModel } from './extensions/nlp/tasks/textEmbedding';
 import type { ColbertEmbedderModel } from './extensions/nlp/tasks/colbertEmbedding';
 import type { GemmaEmbedderModel } from './extensions/nlp/tasks/gemmaEmbedding';
+import type { D1DecisionModel } from './extensions/nlp/tasks/d1DecisionMaking';
 import type { PrivacyFilterModel } from './extensions/nlp/tasks/privacyFilter';
 import type { MarianTranslatorModel } from './extensions/nlp/tasks/marianTranslation';
 import type { VersorTranslatorModel } from './extensions/nlp/tasks/versorTranslation';
@@ -2210,6 +2211,27 @@ const PRIVACY_FILTER_NEMOTRON_MLX_INT8: PrivacyFilterModel<PrivacyFilterNemotron
 };
 
 // =============================================================================
+// Decision Making
+// =============================================================================
+const D1_OMNI_600M_BASE_URL = `${BASE_URL}/d1-omni-600M-ExecuTorch/${NEXT_VERSION_TAG}`;
+const D1_OMNI_600M_TOKENIZER = `${D1_OMNI_600M_BASE_URL}/tokenizer.json`;
+
+const D1_OMNI_600M_XNNPACK_8DA8W: D1DecisionModel = {
+  modelPath: `${D1_OMNI_600M_BASE_URL}/xnnpack/d1_omni_600m_xnnpack_8da8w.pte`,
+  tokenizerPath: D1_OMNI_600M_TOKENIZER,
+};
+
+const D1_OMNI_600M_QNN_XNNPACK_8DA8W: D1DecisionModel = {
+  modelPath: `${D1_OMNI_600M_BASE_URL}/qnn/d1_omni_600m_qnn_8da8w_${QNN_HTP_ARCH ?? 'v81'}.pte`,
+  tokenizerPath: D1_OMNI_600M_TOKENIZER,
+};
+
+const D1_OMNI_600M_MLX_COREML_XNNPACK_INT8: D1DecisionModel = {
+  modelPath: `${D1_OMNI_600M_BASE_URL}/mlx/d1_omni_600m_coreml_mlx_int8.pte`,
+  tokenizerPath: D1_OMNI_600M_TOKENIZER,
+};
+
+// =============================================================================
 // EmbeddingGemma
 // =============================================================================
 const EMBEDDINGGEMMA_2_BASE_URL = `${BASE_URL}/embeddinggemma-2-ExecuTorch/${NEXT_VERSION_TAG}`;
@@ -3996,6 +4018,24 @@ export const models = {
     LFM2_5_COLBERT_350M: variants({
       XNNPACK_8DA4W: LFM2_5_COLBERT_350M_XNNPACK_8DA4W,
       MLX_INT4: LFM2_5_COLBERT_350M_MLX_INT4,
+    }),
+  },
+
+  /**
+   * Decision models score the possible answers to a question in one pass.
+   * Use {@link useDecisionMaker} or {@link createD1DecisionMaker} to choose
+   * a label, answer a yes-or-no question or rate an input on an ordered scale.
+   */
+  decisionMaking: {
+    /**
+     * Liquid AI D1 Omni 600M accepts text, one image or up to 30 seconds of audio.
+     * Both media inputs support optional text context. D1 returns probabilities
+     * for each label or rating level, or the probability of `true` for a boolean.
+     */
+    D1_OMNI_600M: variants({
+      XNNPACK_8DA8W: D1_OMNI_600M_XNNPACK_8DA8W,
+      QNN_XNNPACK_8DA8W: D1_OMNI_600M_QNN_XNNPACK_8DA8W,
+      MLX_COREML_XNNPACK_INT8: D1_OMNI_600M_MLX_COREML_XNNPACK_INT8,
     }),
   },
 

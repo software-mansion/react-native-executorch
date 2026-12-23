@@ -350,6 +350,24 @@ describe('variant selection rules', () => {
     ).toBe('XNNPACK_8DA4W');
   });
 
+  it('selects the MLX variant of D1 only when all three backends are linked', () => {
+    const d1 = (device: Parameters<typeof registryFor>[0]): Node =>
+      (registryFor(device).decisionMaking as Node).D1_OMNI_600M as Node;
+
+    expect(defaultKeyOf(d1({ os: 'ios' }))).toBe('MLX_COREML_XNNPACK_INT8');
+    expect(defaultKeyOf(d1({ os: 'ios', backends: ['MLXBackend', 'CoreMLBackend'] }))).toBe(
+      'XNNPACK_8DA8W'
+    );
+    expect(defaultKeyOf(d1({ os: 'ios', backends: ['MLXBackend', 'XnnpackBackend'] }))).toBe(
+      'XNNPACK_8DA8W'
+    );
+    expect(defaultKeyOf(d1({ os: 'ios', backends: ['CoreMLBackend', 'XnnpackBackend'] }))).toBe(
+      'XNNPACK_8DA8W'
+    );
+    expect(defaultKeyOf(d1({ os: 'ios', isEmulator: true }))).toBe('XNNPACK_8DA8W');
+    expect(defaultKeyOf(d1({ os: 'android' }))).toBe('XNNPACK_8DA8W');
+  });
+
   it('selects Gemma vision backends based on the device and linked runtimes', () => {
     const gemma = (device: Parameters<typeof registryFor>[0]): Node =>
       (registryFor(device).gemmaEmbeddings as Node).EMBEDDINGGEMMA_2 as Node;
@@ -373,18 +391,23 @@ describe('variant selection rules', () => {
 
 describe('QNN variants', () => {
   const ANDROID_WITH_QNN = ['XnnpackBackend', 'VulkanBackend', 'QnnBackend'];
+  const d1 = (registry: Node): Node => (registry.decisionMaking as Node).D1_OMNI_600M as Node;
   const efficientnet = (registry: Node): Node =>
     (registry.classification as Node).EFFICIENTNET_V2_S as Node;
   const reverb = (registry: Node): Node => (registry.textToSpeech as Node).REVERB as Node;
 
   it('prefers QNN on Android when the backend is linked and the SoC is known', () => {
     const registry = registryFor({ os: 'android', backends: ANDROID_WITH_QNN, qnnHtpArch: 'v75' });
+    expect(defaultKeyOf(d1(registry))).toBe('QNN_XNNPACK_8DA8W');
     expect(defaultKeyOf(efficientnet(registry))).toBe('QNN_A16W8');
     expect(defaultKeyOf(reverb(registry))).toBe('QNN_VULKAN_INT4');
   });
 
   it("resolves a QNN variant to the device's Hexagon version", () => {
     const registry = registryFor({ os: 'android', backends: ANDROID_WITH_QNN, qnnHtpArch: 'v75' });
+    expect(modelPathsOf(d1(registry).DEFAULT as Node)).toMatch(
+      /\/qnn\/d1_omni_600m_qnn_8da8w_v75\.pte$/
+    );
     expect(modelPathsOf(efficientnet(registry).DEFAULT as Node)).toMatch(
       /\/qnn\/efficientnet_v2_s_qnn_a16w8_v75\.pte$/
     );
@@ -395,12 +418,14 @@ describe('QNN variants', () => {
 
   it('skips QNN on a device that cannot run it, even with the backend linked', () => {
     const registry = registryFor({ os: 'android', backends: ANDROID_WITH_QNN });
+    expect(defaultKeyOf(d1(registry))).toBe('XNNPACK_8DA8W');
     expect(defaultKeyOf(efficientnet(registry))).toBe('XNNPACK_INT8');
     expect(defaultKeyOf(reverb(registry))).toBe('XNNPACK_8DA8W');
   });
 
   it('skips QNN when the app did not link the backend', () => {
     const registry = registryFor({ os: 'android', qnnHtpArch: 'v81' });
+    expect(defaultKeyOf(d1(registry))).toBe('XNNPACK_8DA8W');
     expect(defaultKeyOf(efficientnet(registry))).toBe('XNNPACK_INT8');
     expect(defaultKeyOf(reverb(registry))).toBe('XNNPACK_8DA8W');
   });
@@ -463,6 +488,7 @@ describe('feature map', () => {
     llm: 'llm',
     textEmbeddings: 'textEmbeddings',
     colbertEmbeddings: 'textEmbeddings',
+    decisionMaking: 'decisionMaking',
     gemmaEmbeddings: 'gemmaEmbeddings',
     privacyFilter: 'privacyFilter',
     translation: 'translation',

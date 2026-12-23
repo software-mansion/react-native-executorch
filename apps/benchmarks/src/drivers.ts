@@ -18,6 +18,7 @@ import {
   createClassifier,
   createCohereTranscribeSpeechToText,
   createColbertEmbedder,
+  createD1DecisionMaker,
   createDepthEstimator,
   createFsmnVoiceActivityDetector,
   createImageEmbedder,
@@ -45,6 +46,7 @@ import {
   llm as llmApi,
   nlp as nlpApi,
   wrapAsync,
+  type DecisionMaker,
   type LLMModel,
   type LLMTranslator,
   type LLMTranslatorModel,
@@ -59,6 +61,7 @@ import {
 import RNBlobUtil from 'react-native-blob-util';
 
 import {
+  DECISION_PROMPT,
   IMAGE_512,
   IMAGE_640,
   INPAINTING_MASK,
@@ -284,6 +287,25 @@ const textEmbeddings: Driver = {
       unrelated: cosine(anchor, await instance.embed(EMBEDDING_TEXTS.unrelated)),
     };
   },
+};
+
+const decisionMaking: Driver<DecisionMaker> = {
+  create: createD1DecisionMaker,
+  run: (instance) => () => {
+    'worklet';
+    const result = instance.decideWorklet({ ...DECISION_PROMPT, image: IMAGE_512 });
+    return Object.keys(result.probabilities).length;
+  },
+  quality: async (instance, { photo512 }) => {
+    const { probabilities } = await instance.decide({ ...DECISION_PROMPT, image: photo512 });
+    return {
+      kind: 'labels',
+      top: Object.entries(probabilities)
+        .map(([label, confidence]) => ({ label, confidence }))
+        .sort((a, b) => b.confidence - a.confidence),
+    };
+  },
+  note: 'Image classification with four choices, including image encoding.',
 };
 
 // Timed on text only, like the text embedders; the image and audio paths
@@ -946,6 +968,7 @@ const BY_TASK: Readonly<Record<string, Driver>> = {
   instanceSegmentation,
   imageEmbeddings,
   textEmbeddings,
+  decisionMaking,
   gemmaEmbeddings,
   depthEstimation,
   inpainting,
