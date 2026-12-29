@@ -136,6 +136,12 @@ git checkout -b a-descriptive-name-for-my-changes
 > Do not work on the main branch!
 
 4. Follow installation steps in the [README.md](./README.md).
+   To build the native code, also fetch the `phonemis` submodule. Skip its Git LFS files: the build
+   does not need them, and downloading them fails while that repository is over its LFS quota.
+
+```
+GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --recursive packages/react-native-executorch/third-party/common/phonemis
+```
 
 5. Develop your code.
    To keep your fork up to date run:
