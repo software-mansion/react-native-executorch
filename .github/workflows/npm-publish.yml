@@ -57,6 +57,9 @@ jobs:
       RNET_SKIP_DOWNLOAD: 1
       # create-package.sh installs too; the focused install below covers it.
       RNE_SKIP_INSTALL: 1
+      # create-package.sh deletes phonemis' Git LFS `data/` before packing, so
+      # do not download it: that fails once the repo is over its LFS quota.
+      GIT_LFS_SKIP_SMUDGE: 1
     steps:
       - name: Checkout
         uses: actions/checkout@v6
