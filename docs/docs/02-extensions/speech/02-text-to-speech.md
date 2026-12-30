@@ -144,7 +144,7 @@ const tts = useTextToSpeech({ ...models.textToSpeech.REVERB.DEFAULT, modelPaths 
 
 ## Imperative Pipelines
 
-For background services, audio workers, or non-React component logic, you can instantiate the pipelines imperatively using [`createSupertonicTextToSpeech`](../../06-api-reference/functions/createSupertonicTextToSpeech.md), [`createKokoroTextToSpeech`](../../06-api-reference/functions/createKokoroTextToSpeech.md) or [`createReverbTextToSpeech`](../../06-api-reference/functions/createReverbTextToSpeech.md):
+For custom audio pipelines or use outside React components, you can instantiate the pipelines imperatively using [`createSupertonicTextToSpeech`](../../06-api-reference/functions/createSupertonicTextToSpeech.md), [`createKokoroTextToSpeech`](../../06-api-reference/functions/createKokoroTextToSpeech.md) or [`createReverbTextToSpeech`](../../06-api-reference/functions/createReverbTextToSpeech.md):
 
 ```typescript
 import { createKokoroTextToSpeech, download, models } from 'react-native-executorch';

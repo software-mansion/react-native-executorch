@@ -106,7 +106,7 @@ Pass a [`RecognizeCharactersOptions`](../../06-api-reference/type-aliases/Recogn
 
 ## Imperative API
 
-For background processing, document scanners, or manual lifecycle management outside React components, create the pipeline using [`createPaddleOcr`](../../06-api-reference/functions/createPaddleOcr.md):
+For document scanners, custom pipelines, or manual lifecycle management outside React components, create the pipeline using [`createPaddleOcr`](../../06-api-reference/functions/createPaddleOcr.md):
 
 ```typescript
 import { createPaddleOcr, download, models } from 'react-native-executorch';

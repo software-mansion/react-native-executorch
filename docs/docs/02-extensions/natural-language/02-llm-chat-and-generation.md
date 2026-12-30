@@ -304,7 +304,7 @@ If you write your own `constraints` callback, mark it with `'worklet';` and make
 
 ## Imperative Session API
 
-For headless background services or non-React architectures, create a full chat session imperatively using [`createLLMChatSession`](../../06-api-reference/functions/createLLMChatSession.md):
+For use outside React components, create a full chat session imperatively using [`createLLMChatSession`](../../06-api-reference/functions/createLLMChatSession.md):
 
 ```typescript
 import { createLLMChatSession, download, models } from 'react-native-executorch';

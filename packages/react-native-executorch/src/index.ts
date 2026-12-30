@@ -11,8 +11,8 @@
  *
  * - **Task APIs (`create<Task>`)**:
  *   Imperative, promise-based pipelines with built-in preprocessing and
- *   postprocessing. Ideal for background services, worklets, or apps needing
- *   manual lifecycle control.
+ *   postprocessing. Ideal for use outside React components, worklets, or apps
+ *   needing manual lifecycle control.
  *
  * - **Domain Utilities**:
  *   Domain-specific low-level tools:

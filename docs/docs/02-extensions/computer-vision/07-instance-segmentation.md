@@ -106,7 +106,7 @@ Pass a [`SegmentInstancesOptions`](../../06-api-reference/type-aliases/SegmentIn
 
 ## Imperative API
 
-For background processing, headless pipelines, or manual lifecycle management outside React components, create the segmenter pipeline using [`createInstanceSegmenter`](../../06-api-reference/functions/createInstanceSegmenter.md):
+For custom pipelines or manual lifecycle management outside React components, create the segmenter pipeline using [`createInstanceSegmenter`](../../06-api-reference/functions/createInstanceSegmenter.md):
 
 ```typescript
 import { createInstanceSegmenter, download, models } from 'react-native-executorch';

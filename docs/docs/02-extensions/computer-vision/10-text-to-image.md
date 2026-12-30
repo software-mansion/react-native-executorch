@@ -83,7 +83,7 @@ You can render the output directly to screen using [React Native Skia](https://s
 
 ## Imperative API
 
-For background generation jobs, headless services, or manual lifecycle management outside React components, create the generator using [`createSdxsTextToImage`](../../06-api-reference/functions/createSdxsTextToImage.md):
+For custom pipelines or manual lifecycle management outside React components, create the generator using [`createSdxsTextToImage`](../../06-api-reference/functions/createSdxsTextToImage.md):
 
 ```typescript
 import { createSdxsTextToImage, download, models } from 'react-native-executorch';

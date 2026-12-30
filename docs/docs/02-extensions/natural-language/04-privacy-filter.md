@@ -120,7 +120,7 @@ console.log(sanitized);
 
 ## Imperative API
 
-For background workers, pre-request network interceptors, or manual lifecycle management outside React components, create the pipeline using [`createPrivacyFilter`](../../06-api-reference/functions/createPrivacyFilter.md):
+For pre-request network interceptors, custom pipelines, or manual lifecycle management outside React components, create the pipeline using [`createPrivacyFilter`](../../06-api-reference/functions/createPrivacyFilter.md):
 
 ```typescript
 import { createPrivacyFilter, download, models } from 'react-native-executorch';

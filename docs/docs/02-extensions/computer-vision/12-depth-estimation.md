@@ -93,7 +93,7 @@ There are no per-inference options. To change preprocessing for a different mode
 
 ## Imperative API
 
-For background processing or manual lifecycle management outside React components, create the estimator using [`createDepthEstimator`](../../06-api-reference/functions/createDepthEstimator.md):
+For custom pipelines or manual lifecycle management outside React components, create the estimator using [`createDepthEstimator`](../../06-api-reference/functions/createDepthEstimator.md):
 
 ```typescript
 import { createDepthEstimator, download, models } from 'react-native-executorch';
