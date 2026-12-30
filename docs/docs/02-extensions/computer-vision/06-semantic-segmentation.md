@@ -94,7 +94,7 @@ When omitted, multi-class models automatically generate high-contrast distinct c
 
 ## Imperative API
 
-For background processing, headless pipelines, or manual lifecycle management outside React components, create the segmenter using [`createSemanticSegmenter`](../../06-api-reference/functions/createSemanticSegmenter.md):
+For custom pipelines or manual lifecycle management outside React components, create the segmenter using [`createSemanticSegmenter`](../../06-api-reference/functions/createSemanticSegmenter.md):
 
 ```typescript
 import { createSemanticSegmenter, download, models } from 'react-native-executorch';

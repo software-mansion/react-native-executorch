@@ -144,7 +144,7 @@ const customSegments = await vad.detectVoice(audioData, {
 
 ## Imperative API
 
-For background tasks, offline audio preprocessing, or non-React component logic, instantiate the pipeline imperatively using [`createFsmnVoiceActivityDetector`](../../06-api-reference/functions/createFsmnVoiceActivityDetector.md):
+For offline audio preprocessing or use outside React components, instantiate the pipeline imperatively using [`createFsmnVoiceActivityDetector`](../../06-api-reference/functions/createFsmnVoiceActivityDetector.md):
 
 ```typescript
 import { createFsmnVoiceActivityDetector, download, models } from 'react-native-executorch';

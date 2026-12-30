@@ -78,7 +78,7 @@ The resulting buffer contains raw uncompressed RGBA pixel bytes that can be rend
 
 ## Imperative API
 
-For background photo processing, headless workflows, or manual lifecycle management outside React components, create the pipeline using [`createStyleTransfer`](../../06-api-reference/functions/createStyleTransfer.md):
+For batch photo processing, custom pipelines, or manual lifecycle management outside React components, create the pipeline using [`createStyleTransfer`](../../06-api-reference/functions/createStyleTransfer.md):
 
 ```typescript
 import { createStyleTransfer, download, models } from 'react-native-executorch';

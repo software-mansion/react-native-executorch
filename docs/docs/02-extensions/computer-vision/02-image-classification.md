@@ -95,7 +95,7 @@ Pass a [`ClassifyOptions`](../../06-api-reference/type-aliases/ClassifyOptions.m
 
 ## Imperative API
 
-For background jobs, headless services, or manual lifecycle management outside React components, instantiate the pipeline directly with [`createClassifier`](../../06-api-reference/functions/createClassifier.md):
+For custom pipelines or manual lifecycle management outside React components, instantiate the pipeline directly with [`createClassifier`](../../06-api-reference/functions/createClassifier.md):
 
 ```typescript
 import { createClassifier, download, models } from 'react-native-executorch';
@@ -164,7 +164,7 @@ Models](../../03-core-and-advanced/07-exporting-custom-models.md#using-a-built-i
 ### Hooks & Pipelines
 
 - [`useClassifier()`](../../06-api-reference/functions/useClassifier.md) — React hook for model downloading, inference state, and automatic memory cleanup.
-- [`createClassifier()`](../../06-api-reference/functions/createClassifier.md) — Imperative factory for background jobs, services, and worklet execution.
+- [`createClassifier()`](../../06-api-reference/functions/createClassifier.md) — Imperative factory for use outside React components and in worklets.
 
 ### Types & Options
 

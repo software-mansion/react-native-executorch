@@ -106,7 +106,7 @@ The store is in memory and searches exhaustively, which takes a few milliseconds
 
 ## Imperative API
 
-For background indexing, SQLite vector ingestion, or manual lifecycle management outside React components, create the embedder using [`createImageEmbedder`](../../06-api-reference/functions/createImageEmbedder.md):
+For batch indexing, SQLite vector ingestion, or manual lifecycle management outside React components, create the embedder using [`createImageEmbedder`](../../06-api-reference/functions/createImageEmbedder.md):
 
 ```typescript
 import { createImageEmbedder, download, models } from 'react-native-executorch';

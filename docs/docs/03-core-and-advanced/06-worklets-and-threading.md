@@ -70,6 +70,17 @@ preserves the original error
 diagnostics across the thread boundary. See [Error Handling](./05-error-handling.md#catching-and-narrowing-errors)
 for details on narrowing these errors.
 
+## Background Threads vs. Background Apps
+
+On this page, "background" means a background _thread_ while your app is open. It does not mean that inference continues after the user leaves the app. This also applies to pipelines created outside React components with a `create<Task>` factory.
+
+The library does not request background execution time, so the operating system decides what happens to a running inference:
+
+- **iOS** suspends the app shortly after it moves to the background. The system also [blocks Metal work scheduled after that point](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background), which affects backends that run on the GPU.
+- **Android** can [freeze the app's process](https://source.android.com/docs/core/perf/cached-apps-freezer) once it is cached (Android 11 and higher). Longer jobs need a [foreground service](https://developer.android.com/develop/background-work/services/fgs), which your app has to provide.
+
+Model downloads work differently and can continue in the background. See [Caching behavior](../01-fundamentals/02-downloading-models.md#caching-behavior).
+
 ## Sharing Models and Tensors Across Threads
 
 [`Tensor`](../06-api-reference/type-aliases/Tensor.md) and [`Model`](../06-api-reference/type-aliases/Model.md) are JSI host objects holding pointers to native C++ allocations. Because their underlying data resides in native memory rather than the JS garbage collector heap, handles can be passed across runtimes with zero copying:

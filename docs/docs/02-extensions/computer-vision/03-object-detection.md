@@ -106,7 +106,7 @@ Pass a [`DetectObjectsOptions`](../../06-api-reference/type-aliases/DetectObject
 
 ## Imperative API
 
-For background tasks or headless usage outside React components, create the detector using [`createObjectDetector`](../../06-api-reference/functions/createObjectDetector.md):
+For custom pipelines or manual lifecycle management outside React components, create the detector using [`createObjectDetector`](../../06-api-reference/functions/createObjectDetector.md):
 
 ```typescript
 import { createObjectDetector, download, models } from 'react-native-executorch';

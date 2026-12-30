@@ -183,7 +183,7 @@ Pass a [`DetectKeypointsOptions`](../../06-api-reference/type-aliases/DetectKeyp
 
 ## Imperative API
 
-For background tasks, headless services, or manual lifecycle management outside React components, create the detector using [`createKeypointDetector`](../../06-api-reference/functions/createKeypointDetector.md):
+For custom pipelines or manual lifecycle management outside React components, create the detector using [`createKeypointDetector`](../../06-api-reference/functions/createKeypointDetector.md):
 
 ```typescript
 import { createKeypointDetector, download, models } from 'react-native-executorch';

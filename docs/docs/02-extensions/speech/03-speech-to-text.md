@@ -147,7 +147,7 @@ stt.transcribeStop?.();
 
 ## Imperative API
 
-For background services, offline audio processors, or non-React component logic, instantiate the pipeline imperatively using [`createWhisperSpeechToText`](../../06-api-reference/functions/createWhisperSpeechToText.md):
+For offline audio processors or use outside React components, instantiate the pipeline imperatively using [`createWhisperSpeechToText`](../../06-api-reference/functions/createWhisperSpeechToText.md):
 
 ```typescript
 import { createWhisperSpeechToText, download, models } from 'react-native-executorch';

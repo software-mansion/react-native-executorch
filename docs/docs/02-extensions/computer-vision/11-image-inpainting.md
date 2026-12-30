@@ -106,7 +106,7 @@ The fill is therefore generated at the model's resolution and upsampled. To fill
 
 ## Imperative API
 
-For background photo processing, headless workflows, or manual lifecycle management outside React components, create the pipeline using [`createInpainter`](../../06-api-reference/functions/createInpainter.md):
+For batch photo processing, custom pipelines, or manual lifecycle management outside React components, create the pipeline using [`createInpainter`](../../06-api-reference/functions/createInpainter.md):
 
 ```typescript
 import { createInpainter, download, models } from 'react-native-executorch';
