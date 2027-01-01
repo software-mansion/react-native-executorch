@@ -153,9 +153,12 @@ function registerModelWithSchema(
   });
 }
 
+// The Gemma runner requires its thought-channel markers, ids 5 and 6.
+const CHANNEL_MARKERS = ['<|channel>', '<channel|>'];
+
 beforeEach(() => {
   fakeJsi.registerTokenizer(TOKENIZER_PATH, {
-    tokens: ['<pad>', '<eos>', 'hello', 'world', 'vision'],
+    tokens: ['<pad>', '<eos>', 'hello', 'world', 'vision', ...CHANNEL_MARKERS],
     open: true,
   });
 });
@@ -167,8 +170,13 @@ describe.each([
 ] as const)('%s runner — streaming UTF-8', (_name, schema, modalities) => {
   function registerBytes(pieces: readonly (readonly number[])[]) {
     fakeJsi.registerTokenizer(TOKENIZER_PATH, {
-      tokens: ['prompt', '<eos>', ...pieces.map((_, i) => `piece${i}`)],
-      tokenBytes: [[112], [...Buffer.from('<eos>')], ...pieces],
+      tokens: ['prompt', '<eos>', ...pieces.map((_, i) => `piece${i}`), ...CHANNEL_MARKERS],
+      tokenBytes: [
+        [112],
+        [...Buffer.from('<eos>')],
+        ...pieces,
+        ...CHANNEL_MARKERS.map((m) => [...Buffer.from(m)]),
+      ],
       specialIds: [1],
     });
     registerModelWithSchema(schema, { tokenIds: pieces.map((_, i) => i + 2) });
@@ -855,6 +863,43 @@ describe('createLLMGemmaRunner — execution & multimodal prefill', () => {
     runner.dispose();
     expect(fakeJsi.liveModels()).toEqual([]);
     expect(fakeJsi.liveTokenizers()).toEqual([]);
+  });
+});
+
+describe('createLLMGemmaRunner — thought channel', () => {
+  // The scripted model emits 'hello <channel|>'.
+  const generateText = async (
+    config: Parameters<ReturnType<typeof createLLMGemmaRunner>['generate']>[1]
+  ) => {
+    registerModelWithSchema(GEMMA_SPEC, { tokenIds: [2, 6, 1] });
+    const model = await loadModel(MODEL_PATH);
+    const tokenizer = await loadTokenizer(TOKENIZER_PATH);
+    const runner = tracked(createLLMGemmaRunner(model, tokenizer, ['image', 'audio']));
+    const pieces: string[] = [];
+    runner.generate('prompt', { maxNewTokens: 3, ...config }, (piece) => pieces.push(piece));
+    return pieces.join('');
+  };
+
+  it.each([[undefined], [false]])(
+    'bans channel markers when enableThinking is %s',
+    async (enableThinking) => {
+      const text = await generateText({ enableThinking });
+      expect(text).not.toContain('<channel|>');
+      expect(fakeSampler.lastSampleOptions()?.constraints).toBeDefined();
+    }
+  );
+
+  it('keeps channel markers when thinking is enabled', async () => {
+    expect(await generateText({ enableThinking: true })).toContain('<channel|>');
+  });
+
+  it('merges the ban with caller constraints', async () => {
+    await generateText({ constraints: () => ({ bannedTokens: Int32Array.of(3) }) });
+    const constraints = fakeSampler.lastSampleOptions()?.constraints as (ctx: unknown) => {
+      bannedTokens: Int32Array;
+    };
+    const { bannedTokens } = constraints({ generatedTokens: new Int32Array(0) });
+    expect(Array.from(bannedTokens)).toEqual([3, 5, 6]);
   });
 });
 
