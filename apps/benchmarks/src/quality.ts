@@ -175,6 +175,20 @@ export function thumbnail(image: ImageBuffer, size = 16): number[] {
 }
 
 /**
+ * Keeps the normal quality summary compact. Approval runs also retain a
+ * larger RGB preview for visual review and comparison.
+ * @param image The generated image.
+ * @returns The image summary.
+ */
+export function imageSummary(image: ImageBuffer): QualitySummary {
+  return {
+    kind: 'image',
+    thumbnail: thumbnail(image),
+    ...(config.qualityOnly ? { preview: thumbnail(image, 128) } : {}),
+  };
+}
+
+/**
  * Average-pools a float map (depth) to a small grid.
  * @param data Row-major values.
  * @param width Map width.

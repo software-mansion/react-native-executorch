@@ -97,6 +97,8 @@ export interface BenchConfig {
   readonly measureMemory: boolean;
   /** Whether to describe each case's output on real inputs. See `src/quality.ts`. */
   readonly measureQuality: boolean;
+  /** Load once and collect a reviewable output without profiling. */
+  readonly qualityOnly: boolean;
   /** Polling period of the memory sampler, in milliseconds. */
   readonly sampleIntervalMs: number;
   /** Base URL of the collector run by `scripts/run-benchmarks.mjs`, or null. */
@@ -190,6 +192,7 @@ export const config: BenchConfig = {
   loadIterations: int(process.env.EXPO_PUBLIC_BENCH_LOAD_ITERATIONS, 3),
   repeats: Math.max(1, int(process.env.EXPO_PUBLIC_BENCH_REPEATS, 1)),
   measureMemory: bool(process.env.EXPO_PUBLIC_BENCH_MEMORY, true),
+  qualityOnly: bool(process.env.EXPO_PUBLIC_BENCH_QUALITY_ONLY, false),
   measureQuality: bool(process.env.EXPO_PUBLIC_BENCH_QUALITY, true),
   sampleIntervalMs: int(process.env.EXPO_PUBLIC_BENCH_SAMPLE_INTERVAL_MS, 100),
   sink: process.env.EXPO_PUBLIC_BENCH_SINK || null,

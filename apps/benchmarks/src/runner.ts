@@ -154,12 +154,30 @@ async function measureOnce(
   benchCase: BenchCase,
   resolved: any,
   downloadMs: number,
-  gate: GateResult,
+  gate: GateResult | undefined,
   progress: Progress,
   events: RunnerEvents
 ): Promise<CaseResult> {
   const base = describe(benchCase, progress);
   const { driver } = benchCase;
+
+  if (config.qualityOnly) {
+    if (!driver.quality) throw new Error('No quality check for this driver');
+    events.onPhase?.(benchCase.id, 'load', progress);
+    const started = performance.now();
+    const model = await driver.create(resolved);
+    try {
+      const taskLoadMs = performance.now() - started;
+      events.onPhase?.(benchCase.id, 'quality', progress);
+      const quality = await checkQuality(benchCase, model, progress);
+      if (!quality || quality.kind === 'error') {
+        throw new Error(String(quality?.error ?? 'Missing quality output'));
+      }
+      return { ...base, status: 'ok', quality, downloadMs, taskLoadMs };
+    } finally {
+      model.dispose();
+    }
+  }
 
   const baselineMb = footprintMb();
 
@@ -447,8 +465,11 @@ export async function runSuite(callbacks: RunnerEvents = {}): Promise<RunReport>
 
     for (const repeat of pending) {
       const progress = progressFor(repeat);
-      events.onPhase?.(benchCase.id, 'cooling', progress);
-      const gate = await waitUntilCool(benchCase.id, repeat, repeats);
+      let gate: GateResult | undefined;
+      if (!config.qualityOnly) {
+        events.onPhase?.(benchCase.id, 'cooling', progress);
+        gate = await waitUntilCool(benchCase.id, repeat, repeats);
+      }
 
       let result: CaseResult;
       try {
